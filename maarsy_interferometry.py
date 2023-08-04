@@ -35,15 +35,15 @@ def kvecs(N=400,maxdcos=0.3,k=2.0*n.pi/mc.lam):
     mask = n.sqrt(ll**2.0+mm**2.0) < maxdcos
     return(kvec_x,kvec_y,l,m,mask)
 
-def find_angle(u,v,S,kvec_x,kvec_y,l,m,weights=[],mask=1.0):
-    if len(weights)==0:
-        weights=n.repeat(1.0,len(u))
+def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
+#    if len(weights)==0:
+ #       weights=n.repeat(1.0,len(u))
 
     meas = n.exp(1j*n.angle(S))
 
     MF = n.zeros(kvec_x.shape,dtype=n.complex64)
     for i in range(len(meas)):
-        MF+=meas[i]*n.exp(-1j*(kvec_x*u[i] + kvec_y*v[i]))*weights[i]
+        MF+=meas[i]*n.exp(-1j*(kvec_x*u[i] + kvec_y*v[i]))
     MF=MF*mask
         
     i,j=n.unravel_index(n.argmax(n.abs(MF)),kvec_x.shape)

@@ -17,7 +17,7 @@ import maarsy_interferometry as mi
 
 import h5py
 import os
-
+import sys
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -25,59 +25,105 @@ rank = comm.Get_rank()
 
 
 
-if __name__ == "__main__":
-    fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
-    for f in fl:
+
+def image_file(f):
         h=h5py.File(f,"r")
         if "pairs" not in h.keys():
             print("wrong type of file")
-            continue
+            return
         print(f)
-        print(h.keys())
-
 
         # interferometry setup
         x,y=mc.antenna_pos()
         
-        pairs=h["pairs"][()]
-        pairs_lr = pairs[0:3,:]
-        pairs_hr = pairs[4:pairs.shape[0],:]     
-        print(pairs_lr)
+        pairs=n.copy(h["pairs"][()])
+        zxcs=n.copy(h["zxc"][()])
+        snr=n.copy(h["snr"][()])        
+        rvec=n.copy(h["rvec"][()])
+        z_pp=n.copy(h["zpp"][()])        
+        range_idx=n.copy(h["r_idx"][()])
+        t_idx=n.copy(h["t_idx"][()])                
+        rrvec=n.copy(h["rrvec"][()])                
+        zxcs_bg=n.copy(h["zxc_bg"][()])        
+        gidx=n.copy(h["gidx"][()])
+        h.close()        
+        if len(gidx) < 5:
+            print("not enough measurements. ignoring")
+            return
 
-        N=1000
-        u_lr,v_lr,ui,vi=mi.uv_coverage(x,y,pairs_lr,N=N)
 
-        u,v,ui,vi=mi.uv_coverage(x,y,pairs_hr,N=N)
-        
+        confs=[]
+
+        N=200
         # 0.305 is the maximum unambiguous angle for hexagons
         kvec_x,kvec_y,lv,mv,direction_mask=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.305)
-        print(kvec_x.shape)
-        print(kvec_y.shape)
+        img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
 
-        zxcs=n.copy(h["zxc"][()])
-        # apply calibration
-        for i in range(zxcs.shape[1]):
-            zxcs[:,i]=zxcs[:,i]*n.exp(-1j*(mc.phases_rad[mc.pairs[i][0]]-mc.phases_rad[mc.pairs[i][1]]))
+        # 0.105 is the maximum unambiguous angle for anomones
+        kvec_x_a,kvec_y_a,lv_a,mv_a,direction_mask_a=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105)
+        img_grid_n={"kx":kvec_x_a,"ky":kvec_y_a,"lv":lv_a,"mv":mv_a,"direction_mask":direction_mask_a}        
         
-        gidx=h["gidx"][()]
-        print(gidx)
-        ls=[]
-        ms=[]
-        l_lrs=[]
-        m_lrs=[]
-        for i in range(len(gidx)):
-            print(zxcs.shape)
-            print(zxcs[gidx[i],:])
-            l_lr,m_lr=mi.find_angle(u_lr,v_lr,zxcs[gidx[i],0:3],kvec_x,kvec_y,lv,mv,mask=direction_mask)
-            l,m=mi.find_angle(u,v,zxcs[gidx[i],4:zxcs.shape[1]],kvec_x,kvec_y,lv,mv,mask=direction_mask)            
-            ls.append(l)
-            ms.append(m)
-            l_lrs.append(l_lr)
-            m_lrs.append(m_lr)
 
-        fig,ax=plt.subplots(1,1)
-        ax.plot(ls,ms,".",label="anemony")
-        ax.plot(l_lrs,m_lrs,".",label="hexagon")        
+        # hexagon
+        confs.append({"name":"hexagon","pair_idx":[0,1,2],"grid":img_grid_w})
+        # anemone triangle 1
+#        confs.append({"name":"a1","pair_idx":[3,7,12],"grid":img_grid_n})
+        # anemone triangle 2
+ #       confs.append({"name":"a2","pair_idx":[7,6,11],"grid":img_grid_n})
+        # anemone triangle 3
+  #      confs.append({"name":"a3","pair_idx":[11,10,4],"grid":img_grid_n})
+        # anemone triangle 4
+   #     confs.append({"name":"a4","pair_idx":[9,4,14],"grid":img_grid_n})
+        # anemone triangle 5
+    #    confs.append({"name":"a5","pair_idx":[8,3,13],"grid":img_grid_n})
+        # all baselines
+        confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int),"grid":img_grid_n})
+
+
+        for ci in range(len(confs)):
+            confs[ci]["pairs"]=pairs[confs[ci]["pair_idx"],:]
+            u,v,ui,vi=mi.uv_coverage(x,y,confs[ci]["pairs"],N=N)
+            confs[ci]["u"]=u
+            confs[ci]["v"]=v
+            confs[ci]["l"]=[]
+            confs[ci]["m"]=[]
+            confs[ci]["n"]=[]
+            confs[ci]["r"]=[]            
+            
+        
+        # apply calibration here, so that I can play with calibration after the fact...
+        for i in range(zxcs.shape[1]):
+            # background subtraction (seems to not play any role, so not enabling it)
+            # zxcs[:,i]=zxcs[:,i] - zxcs_bg[:,i]
+            # apply phase cal
+            zxcs[:,i]=zxcs[:,i]*n.exp(-1j*mc.phases_rad[mc.pairs[i][0]])*n.exp(1j*mc.phases_rad[mc.pairs[i][1]])
+        
+        for i in range(len(gidx)):
+            print("%d/%d"%(i,len(gidx)))
+            # for each baseline configuration, perform imaging
+            for ci in range(len(confs)):
+                g=confs[ci]["grid"]
+                l,m=mi.find_angle(confs[ci]["u"],
+                                  confs[ci]["v"],
+                                  zxcs[gidx[i],confs[ci]["pair_idx"]],
+                                  g["kx"],
+                                  g["ky"],
+                                  g["lv"],
+                                  g["mv"],
+                                  mask=g["direction_mask"])
+                confs[ci]["l"].append(l)
+                confs[ci]["m"].append(m)
+                confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
+                confs[ci]["r"].append(rvec[range_idx[gidx[i]]])
+
+        fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
+        #for ci in range(len(confs)):
+        ax.plot(confs[0]["l"],confs[0]["m"],".",label="hex",color="orange",zorder=1)
+
+        ax.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+        
+
+
         om=n.linspace(0,2*n.pi,num=200)
         ax.plot(n.cos(om),n.sin(om),color="gray")
         # anemone aliasing
@@ -89,11 +135,53 @@ if __name__ == "__main__":
         ax.set_xlim([-0.35,0.35])
         ax.set_ylim([-0.35,0.35])
         ax.set_aspect("equal")
-        plt.legend()
-        plt.show()
+
+        ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+        ax1r.set_aspect("equal")
+        ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
+        ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
+        ax1r.set_xlim([-0.11,0.11])
+        ax1r.set_ylim([-0.11,0.11])
         
-        h.close()
+
+        lv=n.array(confs[1]["l"])
+        mv=n.array(confs[1]["m"])
+        nv=n.array(confs[1]["n"])
+        rv=n.array(confs[1]["r"])
+        ax2.plot(lv*rv/1e3,nv*rv/1e3,".")
+        ax2.set_xlabel("East-West (km)")
+        ax2.set_ylabel("Up (km)")
+        
+        ax1.plot(mv*rv/1e3,nv*rv/1e3,".")
+        ax1.set_xlabel("North-South (km)")
+        ax1.set_ylabel("Up (km)")
+
+        ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
+        ax3.set_xlabel("Time (s)")
+        ax3.set_ylabel("Up (km)")
+
+        ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[0,gidx]),".")
+        ax2r.set_xlabel("Time (s)")
+        ax2r.set_ylabel("Doppler phase")
+        
+        plt.tight_layout()
+#        plt.legend()
+#        plt.show()
+        plt.savefig("%s_img.png"%(f))
+        plt.close()
+        plt.clf()
+        
+        
 
 
         
         
+if __name__ == "__main__":
+    if len(sys.argv) == 2:
+        print(sys.argv[1])
+        fl=[sys.argv[1]]
+    else:
+        fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
+        
+    for f in fl:
+        image_file(f)

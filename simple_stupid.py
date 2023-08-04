@@ -229,6 +229,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     n_xspec=len(pairs)
     n_points = len(max_rgs)
     zxc=n.zeros([n_points,n_xspec],dtype=n.complex64)
+    zxc_bg=n.zeros([n_points,n_xspec],dtype=n.complex64)
     zxc_std=n.zeros([n_points,n_xspec],dtype=n.float32)    
 
 
@@ -259,6 +260,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
 
             zxc[i,pi]=fxc[max_rgs[i],max_dops[i]]
             zxc_std[i,pi]=median_std(fxc)
+            zxc_bg[i,pi]=n.median(fxc)
 
             
             if pi == 0 and plot_xcrd:
@@ -279,6 +281,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
                 plt.tight_layout()
                 plt.show()
     mfres["zxc"]=zxc
+    mfres["zxc_bg"]=zxc_bg
     mfres["zxc_std"]=zxc_std
     mfres["pairs"]=pairs
     mfres["x"]=x
@@ -346,6 +349,7 @@ def slots_test(f,
     h["snr"]=mfres["snr"]
     h["zpp"]=mfres["zpp"]
     h["zxc"]=mfres["zxc"]
+    h["zxc_bg"]=mfres["zxc_bg"]    
     h["zxc_std"]=mfres["zxc_std"]
     h["pairs"]=mfres["pairs"]
     h["x"]=mfres["x"]
@@ -404,7 +408,10 @@ def slots_test(f,
         plt.xlabel("Time (s)")
         plt.xlim(xlim)        
         plt.ylabel("XC SNR")
-        img_fname="%s_l0.png"%(f)
+        if len(gidx) > 5:
+            img_fname="%s_l0.png"%(f)
+        else:
+            img_fname="%s_l0_bad.png"%(f)
         plt.tight_layout()
         plt.savefig(img_fname,dpi=300)
         plt.close()
@@ -416,7 +423,8 @@ def slots_test(f,
 
 
 if __name__ == "__main__":
-    if True:
+    if False:
+        # just analyze some test cases.
         fl=["/data1/geminids/maarsy/GEMINIDS/20221212_023647112_event.ud3",
             "/data1/geminids/maarsy/GEMINIDS/20221212_000027554_event.ud3",
             "/data1/geminids/maarsy/GEMINIDS/20221212_000502142_event.ud3",
@@ -432,6 +440,7 @@ if __name__ == "__main__":
             "/data1/geminids/maarsy/GEMINIDS/20221212_052206360_event.ud3",
             "/data1/geminids/maarsy/GEMINIDS/20221212_055125774_event.ud3"]
     else:
+        # analyze all!
         fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.ud3")
         fl.sort()
 

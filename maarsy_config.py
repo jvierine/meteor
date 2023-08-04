@@ -2,6 +2,8 @@ import scipy.constants as c
 import numpy as n
 import re
 import matplotlib.pyplot as plt
+import scipy.signal as ss
+import scipy.interpolate as sint
 
 coords={"lat":69.29836217360676,
         "lon":16.04139069818655,
@@ -10,9 +12,18 @@ coords={"lat":69.29836217360676,
 ipp=1e-3
 txlen=16
 
-def get_codes():
+fftfactor=128
+# smallest allowable doppler shift
+min_doppler=5e3
+
+def get_codes(interp=1,plot_filtered_code=False):
     """
     16-bit complementary code pair used at MAARSY
+    Possibly interpolate the code if interp>1
+    when interpolating, the code will be low pass filtered and 
+    shifted by interp samples forward to take into account 
+    the filter impulse response.
+    see with plot_filtered_code=True
     """
     code_strings=["1000110110000010","0100000101001110"]
     codes=[]
@@ -24,6 +35,7 @@ def get_codes():
         else:
             a=1.0
         code.append(a)
+    code=n.array(code,dtype=n.complex64)
     codes.append(code)
     code=[]
     for i in range(16):
@@ -33,11 +45,40 @@ def get_codes():
         else:
             a=1.0
         code.append(a)
+    code=n.array(code,dtype=n.complex64)        
     codes.append(code)
+
+    code_len=len(code)
+    
+    if interp > 1:
+        # length of new code
+        N=interp*len(code)
+        
+        # cutoff frequency
+        omega_c = 2*(n.pi/interp)
+        m = n.arange(N)-N/2.0 + 1e-6
+
+        # impulse response of LPF
+        lpf = (n.sin(omega_c*m)/m)*ss.hann(len(m))
+        #plt.plot(lpf)
+        #plt.show()
+        LPF=n.fft.fft(lpf,N+2*interp)
+        interpolated_codes=[]
+        for c in codes:
+            interpolated_code=n.zeros(N+2*interp,dtype=n.complex64)
+            for i in range(len(c)):
+                interpolated_code[(i*interp+interp):(i*interp+2*interp)]=c[i]
+            interpolated_code2=n.roll(n.fft.ifft(n.fft.fft(interpolated_code)*LPF),-int(N/2))
+            if plot_filtered_code:
+                plt.plot(interpolated_code.real,".")
+                plt.plot(interpolated_code2.real,".")            
+                plt.show()
+            interpolated_codes.append(interpolated_code2)
+        codes=interpolated_codes
     return(codes)
 
 
-def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3"):
+def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     f=open(fname,"rb")
     l=f.readline()
     cont=True
@@ -54,25 +95,46 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3"):
         if l[0:5] != b'DATA ':
 #            print("key")
  #           print(l)
-            if l[0:7] == b'M_GATES':
+            if l[0:7] == b'M_GATES':                # number of range-gates
                 M_GATES=int(l[8:11])
-            if l[0:7] == b'M_RANGE':                
+            if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
 #            print(l[0:12])
             if l[0:12] == b'M_DATAPOINTS':
                 M_DATAPOINTS=int(l[13:17])
             if l[0:12] == b'M_TIMEOFFSET':
-                M_TIMEOFFSET=float(l[13:24])
+                M_TIMEOFFSET=float(l[13:24])        # this I assume to be the time offset at the beginning of the file in unix seconds
 
         if cont:
             l=f.readline()[:-1]
     z=n.fromfile(f,dtype=n.int16)
+    
     z2=n.array(z[0:len(z):2]+z[1:len(z):2]*1j,dtype=n.complex64)
     z2.shape=(M_DATAPOINTS*2,M_GATES,16)
 
     # phase cal
-    for i in range(16):
-        z2[:,:,i]=z2[:,:,i]*n.exp(1j*phases_rad[i])
+    # don't do phase cal here! do it while imaging.
+    #for i in range(16):
+    #    z2[:,:,i]=z2[:,:,i]*n.exp(1j*phases_rad[i])
+
+
+
+    f.close()
+    if interp == 1:
+        return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET, "m_gates":M_GATES})
+   
+   
+    z3 = n.zeros([z2.shape[0],z2.shape[1]*interp,z2.shape[2]],dtype=n.complex64)
+
+    # for all time steps, interpolate all channels in range direction
+    tidx0=n.arange(z2.shape[1],dtype=n.float32)+0.5
+    tidx0[0]=0
+    tidx0[1]=z2.shape[1]+1
+    tidx1=n.arange(interp*z2.shape[1],dtype=n.float32)/interp + 0.5/interp
+    for i in range(z2.shape[0]):
+        for j in range(z2.shape[2]):
+            zf=sint.interp1d(tidx0,z2[i,:,j])
+            z3[i,:,j]=zf(tidx1)
         
 #    print(len(z))
 #    print(M_DATAPOINTS)
@@ -83,11 +145,11 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3"):
 #    z.shape=(M_DATAPOINTS*2,M_GATES,16,2) not this
    # z2.shape=(M_DATAPOINTS*2,M_GATES,16)# not this
     if False:
-        plt.pcolormesh(n.transpose(n.real(z2[:,:,0])))
+        plt.pcolormesh(n.transpose(n.imag(z3[:,:,0])))
         plt.colorbar()
         plt.show()
-    f.close()
-    return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET})
+ 
+    return(z3,{"m_range":interp*M_RANGE,"t0":t0+M_TIMEOFFSET,"m_gates":M_GATES})
 
 def antenna_pos():
     ant_str="0.00 0.00 28.00 15.00 28.00 75.00 28.00 135.00 28.00 195.00 28.00 255.00 28.00 315.00 0.00 0.00 38.16 9.79 28.00 96.79 31.75 115.89 28.00 216.79 36.66 265.89 67.01 137.89 10.58 295.89 38.16 102.00"
@@ -99,13 +161,9 @@ def antenna_pos():
     # y is north-south
     y=radius*n.cos(angle)
 
-    if False:
-        for i in range(16):
-            plt.plot(x[i],y[i],"o")
-            plt.text(x[i],y[i],"%s"%(i))
-        plt.show()
 
     return(x,y)
+
 
 
 def is_aliased(z,codes):
@@ -168,9 +226,9 @@ fradar=53.5e6 # center frequency in Hz
 sampling_rate=0.5e6
 range_gate = c.c/sampling_rate/2.0 # range-step in meters
 lam=c.c/fradar # wavelength in meters
-phases_deg=n.array([160.706296, # 433
-                    17.715985,  # A
-                    5.499101,   # B
+phases_deg=n.array([160.706296, # 433   
+                    17.715985,  # A    
+                    5.499101,   # B    
                     0,          # C
                     -5.865708,  # D
                     -12.842389, # E
@@ -188,19 +246,41 @@ phases_deg=n.array([160.706296, # 433
 
 phases_rad=n.pi*phases_deg/180.0
 
-# high res
-pairs=[(7,1),(4,7),(6,5),(2,3),
-       (7,2),(6,1),(5,7),(4,3),
-       (7,3),(1,2),(6,7),(5,4)]
+# calculate these baselines
+pairs=[(9,15),   # 0
+       (9,10),   # 1
+       (10,15),  # 2
+       (7,1),    # 3
+       (4,7),    # 4
+       (6,5),    # 5
+       (2,3),    # 6
+       (7,2),    # 7
+       (6,1),    # 8
+       (5,7),    # 9
+       (4,3),    # 10
+       (7,3),    # 11
+       (1,2),    # 12
+       (6,7),    # 13
+       (5,4),    # 14
+       (6,2),    # 15
+       (2,4),    # 16
+       (4,6),    # 17
+       (1,3),    # 18
+       (3,5),    # 19
+       (5,1),    # 20
+       (1,4),    # 21
+       (6,3),    # 22
+       (5,2)     # 23
+       ]    
 
+# low res modules
+#pairs_lr=[(9,15),(9,10),(10,15)]
+#weights_lr=[1,1,1]
 
-pairs_lr=[(9,15),(9,10),(10,15)]
-weights_lr=[1,1,1]
-
-other_weight=4.0
-weights=[other_weight/4, other_weight/4, other_weight/4.0, other_weight/4, # 2-8 alignment
-         other_weight/4, other_weight/4, other_weight/4.0, other_weight/4, # 8-3 alignment
-         other_weight/4, other_weight/4, other_weight/4.0, other_weight/4] # 8-4 alignment         
+#other_weight=4.0
+#weights=[other_weight/4, other_weight/4, other_weight/4.0, other_weight/4, # 2-8 alignment
+ #        other_weight/4, other_weight/4, other_weight/4.0, other_weight/4, # 8-3 alignment
+  #       other_weight/4, other_weight/4, other_weight/4.0, other_weight/4] # 8-4 alignment         
 
 
 def get_beam_pattern_hexagon():
@@ -227,18 +307,39 @@ def get_beam_pattern(fname="cal/maarsy_antenna_02.txt"):
     G[G<1e-3]=1e-4
     f.close()
     angles=180.0*(n.pi/2.0-n.arccos(u))/n.pi
-    plt.pcolormesh(u,u,10.0*n.log10(G))
-    plt.colorbar()
-    plt.show()
-
-if __name__ == "__main__":
-    plot_beam_patterns()
+    return(u,G)
+#    plt.pcolormesh(u,u,10.0*n.log10(G))
+ #   plt.colorbar()
+ #   plt.show()
 
 def plot_beam_patterns():    
     # null at 0.6, unambiguous up to 0.3
-    get_beam_pattern_hexagon()
+    u_h, g_h=get_beam_pattern_hexagon()
     # null at 0.23 unambiguous up to 0.1
-    get_beam_pattern_anemone()
+    u_a, g_a=get_beam_pattern_anemone()
     # null at 0.08
-    get_beam_pattern_full()
+    u_f, g_f=get_beam_pattern_full()
+    fig=plt.figure(figsize=(12,4))
+    plt.subplot(131)
+    plt.pcolormesh(u_h,u_h,10.0*n.log10(g_h))
+    plt.xlabel("East-West")
+    plt.ylabel("North-South")
+    plt.title("Hexagon")    
+    plt.subplot(132)
+    plt.pcolormesh(u_a,u_a,10.0*n.log10(g_a))
+    plt.xlabel("East-West")
+    plt.ylabel("North-South")
+    plt.title("Anemone")    
+    plt.subplot(133)
+    plt.pcolormesh(u_f,u_f,10.0*n.log10(g_f))
+    plt.xlabel("East-West")
+    plt.ylabel("North-South")    
+    plt.title("Full array")
+    plt.tight_layout()
+    plt.show()
     
+
+if __name__ == "__main__":
+#    get_codes(interp=32,plot_filtered_code=True)
+    plot_beam_patterns()
+
