@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import matplotlib
-# matplotlib.use('Agg')
+matplotlib.use('Agg')
 import numpy as n
 import matplotlib.pyplot as plt
 import glob
@@ -17,7 +17,7 @@ import maarsy_config as mc
 import maarsy_interferometry as mi
 
 import h5py
-
+import sys
 
 
 comm = MPI.COMM_WORLD
@@ -240,12 +240,11 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     # calculate cross-correlations
     for i in range(len(max_rgs)):
         print(i)
-        if mfres["snr"][i] < mfres["snr_limit"]:
-            print("too low snr, skipping")
+        if mfres["ok"][i] < 0.1:
+            print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
             zxc_std[i,:]=n.nan            
             continue
- #       print("continuing")
         
         for pi in range(len(pairs)):
 
@@ -293,7 +292,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
 
     
 def slots_test(f,
-               snr_limit=5,
+               snr_limit=3,
                sr=0.5e6,
                incoh_dec=8,
                debug_plot=True,
@@ -323,7 +322,6 @@ def slots_test(f,
     
     # pulse-to-pulse doppler phase. this is used for measurement selection and accurate Doppler estimation
     mfres = pp_doppler_phase(z, o, mfres)
-    mfres = xc(z, o, mfres)
 
     # simple stupid selection of okay data points
     ok=n.zeros(z.shape[0])
@@ -336,7 +334,12 @@ def slots_test(f,
     bidx=n.where(n.abs(n.angle(mfres["zpp"][1,:])) < 0.25)[0]
     ok[bidx]=0.0
     ok[(len(ok)-incoh_dec-2):len(ok)]=0.0
+
     gidx=n.where(ok > 0.1)[0]
+    mfres["ok"]=ok
+    mfres["gidx"]=gidx
+
+    mfres = xc(z, o, mfres)    
 
     ofname="%s.h5"%(f)
     h = h5py.File(ofname,"w")
@@ -347,6 +350,7 @@ def slots_test(f,
     h["rvec"]=mfres["rvec"]
     h["rrvec"]=mfres["rrvec"]
     h["snr"]=mfres["snr"]
+    h["snr_array"]=mfres["snr_array"]
     h["zpp"]=mfres["zpp"]
     h["zxc"]=mfres["zxc"]
     h["zxc_bg"]=mfres["zxc_bg"]    
@@ -414,8 +418,8 @@ def slots_test(f,
             img_fname="%s_l0_bad.png"%(f)
         plt.tight_layout()
         plt.savefig(img_fname,dpi=300)
+        plt.clf()        
         plt.close()
-        plt.clf()
 #       fig.close()
         print("saved %s"%(img_fname))
 #        plt.show()
@@ -440,8 +444,12 @@ if __name__ == "__main__":
             "/data1/geminids/maarsy/GEMINIDS/20221212_052206360_event.ud3",
             "/data1/geminids/maarsy/GEMINIDS/20221212_055125774_event.ud3"]
     else:
-        # analyze all!
-        fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.ud3")
+        if len(sys.argv)==2:
+            fl=[sys.argv[1]]
+        else:
+            # analyze all!
+            fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.ud3")
+        print(len(fl))
         fl.sort()
 
     for fi in range(rank, len(fl), size):

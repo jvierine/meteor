@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import matplotlib
+matplotlib.use('Agg')
 import numpy as n
 import matplotlib.pyplot as plt
 import glob
@@ -27,7 +28,7 @@ rank = comm.Get_rank()
 
 
 def image_file(f):
-        h=h5py.File(f,"r")
+        h=h5py.File(f,"a")
         if "pairs" not in h.keys():
             print("wrong type of file")
             return
@@ -46,7 +47,7 @@ def image_file(f):
         rrvec=n.copy(h["rrvec"][()])                
         zxcs_bg=n.copy(h["zxc_bg"][()])        
         gidx=n.copy(h["gidx"][()])
-        h.close()        
+
         if len(gidx) < 5:
             print("not enough measurements. ignoring")
             return
@@ -99,7 +100,7 @@ def image_file(f):
             zxcs[:,i]=zxcs[:,i]*n.exp(-1j*mc.phases_rad[mc.pairs[i][0]])*n.exp(1j*mc.phases_rad[mc.pairs[i][1]])
         
         for i in range(len(gidx)):
-            print("%d/%d"%(i,len(gidx)))
+#            print("%d/%d"%(i,len(gidx)))
             # for each baseline configuration, perform imaging
             for ci in range(len(confs)):
                 g=confs[ci]["grid"]
@@ -170,7 +171,38 @@ def image_file(f):
         plt.savefig("%s_img.png"%(f))
         plt.close()
         plt.clf()
+
+        # store result
+        try:
+            h["pos_e"]=lv*rv
+            h["pos_n"]=mv*rv
+            h["pos_u"]=nv*rv
+        except:
+            print("couldn't set positions")            
+            pass
+        try:
+            h["rv"]=rv
+        except:
+            print("couldn't set positions")
+            pass
+
+        try:
+            h["hex_l"]=confs[0]["l"]
+            h["hex_m"]=confs[0]["m"]
+            h["hex_n"]=confs[0]["n"]
+        except:
+            print("couldn't set hex")
+
+        try:
+            h["anemone_l"]=confs[1]["l"]
+            h["anemone_m"]=confs[1]["m"]
+            h["anemone_n"]=confs[1]["n"]
+        except:
+            print("couldn't set anemone")
+            pass
         
+        
+        h.close()                
         
 
 

@@ -339,6 +339,20 @@ def plot_beam_patterns():
     plt.show()
     
 
+def estimate_rcs(east,north,dist,snr):
+    rx_bandwidth=0.5e6
+    n_bits=16.0
+    P_tx=800e3
+    G_tx = 10**3.3
+    G_rx = 10**3.3
+    T_sys=5000.0
+
+    #snr = (P_tx * G_tx * G_rx * sigma * lam**2.0)/( (4*n.pi)**3.0 * dist**4.0 * c.k*T_sys*(rx_bandwidth/n_bits) )
+    sigma = snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0)
+    return(sigma)
+    
+
+    
 if __name__ == "__main__":
 #    get_codes(interp=32,plot_filtered_code=True)
     plot_beam_patterns()
