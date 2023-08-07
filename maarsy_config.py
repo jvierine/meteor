@@ -5,8 +5,30 @@ import matplotlib.pyplot as plt
 import scipy.signal as ss
 import scipy.interpolate as sint
 
+import configparser
+from optparse import OptionParser
+
+parser = OptionParser()
+parser.add_option("-d","--data_path",dest="data_path",help="data_path",default="/data1/geminids/maarsy/GEMINIDS")
+parser.add_option("-f","--file",dest="fname",help="data file to parse",default=None)
+parser.add_option("-i","--interactive",dest="interactive",help="show plots",action="store_true")
+(opts,args)=parser.parse_args()
+
+if opts.fname != None:
+    print(opts.fname)
+
+data_path=opts.data_path
+print(data_path)
+
+#conf=configparser.ConfigParser
+
+#conf["data"] = {"path":"/data1/geminids/maarsy/GEMINIDS"}
+
+#if len(sys.argv[2])  == 3:
+#    conf.read(sys.argv[3])
+
 #/mnt/data/juha/geminids/maarsy/GEMINIDS
-data_path="/mnt/data/juha/geminids/maarsy/GEMINIDS"
+#data_path="/mnt/data/juha/geminids/maarsy/GEMINIDS"
 
 coords={"lat":69.29836217360676,
         "lon":16.04139069818655,

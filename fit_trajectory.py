@@ -1,13 +1,14 @@
+import maarsy_config as mc
 import matplotlib
-matplotlib.use('Agg')
+if not mc.opts.interactive:
+    matplotlib.use('Agg')
+else:
+    print("interactive plots")
 import h5py
 import matplotlib.pyplot as plt
 import numpy as n
 import scipy.optimize as so
 import sys
-import maarsy_config as mc
-
-
 
 min_pos_std=50.0
 min_up_std=300.0
@@ -697,6 +698,27 @@ def fit_trajectory2(fname,
         plt.plot(t,n.angle(zpp),".")
         plt.show()
 
+    sig_i=n.repeat(150,len(t))
+    sig_i[snr<10]=500.0
+    om_i=sig_i*3.0
+
+    sig_u=n.repeat(300.0,len(t))
+    sig_u[snr<10]=600.0
+    om_u=sig_i*3.0
+
+    sig_rad=n.repeat(0.1,len(t))
+    sig_rad[snr<10]=0.5
+    om_rad=sig_i*3.0
+    
+
+    
+#    sig_i=150.0
+#    om_i=3*150.0
+#    sig_u=300.0
+ #   om_u=3*300.0
+#    sig_rad=0.2
+ #   om_rad=sig_rad*3.0
+        
     def ss(x):
         x0=x[0:3]
         v0=x[3:6]
@@ -709,9 +731,21 @@ def fit_trajectory2(fname,
         # estimate goodness propto snr
         # tbd: add outlier tolerant norm here!!!
         # log of Pearson VII should be okay
-        s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + (1/10.0)*snr*(p_model[:,2]-up)**2.0
-                + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0
-                + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
+#        s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + (1/10.0)*snr*(p_model[:,2]-up)**2.0
+ #               + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0
+  #              + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
+
+        
+        s= n.sum( 2.0*om_i**2.0*(n.log( (p_model[:,0]-ea)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
+                  2.0*om_i**2.0*(n.log((p_model[:,1]-no)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
+                  2.0*om_u**2.0*(n.log((p_model[:,2]-up)**2.0/sig_u**2.0 + (om_u)**2.0) - 2*(om_u)**2.0*n.log(om_u**2.0))+
+                  2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0)) +
+                  2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0))
+                 )
+#            + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)            
+        
+#        2*
+        #2.0*
 
         
         
@@ -750,10 +784,22 @@ def fit_trajectory2(fname,
     orig_up_var=up_var
     if n.sqrt(up_var) < min_pos_std:
         up_var = min_pos_std**2.0
-    
-    angle1_var=n.var(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase))))
-    angle2_var=n.var(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase2))))
 
+
+    angle1_var=n.mean(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase)))**2.0)
+    angle2_var=n.mean(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase2)))**2.0)
+        
+#    angle1_var=n.var(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase))))
+ #   angle2_var=n.var(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase2))))
+
+    if "expfit_dop_phase0_std" in h.keys():
+        del h["expfit_dop_phase0_std"]
+    h["expfit_dop_phase0_std"]=n.sqrt(angle1_var)
+    
+    if "expfit_dop_phase1_std" in h.keys():
+        del h["expfit_dop_phase1_std"]
+    h["expfit_dop_phase1_std"]=n.sqrt(angle2_var)
+    
  #   print(n.std(angle1_var))
 #    print(n.std(angle2_var))
     
@@ -989,9 +1035,12 @@ def fit_trajectory2(fname,
 
                 
         plt.tight_layout()
-        plt.savefig("%s_fimg.png"%(fname))
-        plt.close()
-        plt.clf()
+        if mc.opts.interactive:
+            plt.show()
+        else:
+            plt.savefig("%s_fimg.png"%(fname))
+            plt.close()
+            plt.clf()
 
         
     h.close()
