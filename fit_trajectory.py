@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as n
 import scipy.optimize as so
 import sys
+import glob
 
 min_pos_std=50.0
 min_up_std=300.0
@@ -645,7 +646,15 @@ def fit_trajectory2(fname,
     """
     exponential model for acceleration
     """
-    h=h5py.File(fname,"a")
+    try:
+        h=h5py.File(fname,"a")
+    except:
+        print("couldn't open file %s"%(fname))
+        return
+    if "pos_e" not in h.keys():
+        print("no imaging results found. skipping")
+        return
+        
     ea=n.copy(h["pos_e"][()])
     snr=n.copy(h["snr"][()])
     no=n.copy(h["pos_n"][()])
@@ -1051,7 +1060,9 @@ if __name__ == "__main__":
         fl=[mc.opts.fname]
     else:
         fl=glob.glob("%s/2*.h5"%(mc.data_path))
+        fl.sort()
     for f in fl:
+        print(f)
         fit_trajectory2(f)
 #    print(len(sys.argv))
  #   if len(sys.argv) == 2:

@@ -18,7 +18,7 @@ if opts.fname != None:
     print(opts.fname)
 
 data_path=opts.data_path
-print(data_path)
+print("# %s"%(data_path))
 
 #conf=configparser.ConfigParser
 

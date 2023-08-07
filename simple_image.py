@@ -28,7 +28,11 @@ rank = comm.Get_rank()
 
 
 def image_file(f):
-    h=h5py.File(f,"a")
+    try:
+        h=h5py.File(f,"a")
+    except:
+        print("couldn't open %s"%(f))
+        return
     if "pairs" not in h.keys():
         print("wrong type of file")
         return
