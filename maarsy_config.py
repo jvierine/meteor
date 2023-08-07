@@ -5,6 +5,9 @@ import matplotlib.pyplot as plt
 import scipy.signal as ss
 import scipy.interpolate as sint
 
+#/mnt/data/juha/geminids/maarsy/GEMINIDS
+data_path="/mnt/data/juha/geminids/maarsy/GEMINIDS"
+
 coords={"lat":69.29836217360676,
         "lon":16.04139069818655,
         "alt":1.0}

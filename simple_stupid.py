@@ -448,7 +448,8 @@ if __name__ == "__main__":
             fl=[sys.argv[1]]
         else:
             # analyze all!
-            fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.ud3")
+            # /data1/geminids/maarsy/GEMINIDS
+            fl=glob.glob("%s/2*.ud3"%(mc.data_path))
         print(len(fl))
         fl.sort()
 
