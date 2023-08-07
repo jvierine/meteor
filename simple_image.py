@@ -231,11 +231,25 @@ def image_file(f):
         
         
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
-        print(sys.argv[1])
-        fl=[sys.argv[1]]
-    else:
-        fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
+#    if len(sys.argv) == 2:
+ #       print(sys.argv[1])
+  #      fl=[sys.argv[1]]
+   # else:
+    #    fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
         
-    for f in fl:
+#    for f in fl:
+ #       image_file(f)
+    if mc.opts.fname != None:
+        fl=[mc.opts.fname]
+    else:
+        # analyze all!
+        # /data1/geminids/maarsy/GEMINIDS
+        fl=glob.glob("%s/2*.h5"%(mc.data_path))
+        print(len(fl))
+        fl.sort()
+
+    for fi in range(rank, len(fl), size):
+        f=fl[fi]
+        print(f)
         image_file(f)
+

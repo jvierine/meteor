@@ -444,8 +444,8 @@ if __name__ == "__main__":
             "/data1/geminids/maarsy/GEMINIDS/20221212_052206360_event.ud3",
             "/data1/geminids/maarsy/GEMINIDS/20221212_055125774_event.ud3"]
     else:
-        if len(sys.argv)==2:
-            fl=[sys.argv[1]]
+        if mc.opts.fname != None:
+            fl=[mc.opts.fname]
         else:
             # analyze all!
             # /data1/geminids/maarsy/GEMINIDS

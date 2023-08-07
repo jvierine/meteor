@@ -707,9 +707,14 @@ def fit_trajectory2(fname,
         p_model,dop_model,dop_model2=forward(x0,t,a0,a1,v0)
         # angles and positions have to match
         # estimate goodness propto snr
+        # tbd: add outlier tolerant norm here!!!
+        # log of Pearson VII should be okay
         s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + (1/10.0)*snr*(p_model[:,2]-up)**2.0
                 + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0
                 + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
+
+        
+        
 #        print(s)
  #       print(x)
         return(s)
@@ -719,7 +724,7 @@ def fit_trajectory2(fname,
     xhat=so.fmin(ss,xhat)
 
     xhat_ml = n.copy(xhat)
-    x0=xhat[0:3]
+    x0=xhat[0:3] 
     v0=xhat[3:6]
     a0=10**xhat[6]
     a1=10**xhat[7]
@@ -993,11 +998,17 @@ def fit_trajectory2(fname,
     
 
 if __name__ == "__main__":
-    print(len(sys.argv))
-    if len(sys.argv) == 2:
+    if mc.opts.fname != None:
+        fl=[mc.opts.fname]
+    else:
+        fl=glob.glob("%s/2*.h5"%(mc.data_path))
+    for f in fl:
+        fit_trajectory2(f)
+#    print(len(sys.argv))
+ #   if len(sys.argv) == 2:
 #        fit_trajectory_posvel(sys.argv[1])
-        print(sys.argv[1])
-        fit_trajectory2(sys.argv[1])
+  #      print(sys.argv[1])
+   #     fit_trajectory2(sys.argv[1])
 
 #        fit_trajectory_posvelacc(sys.argv[1])        
 
