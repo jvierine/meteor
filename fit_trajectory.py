@@ -10,6 +10,7 @@ import maarsy_config as mc
 
 
 min_pos_std=50.0
+min_up_std=300.0
 
 def forward_posvel(x0,v0,t):
     v0_abs=n.linalg.norm(v0)
@@ -190,8 +191,8 @@ def fit_trajectory_posvel(fname,
         no_var = min_pos_std**2.0
     
     up_var=n.var(pos[:,2]-up)
-    if n.sqrt(up_var) < min_pos_std:
-        up_var = min_pos_std**2.0
+    if n.sqrt(up_var) < min_up_std:
+        up_var = min_up_std**2.0
 
     
     angle1_var=n.mean(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:])))**2.0)
@@ -706,7 +707,7 @@ def fit_trajectory2(fname,
         p_model,dop_model,dop_model2=forward(x0,t,a0,a1,v0)
         # angles and positions have to match
         # estimate goodness propto snr
-        s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + snr*(p_model[:,2]-up)**2.0
+        s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + (1/10.0)*snr*(p_model[:,2]-up)**2.0
                 + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0
                 + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
 #        print(s)
@@ -858,6 +859,9 @@ def fit_trajectory2(fname,
         if "expfit_pos" in h.keys():
             del h["expfit_pos"]
         h["expfit_pos"]=pos
+
+        if "expfit_t" in h.keys():
+            del h["expfit_t"]
         h["expfit_t"]=t+t0+tshift
 
         if "expfit_vel" in h.keys():

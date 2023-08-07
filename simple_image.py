@@ -28,181 +28,203 @@ rank = comm.Get_rank()
 
 
 def image_file(f):
-        h=h5py.File(f,"a")
-        if "pairs" not in h.keys():
-            print("wrong type of file")
-            return
-        print(f)
+    h=h5py.File(f,"a")
+    if "pairs" not in h.keys():
+        print("wrong type of file")
+        return
+    print(f)
 
-        # interferometry setup
-        x,y=mc.antenna_pos()
+    # interferometry setup
+    x,y=mc.antenna_pos()
         
-        pairs=n.copy(h["pairs"][()])
-        zxcs=n.copy(h["zxc"][()])
-        snr=n.copy(h["snr"][()])        
-        rvec=n.copy(h["rvec"][()])
-        z_pp=n.copy(h["zpp"][()])        
-        range_idx=n.copy(h["r_idx"][()])
-        t_idx=n.copy(h["t_idx"][()])                
-        rrvec=n.copy(h["rrvec"][()])                
-        zxcs_bg=n.copy(h["zxc_bg"][()])        
-        gidx=n.copy(h["gidx"][()])
+    pairs=n.copy(h["pairs"][()])
+    zxcs=n.copy(h["zxc"][()])
+    snr=n.copy(h["snr"][()])        
+    rvec=n.copy(h["rvec"][()])
+    z_pp=n.copy(h["zpp"][()])        
+    range_idx=n.copy(h["r_idx"][()])
+    t_idx=n.copy(h["t_idx"][()])                
+    rrvec=n.copy(h["rrvec"][()])                
+    zxcs_bg=n.copy(h["zxc_bg"][()])        
+    gidx=n.copy(h["gidx"][()])
 
-        if len(gidx) < 5:
-            print("not enough measurements. ignoring")
-            return
+    if len(gidx) < 5:
+        print("not enough measurements. ignoring")
+        return
 
 
-        confs=[]
+    confs=[]
 
-        N=200
-        # 0.305 is the maximum unambiguous angle for hexagons
-        kvec_x,kvec_y,lv,mv,direction_mask=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.305)
-        img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
-
-        # 0.105 is the maximum unambiguous angle for anomones
-        kvec_x_a,kvec_y_a,lv_a,mv_a,direction_mask_a=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105)
-        img_grid_n={"kx":kvec_x_a,"ky":kvec_y_a,"lv":lv_a,"mv":mv_a,"direction_mask":direction_mask_a}        
-        
-
-        # hexagon
-        confs.append({"name":"hexagon","pair_idx":[0,1,2],"grid":img_grid_w})
-        # anemone triangle 1
-#        confs.append({"name":"a1","pair_idx":[3,7,12],"grid":img_grid_n})
-        # anemone triangle 2
- #       confs.append({"name":"a2","pair_idx":[7,6,11],"grid":img_grid_n})
-        # anemone triangle 3
-  #      confs.append({"name":"a3","pair_idx":[11,10,4],"grid":img_grid_n})
-        # anemone triangle 4
-   #     confs.append({"name":"a4","pair_idx":[9,4,14],"grid":img_grid_n})
-        # anemone triangle 5
+    N=200
+    # 0.305 is the maximum unambiguous angle for hexagons
+    kvec_x,kvec_y,lv,mv,direction_mask=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.305)
+    img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
+    
+    # 0.105 is the maximum unambiguous angle for anomones
+    kvec_x_a,kvec_y_a,lv_a,mv_a,direction_mask_a=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105)
+    img_grid_n={"kx":kvec_x_a,"ky":kvec_y_a,"lv":lv_a,"mv":mv_a,"direction_mask":direction_mask_a}        
+    
+    
+    # hexagon
+    confs.append({"name":"hexagon","pair_idx":[0,1,2],"grid":img_grid_w})
+    # anemone triangle 1
+    #        confs.append({"name":"a1","pair_idx":[3,7,12],"grid":img_grid_n})
+    # anemone triangle 2
+    #       confs.append({"name":"a2","pair_idx":[7,6,11],"grid":img_grid_n})
+    # anemone triangle 3
+    #      confs.append({"name":"a3","pair_idx":[11,10,4],"grid":img_grid_n})
+    # anemone triangle 4
+    #     confs.append({"name":"a4","pair_idx":[9,4,14],"grid":img_grid_n})
+    # anemone triangle 5
     #    confs.append({"name":"a5","pair_idx":[8,3,13],"grid":img_grid_n})
-        # all baselines
-        confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int),"grid":img_grid_n})
+    # all baselines
+    confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int),"grid":img_grid_n})
 
 
-        for ci in range(len(confs)):
-            confs[ci]["pairs"]=pairs[confs[ci]["pair_idx"],:]
-            u,v,ui,vi=mi.uv_coverage(x,y,confs[ci]["pairs"],N=N)
-            confs[ci]["u"]=u
-            confs[ci]["v"]=v
-            confs[ci]["l"]=[]
-            confs[ci]["m"]=[]
-            confs[ci]["n"]=[]
-            confs[ci]["r"]=[]            
+    for ci in range(len(confs)):
+        confs[ci]["pairs"]=pairs[confs[ci]["pair_idx"],:]
+        u,v,ui,vi=mi.uv_coverage(x,y,confs[ci]["pairs"],N=N)
+        confs[ci]["u"]=u
+        confs[ci]["v"]=v
+        confs[ci]["l"]=[]
+        confs[ci]["m"]=[]
+        confs[ci]["n"]=[]
+        confs[ci]["r"]=[]            
             
         
-        # apply calibration here, so that I can play with calibration after the fact...
-        for i in range(zxcs.shape[1]):
-            # background subtraction (seems to not play any role, so not enabling it)
-            # zxcs[:,i]=zxcs[:,i] - zxcs_bg[:,i]
-            # apply phase cal
-            zxcs[:,i]=zxcs[:,i]*n.exp(-1j*mc.phases_rad[mc.pairs[i][0]])*n.exp(1j*mc.phases_rad[mc.pairs[i][1]])
+    # apply calibration here, so that I can play with calibration after the fact...
+    for i in range(zxcs.shape[1]):
+        # background subtraction (seems to not play any role, so not enabling it)
+        # zxcs[:,i]=zxcs[:,i] - zxcs_bg[:,i]
+        # apply phase cal
+        zxcs[:,i]=zxcs[:,i]*n.exp(-1j*mc.phases_rad[mc.pairs[i][0]])*n.exp(1j*mc.phases_rad[mc.pairs[i][1]])
         
-        for i in range(len(gidx)):
-#            print("%d/%d"%(i,len(gidx)))
-            # for each baseline configuration, perform imaging
-            for ci in range(len(confs)):
-                g=confs[ci]["grid"]
-                l,m=mi.find_angle(confs[ci]["u"],
-                                  confs[ci]["v"],
-                                  zxcs[gidx[i],confs[ci]["pair_idx"]],
-                                  g["kx"],
-                                  g["ky"],
-                                  g["lv"],
-                                  g["mv"],
-                                  mask=g["direction_mask"])
-                confs[ci]["l"].append(l)
-                confs[ci]["m"].append(m)
-                confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
-                confs[ci]["r"].append(rvec[range_idx[gidx[i]]])
+    for i in range(len(gidx)):
+        #            print("%d/%d"%(i,len(gidx)))
+        # for each baseline configuration, perform imaging
+        for ci in range(len(confs)):
+            g=confs[ci]["grid"]
+            l,m=mi.find_angle(confs[ci]["u"],
+                              confs[ci]["v"],
+                              zxcs[gidx[i],confs[ci]["pair_idx"]],
+                              g["kx"],
+                              g["ky"],
+                              g["lv"],
+                              g["mv"],
+                              mask=g["direction_mask"])
+            confs[ci]["l"].append(l)
+            confs[ci]["m"].append(m)
+            confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
+            confs[ci]["r"].append(rvec[range_idx[gidx[i]]])
 
-        fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
-        #for ci in range(len(confs)):
-        ax.plot(confs[0]["l"],confs[0]["m"],".",label="hex",color="orange",zorder=1)
-
-        ax.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
-        
-
-
-        om=n.linspace(0,2*n.pi,num=200)
-        ax.plot(n.cos(om),n.sin(om),color="gray")
-        # anemone aliasing
-        ax.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")
-        # hexagon aliasing
-        ax.plot(0.3*n.cos(om),0.31*n.sin(om),color="gray",label="hexagon unambiguous")
-        # tx main lobe
-        ax.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                
-        ax.set_xlim([-0.35,0.35])
-        ax.set_ylim([-0.35,0.35])
-        ax.set_aspect("equal")
-
-        ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
-        ax1r.set_aspect("equal")
-        ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
-        ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
-        ax1r.set_xlim([-0.11,0.11])
-        ax1r.set_ylim([-0.11,0.11])
+    fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
+    #for ci in range(len(confs)):
+    ax.plot(confs[0]["l"],confs[0]["m"],".",label="hex",color="orange",zorder=1)
+    
+    ax.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
         
 
-        lv=n.array(confs[1]["l"])
-        mv=n.array(confs[1]["m"])
-        nv=n.array(confs[1]["n"])
-        rv=n.array(confs[1]["r"])
-        ax2.plot(lv*rv/1e3,nv*rv/1e3,".")
-        ax2.set_xlabel("East-West (km)")
-        ax2.set_ylabel("Up (km)")
+
+    om=n.linspace(0,2*n.pi,num=200)
+    ax.plot(n.cos(om),n.sin(om),color="gray")
+    # anemone aliasing
+    ax.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")
+    # hexagon aliasing
+    ax.plot(0.3*n.cos(om),0.31*n.sin(om),color="gray",label="hexagon unambiguous")
+    # tx main lobe
+    ax.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                
+    ax.set_xlim([-0.35,0.35])
+    ax.set_ylim([-0.35,0.35])
+    ax.set_aspect("equal")
+    
+    ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+    ax1r.set_aspect("equal")
+    ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
+    ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
+    ax1r.set_xlim([-0.11,0.11])
+    ax1r.set_ylim([-0.11,0.11])
+    
+    
+    lv=n.array(confs[1]["l"])
+    mv=n.array(confs[1]["m"])
+    nv=n.array(confs[1]["n"])
+    rv=n.array(confs[1]["r"])
+    ax2.plot(lv*rv/1e3,nv*rv/1e3,".")
+    ax2.set_xlabel("East-West (km)")
+    ax2.set_ylabel("Up (km)")
+    
+    ax1.plot(mv*rv/1e3,nv*rv/1e3,".")
+    ax1.set_xlabel("North-South (km)")
+    ax1.set_ylabel("Up (km)")
+    
+    ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
+    ax3.set_xlabel("Time (s)")
+    ax3.set_ylabel("Up (km)")
+    
+    ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[0,gidx]),".")
+    ax2r.set_xlabel("Time (s)")
+    ax2r.set_ylabel("Doppler phase")
+    
+    plt.tight_layout()
+    #        plt.legend()
+    #        plt.show()
+    plt.savefig("%s_img.png"%(f))
+    plt.close()
+    plt.clf()
+
+    # store result
+    try:
+        if "pos_e" in h.keys():
+            del h["pos_e"]
+        if "pos_n" in h.keys():
+            del h["pos_n"]
+        if "pos_u" in h.keys():
+            del h["pos_u"]
+            
+        h["pos_e"]=lv*rv
+        h["pos_n"]=mv*rv
+        h["pos_u"]=nv*rv
+    except:
+        print("couldn't set positions")            
+        pass
+    try:
+        if "rv" in h.keys():
+            del h["rv"]
+        h["rv"]=rv
+    except:
+        print("couldn't set positions")
+        pass
+
+    try:
+        if "hex_l" in h.keys():
+            del h["hex_l"]
+        if "hex_m" in h.keys():
+            del h["hex_m"]
+        if "hex_n" in h.keys():
+            del h["hex_n"]
+        h["hex_l"]=confs[0]["l"]
+        h["hex_m"]=confs[0]["m"]
+        h["hex_n"]=confs[0]["n"]
+    except:
+        print("couldn't set hex")
         
-        ax1.plot(mv*rv/1e3,nv*rv/1e3,".")
-        ax1.set_xlabel("North-South (km)")
-        ax1.set_ylabel("Up (km)")
-
-        ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
-        ax3.set_xlabel("Time (s)")
-        ax3.set_ylabel("Up (km)")
-
-        ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[0,gidx]),".")
-        ax2r.set_xlabel("Time (s)")
-        ax2r.set_ylabel("Doppler phase")
-        
-        plt.tight_layout()
-#        plt.legend()
-#        plt.show()
-        plt.savefig("%s_img.png"%(f))
-        plt.close()
-        plt.clf()
-
-        # store result
-        try:
-            h["pos_e"]=lv*rv
-            h["pos_n"]=mv*rv
-            h["pos_u"]=nv*rv
-        except:
-            print("couldn't set positions")            
-            pass
-        try:
-            h["rv"]=rv
-        except:
-            print("couldn't set positions")
-            pass
-
-        try:
-            h["hex_l"]=confs[0]["l"]
-            h["hex_m"]=confs[0]["m"]
-            h["hex_n"]=confs[0]["n"]
-        except:
-            print("couldn't set hex")
-
-        try:
-            h["anemone_l"]=confs[1]["l"]
-            h["anemone_m"]=confs[1]["m"]
-            h["anemone_n"]=confs[1]["n"]
-        except:
-            print("couldn't set anemone")
-            pass
+    try:
+        if "anemone_l" in h.keys():
+            del h["anemone_l"]
+        if "anemone_m" in h.keys():
+            del h["anemone_m"]
+        if "anemone_n" in h.keys():
+            del h["anemone_n"]
+            
+        h["anemone_l"]=confs[1]["l"]
+        h["anemone_m"]=confs[1]["m"]
+        h["anemone_n"]=confs[1]["n"]
+    except:
+        print("couldn't set anemone")
+        pass
         
         
-        h.close()                
+    h.close()                
         
 
 
