@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 import h5py
 import maarsy_config as mc
 
+import traceback
+
 import jcoord
 from astropy import units as u
 from astropy.coordinates import AltAz
@@ -22,7 +24,7 @@ def get_radiant(p0,t0,u0):
     
     # tbd: convert to astropy
     llh=jcoord.ecef2geodetic(p0[0], p0[1], p0[2])
-    llh2=jcoord.ecef2geodetic(p0[0]-1e3*u0[0], p0[1]-1e3*u0[1], p0[2]-1e3*u0[2])
+    llh2=jcoord.ecef2geodetic(p0[0]-0.1*u0[0], p0[1]-0.1*u0[1], p0[2]-0.1*u0[2])
     aar=jcoord.geodetic_to_az_el_r(llh[0],llh[1],llh[2], llh2[0], llh2[1], llh2[2])
 #    print(llh[2]/1e3)
     
@@ -37,6 +39,7 @@ fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
 fl.sort()
 
 hgts=[]
+t0s=[]
 vels=[]
 rcss=[]
 accs=[]
@@ -48,12 +51,16 @@ fo=open("/tmp/events.txt","w")
 fo.write("Time (unix seconds), East, North, Up, Vel East, Vel North, Vel up\n")
 
 for f in fl:
+    print(f)
     try:
         if not os.path.exists("%s_fimg.png"%(f)):
-#            print("manually bad")
+            print("no fit yet")
             continue
+#        print(f)
         h=h5py.File(f,"r")
+ #       print(h.keys())
         if "expfit_xhat" in h.keys():
+            print(f)
             xhat=h["expfit_xhat"][()]
             rcs=h["expfit_rcs"][()]
             l=h["anemone_l"][()]
@@ -78,6 +85,9 @@ for f in fl:
             abs_pos_err=n.linalg.norm(std[0:3])            
             dt=n.max(tv)-n.min(tv)
             max_dist=n.max(n.sqrt(l**2.0 + m**2.0))
+            
+#            print(abs_vel_std)
+            
             if (abs_vel_std < 20e3) and (dt > 0.01) and (abs_pos_err < 10e3) and (max_dist < 0.08) and ( (abs_vel-abs_vel_std) > 0.0):
                 print("cp %s /tmp/daniel/"%(f))
                 fo.write("%1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f\n"%(t0,-pos[1],-pos[0],pos[2],-vel[1],-vel[0],vel[2]))
@@ -85,7 +95,7 @@ for f in fl:
                 vels.append(abs_vel)
                 rcss.append(rcs)
                 accs.append(abs_acc)
-
+                t0s.append(t0)
                 r=get_radiant(pos,t0,vel/abs_vel)
                 ras.append(r.icrs.ra.deg)
                 decs.append(r.icrs.dec.deg)
@@ -99,13 +109,20 @@ for f in fl:
                 
         h.close()
     except:
+        traceback.print_exc()
         print("# exception")
         pass
 fo.close()
+
+ras=n.array(ras)
+decs=n.array(decs)
+vels=n.array(vels)
+# angular distance to geminids
+gem_dist = n.sqrt( n.angle(n.exp(1j*n.pi*112/180.0)*n.exp(-1j*n.pi*ras/180.0))**2.0 + n.angle(n.exp(1j*n.pi*35/180.0)*n.exp(-1j*n.pi*decs/180.0))**2.0)
 #print(len(vels))
 plt.subplot(331)
 #plt.hist2d(n.array(vels)/1e3,n.array(hgts)/1e3,bins=50)
-plt.scatter(n.array(vels)/1e3,n.array(hgts)/1e3,s=3,c=n.array(ras),cmap="hsv")
+plt.scatter(n.array(vels)/1e3,n.array(hgts)/1e3,s=1,c=n.array(gem_dist))
 plt.colorbar()
 #plt.axvline(35,color="red")
 plt.xlabel("Entry velocity (km/s)")
@@ -149,5 +166,13 @@ plt.hist2d(ras,decs,bins=50)
 #plt.colorbar()
 plt.xlabel("RA")
 plt.ylabel("Dec")
+
+
+t0s=n.array(t0s)
+plt.subplot(339)
+plt.scatter(t0s,gem_dist,s=1,c=vels/1e3)
+#plt.colorbar()
+plt.xlabel("Time (unix)")
+plt.ylabel("Gem dist (deg)")
 
 plt.show()
