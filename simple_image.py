@@ -148,8 +148,13 @@ def image_file(f):
     ax.set_ylim([-0.35,0.35])
     ax.set_aspect("equal")
     
-    ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
-    ax1r.set_title("MF_a %1.2f MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.mean(confs[0]["MF"])))
+    #ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+    ax1r.scatter(confs[1]["l"],confs[1]["m"],c=confs[1]["MF"],zorder=2,s=4)
+
+    confs[1]["MF"]=n.array(confs[1]["MF"])
+    bidx = n.where(confs[1]["MF"] < 0.9)[0]
+    
+    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.min(confs[1]["MF"]),n.mean(confs[0]["MF"])))
     ax1r.set_aspect("equal")
     ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
     ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
@@ -162,16 +167,22 @@ def image_file(f):
     nv=n.array(confs[1]["n"])
     rv=n.array(confs[1]["r"])
     ax2.plot(lv*rv/1e3,nv*rv/1e3,".")
+    ax2.plot(lv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")
     ax2.set_xlabel("East-West (km)")
     ax2.set_ylabel("Up (km)")
     
     ax1.plot(mv*rv/1e3,nv*rv/1e3,".")
+    ax1.plot(mv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")    
     ax1.set_xlabel("North-South (km)")
     ax1.set_ylabel("Up (km)")
     
     ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
     ax3.set_xlabel("Time (s)")
     ax3.set_ylabel("Up (km)")
+
+    ax3.plot(t_idx[gidx][bidx]*mc.ipp,nv[bidx]*rv[bidx]/1e3,".",color="red")
+#    ax3.set_xlabel("Time (s)")
+ #   ax3.set_ylabel("Up (km)")
     
     ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[0,gidx]),".")
     ax2r.set_xlabel("Time (s)")
@@ -231,7 +242,11 @@ def image_file(f):
             del h["anemone_m"]
         if "anemone_n" in h.keys():
             del h["anemone_n"]
+
+        if "anemone_mf" in h.keys():
+            del h["anemone_mf"]
             
+        h["anemone_mf"]=confs[1]["MF"]            
         h["anemone_l"]=confs[1]["l"]
         h["anemone_m"]=confs[1]["m"]
         h["anemone_n"]=confs[1]["n"]
