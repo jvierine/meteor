@@ -32,6 +32,7 @@ rank = comm.Get_rank()
 
 def image_file(f):
     try:
+        print(f)        
         h=h5py.File(f,"a")
     except:
         print("couldn't open %s"%(f))
@@ -39,7 +40,10 @@ def image_file(f):
     if "pairs" not in h.keys():
         print("wrong type of file")
         return
-    print(f)
+    if not mc.opts.reanalyze and "anemone_mf" in h.keys():
+        print("alreadying analyzed. skipping.")
+        return
+
 
     # interferometry setup
     x,y=mc.antenna_pos()

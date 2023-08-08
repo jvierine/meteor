@@ -12,6 +12,7 @@ parser = OptionParser()
 parser.add_option("-d","--data_path",dest="data_path",help="data_path",default="/data1/geminids/maarsy/GEMINIDS")
 parser.add_option("-f","--file",dest="fname",help="data file to parse",default=None)
 parser.add_option("-i","--interactive",dest="interactive",help="show plots",action="store_true")
+parser.add_option("-r","--reanalyze",dest="reanalyze",help="redo analysis",action="store_true")
 (opts,args)=parser.parse_args()
 
 if opts.fname != None:

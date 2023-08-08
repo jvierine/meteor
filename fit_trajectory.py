@@ -647,18 +647,26 @@ def fit_trajectory2(fname,
     exponential model for acceleration
     """
     try:
+        print(fname)
         h=h5py.File(fname,"a")
     except:
         print("couldn't open file %s"%(fname))
         return
-    if "pos_e" not in h.keys():
+    if "pos_e" not in h.keys() or "anemone_mf" not in h.keys():
         print("no imaging results found. skipping")
+        return
+
+    if "expfit_xhat" in h.keys() and not mc.opts.reanalyze:
+        print("already analyzed. skipping")
         return
         
     ea=n.copy(h["pos_e"][()])
     snr=n.copy(h["snr"][()])
     no=n.copy(h["pos_n"][()])
     up=n.copy(h["pos_u"][()])
+    
+    mf=n.copy(h["anemone_mf"][()])
+        
     zpp=n.copy(h["zpp"][()])
     gidx=n.copy(h["gidx"][()])
     t=n.copy(h["t_idx"][()])
@@ -669,9 +677,12 @@ def fit_trajectory2(fname,
     zpp=zpp[:,gidx]
     snr=snr[gidx]
 
+    # how many positions have a bad coherence
+    bad_fraction=n.sum(mf<0.8)/len(mf)
+    bad_coh_idx=n.where( mf < 0.8)[0]
     
-    if len(gidx) < 5:
-        print("too short. ignoring")
+    if (len(gidx) < 5) or (bad_fraction > 0.5):
+        print("too short or too many bad coherences. ignoring measurement")
         return
     #
     # p(t) = p0 - v0(1-
@@ -718,7 +729,10 @@ def fit_trajectory2(fname,
     sig_rad=n.repeat(0.1,len(t))
     sig_rad[snr<10]=0.5
     om_rad=sig_i*3.0
-    
+
+    # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
+    weight=n.repeat(1.0,len(t))
+    weight[mf<0.8]=0.0
 
     
 #    sig_i=150.0
@@ -745,11 +759,11 @@ def fit_trajectory2(fname,
   #              + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
 
         
-        s= n.sum( 2.0*om_i**2.0*(n.log( (p_model[:,0]-ea)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
-                  2.0*om_i**2.0*(n.log((p_model[:,1]-no)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
-                  2.0*om_u**2.0*(n.log((p_model[:,2]-up)**2.0/sig_u**2.0 + (om_u)**2.0) - 2*(om_u)**2.0*n.log(om_u**2.0))+
-                  2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0)) +
-                  2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0))
+        s= n.sum( weight*2.0*om_i**2.0*(n.log( (p_model[:,0]-ea)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
+                  weight*2.0*om_i**2.0*(n.log((p_model[:,1]-no)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
+                  weight*2.0*om_u**2.0*(n.log((p_model[:,2]-up)**2.0/sig_u**2.0 + (om_u)**2.0) - 2*(om_u)**2.0*n.log(om_u**2.0))+
+                  weight*2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0)) +
+                  weight*2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0))
                  )
 #            + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)            
         
@@ -874,6 +888,7 @@ def fit_trajectory2(fname,
         pos,dop_phase,dop_phase2=forward(x0p,t,a0p,a1p,v0p)
         ax11.plot(t,pos[:,0]/1e3)
         ax11.plot(t,ea/1e3,".")
+        ax11.plot(t[bad_coh_idx],ea[bad_coh_idx]/1e3,".",color="red")        
         ax11.set_title("$\\sigma = %1.2f$ (km)"%(n.sqrt(orig_ea_var)/1e3))
         ax11.set_ylim([n.min(ea)/1e3-2,n.max(ea)/1e3+2])
         ax11.set_xlabel("Time (s)")
@@ -883,6 +898,7 @@ def fit_trajectory2(fname,
         ax12.set_title("$\\sigma = %1.2f$ (km)"%(n.sqrt(orig_no_var)/1e3))
         ax12.set_ylim([n.min(no)/1e3-2,n.max(no)/1e3+2])        
         ax12.plot(t,no/1e3,".")
+        ax12.plot(t[bad_coh_idx],no[bad_coh_idx]/1e3,".",color="red")        
         ax12.set_xlabel("Time (s)")
         ax12.set_ylabel("North (km)")
         
@@ -890,6 +906,7 @@ def fit_trajectory2(fname,
         ax13.set_title("$\\sigma = %1.2f$ (km)"%(n.sqrt(orig_up_var)/1e3))
         ax13.set_ylim([n.min(up)/1e3-2,n.max(up)/1e3+2])                
         ax13.plot(t,up/1e3,".")
+        ax13.plot(t[bad_coh_idx],up[bad_coh_idx]/1e3,".",color="red")        
         ax13.set_xlabel("Time (s)")
         ax13.set_ylabel("Up (km)")
         
@@ -1062,7 +1079,6 @@ if __name__ == "__main__":
         fl=glob.glob("%s/2*.h5"%(mc.data_path))
         fl.sort()
     for f in fl:
-        print(f)
         fit_trajectory2(f)
 #    print(len(sys.argv))
  #   if len(sys.argv) == 2:
