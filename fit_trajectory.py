@@ -10,6 +10,13 @@ import numpy as n
 import scipy.optimize as so
 import sys
 import glob
+import traceback
+from mpi4py import MPI
+comm = MPI.COMM_WORLD
+size = comm.Get_size()
+rank = comm.Get_rank()
+
+
 
 min_pos_std=50.0
 min_up_std=300.0
@@ -651,6 +658,7 @@ def fit_trajectory2(fname,
         h=h5py.File(fname,"a")
     except:
         print("couldn't open file %s"%(fname))
+        traceback.print_exc()
         return
     if "pos_e" not in h.keys() or "anemone_mf" not in h.keys():
         print("no imaging results found. skipping")
@@ -1078,7 +1086,8 @@ if __name__ == "__main__":
     else:
         fl=glob.glob("%s/2*.h5"%(mc.data_path))
         fl.sort()
-    for f in fl:
+    for fi in range(rank, len(fl), size):
+        f=fl[fi]
         fit_trajectory2(f)
 #    print(len(sys.argv))
  #   if len(sys.argv) == 2:
