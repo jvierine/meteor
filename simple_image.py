@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-
+import maarsy_config as mc
 import matplotlib
-matplotlib.use('Agg')
+if not mc.opts.interactive:
+    matplotlib.use('Agg')
+else:
+    print("interactive")
+
 import numpy as n
 import matplotlib.pyplot as plt
 import glob
@@ -13,7 +17,6 @@ import stuffr
 import h5py
 import scipy.optimize as sio
 
-import maarsy_config as mc
 import maarsy_interferometry as mi
 
 import h5py
@@ -172,9 +175,13 @@ def image_file(f):
     plt.tight_layout()
     #        plt.legend()
     #        plt.show()
-    plt.savefig("%s_img.png"%(f))
-    plt.close()
-    plt.clf()
+
+    if mc.opts.interactive:
+        plt.show()
+    else:
+        plt.savefig("%s_img.png"%(f))
+        plt.close()
+        plt.clf()
 
     # store result
     try:
