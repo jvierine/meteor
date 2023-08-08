@@ -51,7 +51,7 @@ def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
         plt.pcolormesh(n.abs(MF))
         plt.colorbar()
         plt.show()
-    return(l[i],m[j])
+    return({"l":l[i],"m":m[j],"MF":MF[i,j]/len(meas)})
 
 if __name__ == "__main__":
     x,y=mc.antenna_pos()

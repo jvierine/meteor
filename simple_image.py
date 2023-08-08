@@ -96,7 +96,8 @@ def image_file(f):
         confs[ci]["l"]=[]
         confs[ci]["m"]=[]
         confs[ci]["n"]=[]
-        confs[ci]["r"]=[]            
+        confs[ci]["r"]=[]
+        confs[ci]["MF"]=[]            
             
         
     # apply calibration here, so that I can play with calibration after the fact...
@@ -111,7 +112,7 @@ def image_file(f):
         # for each baseline configuration, perform imaging
         for ci in range(len(confs)):
             g=confs[ci]["grid"]
-            l,m=mi.find_angle(confs[ci]["u"],
+            ires=mi.find_angle(confs[ci]["u"],
                               confs[ci]["v"],
                               zxcs[gidx[i],confs[ci]["pair_idx"]],
                               g["kx"],
@@ -119,10 +120,13 @@ def image_file(f):
                               g["lv"],
                               g["mv"],
                               mask=g["direction_mask"])
+            l=ires["l"]
+            m=ires["m"]            
             confs[ci]["l"].append(l)
             confs[ci]["m"].append(m)
             confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
             confs[ci]["r"].append(rvec[range_idx[gidx[i]]])
+            confs[ci]["MF"].append(ires["MF"])
 
     fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
     #for ci in range(len(confs)):
@@ -145,6 +149,7 @@ def image_file(f):
     ax.set_aspect("equal")
     
     ax1r.scatter(confs[1]["l"],confs[1]["m"],c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+    ax1r.set_title("MF_a %1.2f MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.mean(confs[0]["MF"])))
     ax1r.set_aspect("equal")
     ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
     ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
