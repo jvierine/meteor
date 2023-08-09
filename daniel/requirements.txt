@@ -1,0 +1,11 @@
+mpi4py
+numpy
+scipy
+matplotlib
+h5py
+pandas
+astropy
+rebound
+jplephem
+metecho @ git+https://github.com/danielk333/metecho@danielk/develop
+pyant @ git+https://github.com/danielk333/pyant@develop
