@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 
 import pyorb
 import metecho
+from metecho import meteoroid_streams as ms
 
 
 def plot_3d_orbit(states, massive_states, earth_ind, figsize=(15, 15)):
@@ -107,7 +108,7 @@ if __name__ == "__main__":
         data = np.load(results_file)
 
         for key in data:
-            print(f"data-content: {key} - {data[key].shape} - {data[key].dtype}")
+            print(f"{results_file.name}: {key} - {data[key].shape} - {data[key].dtype}")
         
         if args.distribution:
 
@@ -123,15 +124,30 @@ if __name__ == "__main__":
             plot_3d_orbit(data["states"], data["massive_states"])
             plot_kepler_time(data["t"], data["kepler"], alpha = 0.1)
             plot_orbit_scatter(data["kepler"][:, -1, :])
-        
+
+        radiant = ms.radiant.ecliptic(
+            data["ecliptic_radiant_hat"][0, :],
+            data["ecliptic_radiant_hat"][1, :],
+        )
+        sun_radiant = ms.radiant.ecliptic(
+            data["ecliptic_sun_dir_hat"][0],
+            data["ecliptic_sun_dir_hat"][1],
+        )
         fig, ax, handles = metecho.plot.hammer(
-            data["ecliptic_radiant_hat"][0, :], 
-            data["ecliptic_radiant_hat"][1, :], 
-            np.full((data["ecliptic_states_hat"].shape[1], ), data["ecliptic_sun_dir_hat"][0], dtype=np.float64), 
+            radiant.lon.deg, 
+            radiant.lat.deg, 
+            np.full((data["ecliptic_states_hat"].shape[1], ), sun_radiant.lon.deg, dtype=np.float64), 
             np.linalg.norm(data["ecliptic_states_hat"][3:, :], axis=0)*1e-3,
             size=20,
         )
         fig.colorbar(handles[0])
+
+        iau_data, _ = ms.iau.get_streams_data()
+        fig, ax, handles = metecho.plot.hammer_iau_streams(
+            ["GEM", "PER", "LEO", "ORI", "DRA"], 
+            ax=ax,
+            mpl_kw=dict(alpha=0.1),
+        )
 
         eind = data["earth_ind"]
 

@@ -7,6 +7,7 @@ python orbit_det.py -p ~/data/jpl_eph/de430t.bsp ./results/ -- ./data/20221212_0
 import argparse
 import pathlib
 
+from tqdm import tqdm
 import h5py
 from astropy.time import Time, TimeDelta
 import numpy as np
@@ -72,7 +73,7 @@ if __name__ == "__main__":
 
     kernel = pathlib.Path(args.kernel).resolve()
     data_files = [pathlib.Path(x).resolve() for x in args.meteor_files]
-    for data_file in data_files:
+    for data_file in tqdm(data_files, desc="Data file", position=1):
         event_name = data_file.stem
 
         results = {}
@@ -123,6 +124,7 @@ if __name__ == "__main__":
                 states_ecef,
                 epoch,
                 kernel,
+                out_frame="HCRS",
                 termination_check=True,
                 dt=10.0,
                 max_t=7 * 24 * 3600.0,
@@ -145,6 +147,7 @@ if __name__ == "__main__":
             states_ecef_hat,
             epoch,
             kernel,
+            out_frame="HCRS",
             termination_check=True,
             dt=10.0,
             max_t=7 * 24 * 3600.0,
