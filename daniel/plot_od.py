@@ -7,6 +7,8 @@ import argparse
 import pathlib
 import h5py
 from astropy.time import Time, TimeDelta
+import astropy.coordinates as coords
+from astropy import units
 import numpy as np
 import scipy.stats as st
 import pandas as pd
@@ -106,38 +108,38 @@ if __name__ == "__main__":
 
     for results_file in results_files:
         data = np.load(results_file)
+        epoch = Time(data["epoch"], scale="utc", format="unix")
 
         for key in data:
             print(f"{results_file.name}: {key} - {data[key].shape} - {data[key].dtype}")
         
         if args.distribution:
-
-            fig, ax, handles = metecho.plot.hammer(
-                data["ecliptic_radiant"][0, :], 
-                data["ecliptic_radiant"][1, :], 
-                np.full((data["ecliptic_states"].shape[1], ), data["ecliptic_sun_dir"][0], dtype=np.float64), 
-                np.linalg.norm(data["ecliptic_states"][3:, :], axis=0)*1e-3,
-                size=20,
-            )
-            fig.colorbar(handles[0])
-
             plot_3d_orbit(data["states"], data["massive_states"])
             plot_kepler_time(data["t"], data["kepler"], alpha = 0.1)
             plot_orbit_scatter(data["kepler"][:, -1, :])
 
-        radiant = ms.radiant.ecliptic(
-            data["ecliptic_radiant_hat"][0, :],
-            data["ecliptic_radiant_hat"][1, :],
+        sun_radiant = coords.SkyCoord(
+            data["hcrs_sun_dir_hat"][0]*units.deg, 
+            data["hcrs_sun_dir_hat"][1]*units.deg, 
+            data["hcrs_sun_dir_hat"][2]*units.m, 
+            obstime=epoch,
+            frame="hcrs"
         )
-        sun_radiant = ms.radiant.ecliptic(
-            data["ecliptic_sun_dir_hat"][0],
-            data["ecliptic_sun_dir_hat"][1],
+        sun_radiant = sun_radiant.transform_to(coords.GeocentricTrueEcliptic())
+
+        radiant = coords.SkyCoord(
+            data["gcrs_radiant_hat"][0]*units.deg, 
+            data["gcrs_radiant_hat"][1]*units.deg, 
+            obstime=epoch,
+            frame="gcrs"
         )
+        radiant = radiant.transform_to(coords.GeocentricTrueEcliptic())
+
         fig, ax, handles = metecho.plot.hammer(
             radiant.lon.deg, 
             radiant.lat.deg, 
-            np.full((data["ecliptic_states_hat"].shape[1], ), sun_radiant.lon.deg, dtype=np.float64), 
-            np.linalg.norm(data["ecliptic_states_hat"][3:, :], axis=0)*1e-3,
+            np.full((data["gcrs_states_hat"].shape[1], ), sun_radiant.lon.deg, dtype=np.float64), 
+            np.linalg.norm(data["gcrs_states_hat"][3:, :], axis=0)*1e-3,
             size=20,
         )
         fig.colorbar(handles[0])
