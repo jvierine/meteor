@@ -92,14 +92,22 @@ if __name__ == "__main__":
         model_mu = h["expfit_xhat"][()].T
         times = Time(h["t0"][()], scale="utc", format="unix")
 
-    inds = list(range(comm.rank, len(times), comm.size))
-
-    for ind in tqdm(inds, desc="Meteor event", position=comm.rank):
+    keep = np.full(times.value.shape, True, dtype=bool)
+    inds = np.arange(len(times))
+    # filter out existing files if not clobbering is on
+    for ind in range(len(times)):
         event_name = f"ev{ind}"
         out_file = out_folder / f"{event_name}_od_results.npz"
-
         if not args.clobber and out_file.is_file():
-            continue
+            keep[ind] = False
+    
+    inds = inds[keep]
+    compute_inds = np.arange(comm.rank, len(inds), comm.size)
+
+    for ind in tqdm(inds[compute_inds], desc="Meteor event", position=comm.rank):
+
+        event_name = f"ev{ind}"
+        out_file = out_folder / f"{event_name}_od_results.npz"
 
         results = {}
         epoch = times[ind]
