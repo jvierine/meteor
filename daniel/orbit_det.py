@@ -172,7 +172,7 @@ if __name__ == "__main__":
         )
 
         t_long = np.arange(0, 3600.0 * 24 * 365.24 * 10, dt)
-        t_long = TimeDelta(t_long, format="sec")
+        t_long = TimeDelta(-t_long, format="sec")
         p_lt_states, m_lt_states = prop.propagate(
             t_long,
             results["states_hat"][:, -1, :],

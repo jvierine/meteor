@@ -7,5 +7,5 @@ pandas
 astropy
 rebound
 jplephem
-metecho @ git+https://github.com/danielk333/metecho@danielk/develop
 pyant @ git+https://github.com/danielk333/pyant@develop
+metecho @ git+https://github.com/danielk333/metecho@danielk/develop
