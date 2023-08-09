@@ -62,6 +62,8 @@ if __name__ == "__main__":
     parser.add_argument("meteor_files", nargs="+")
     args = parser.parse_args()
 
+    kepler_out_frame = "HeliocentricMeanEcliptic"
+
     params = pyant.parameters_of_radar("maarsy")
     st_ecef = metecho.frames.geodetic_to_ITRS(
         params["lat"], params["lon"], params["alt"], degrees=True
@@ -124,7 +126,7 @@ if __name__ == "__main__":
                 states_ecef,
                 epoch,
                 kernel,
-                out_frame="HCRS",
+                kepler_out_frame=kepler_out_frame,
                 termination_check=True,
                 dt=10.0,
                 max_t=7 * 24 * 3600.0,
@@ -147,7 +149,7 @@ if __name__ == "__main__":
             states_ecef_hat,
             epoch,
             kernel,
-            out_frame="HCRS",
+            kepler_out_frame=kepler_out_frame,
             termination_check=True,
             dt=10.0,
             max_t=7 * 24 * 3600.0,
@@ -185,5 +187,7 @@ if __name__ == "__main__":
         results["long_term_states"] = p_lt_states
         results["long_term_massive_states"] = m_lt_states
         results["long_term_t"] = t_long.sec
+        results["epoch"] = epoch.unix
+        results["kepler_out_frame"] = kepler_out_frame
 
         np.savez(out_folder / f"{event_name}_od_results.npz", **results)
