@@ -1023,7 +1023,7 @@ def fit_trajectory2(fname,
             ax31.set_xlabel("East-West (dcos)")
             ax31.set_ylabel("North-South (dcos)")
             # anemone aliasing
-            ax31.plot(0.11*n.cos(om),0.105*n.sin(om),color="green",label="anomony unambiguous")
+            ax31.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")
             # hexagon aliasing
             ax31.plot(0.3*n.cos(om),0.31*n.sin(om),color="orange",label="hexagon unambiguous")
             # tx main lobe
@@ -1035,31 +1035,37 @@ def fit_trajectory2(fname,
             ax32.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray")
             
             ax32.set_aspect("equal")
-            ax32.plot(0.11*n.cos(om),0.105*n.sin(om),color="green",label="anomony unambiguous")        
-            ax32.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
+            ax32.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")        
+            ax32.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+            ax32.plot(0.05*n.cos(om),0.05*n.sin(om),color="green",label="rcs region")                             
             ax32.set_xlim([-0.11,0.11])
             ax32.set_ylim([-0.11,0.11])
             ax32.set_xlabel("East-West (dcos)")
             ax32.set_ylabel("North-South (dcos)")
 
-            ax33.plot(t,10.0*n.log10(snr),".")
-            ax33.set_xlabel("Time (s)")
-            ax33.set_ylabel("SNR (dB)")
 
             # only pick parts of trajectory that are well within the main lobe of the TX gain pattern
             rcs_idx=n.where( n.sqrt(anemone_l**2.0 + anemone_m**2.0) < 0.05 )[0]
-            #max_idx=n.argmax(snr)
+            rcs_dist=n.sqrt( ea**2.0 + no**2.0 + up**2.0 )
+            rcs_est=mc.estimate_rcs(anemone_l,anemone_m,rcs_dist,snr)
             if len(rcs_idx) == 0:
-                rcs_est=n.nan
+                max_rcs_est=n.nan
             else:
-                rcs_dist=n.sqrt( ea[rcs_idx]**2.0 + no[rcs_idx]**2.0 + up[rcs_idx]**2.0 )
-                rcs_est=mc.estimate_rcs(anemone_l[rcs_idx],anemone_m[rcs_idx],rcs_dist,snr[rcs_idx])
+                max_rcs_est=n.max(rcs_est[rcs_idx])
+
+            ax33.plot(t,10.0*n.log10(rcs_est),".",color="red")
+            ax33.plot(t[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
+            ax33.set_xlabel("Time (s)")
+            ax33.set_ylabel("RCS (dBsm)")
+
             if "expfit_rcs" in h.keys():
                 del h["expfit_rcs"]
-            h["expfit_rcs"]=rcs_est
+            h["expfit_rcs"]=max_rcs_est
             
-            ax33.set_title("RCS=%1.2f (log10 m$^2$)"%(n.log10(rcs_est)))
-
+            ax33.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
+            ax332 = ax33.twinx()
+            ax332.plot(t,10.0*n.log10(snr),".",color="lightblue")
+            ax332.set_ylabel("SNR (dB)")
         # save results
         if "expfit_xhat" in h.keys():
             del h["expfit_xhat"]

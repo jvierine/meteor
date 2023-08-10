@@ -377,14 +377,19 @@ def estimate_rcs(east,north,dist,snr):
     rx_bandwidth=0.5e6
     n_bits=16.0
     P_tx=800e3
-    G_tx = (10**3.35)*gain_func(east,north)
-    G_rx = G_tx
+    gains = []
+    for i in range(len(east)):
+        g=gain_func(east[i],north[i])[0]*10**3.35
+        gains.append(g)
+    gains=n.array(gains)
+    G_tx = gains
+    G_rx = gains
+#    G_tx = (10**3.35)*gain_func(east,north)
+#    G_rx = G_tx
     T_sys=5000.0
-
-
     
     #snr = (P_tx * G_tx * G_rx * sigma * lam**2.0)/( (4*n.pi)**3.0 * dist**4.0 * c.k*T_sys*(rx_bandwidth/n_bits) )
-    sigma = n.max(snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0))
+    sigma = snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0)
     return(sigma)
     
 
