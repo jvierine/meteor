@@ -1045,13 +1045,20 @@ def fit_trajectory2(fname,
             ax33.plot(t,10.0*n.log10(snr),".")
             ax33.set_xlabel("Time (s)")
             ax33.set_ylabel("SNR (dB)")
-            max_idx=n.argmax(snr)
-            rcs_est=mc.estimate_rcs(0,0,up[max_idx],snr[max_idx])
+
+            # only pick parts of trajectory that are well within the main lobe of the TX gain pattern
+            rcs_idx=n.where( n.sqrt(anemone_l**2.0 + anemone_m**2.0) < 0.05 )[0]
+            #max_idx=n.argmax(snr)
+            if len(rcs_idx) == 0:
+                rcs_est=n.nan
+            else:
+                rcs_dist=n.sqrt( ea[rcs_idx]**2.0 + no[rcs_idx]**2.0 + up[rcs_idx]**2.0 )
+                rcs_est=mc.estimate_rcs(anemone_l[rcs_idx],anemone_m[rcs_idx],rcs_dist,snr[rcs_idx])
             if "expfit_rcs" in h.keys():
                 del h["expfit_rcs"]
             h["expfit_rcs"]=rcs_est
             
-            ax33.set_title("RCS=%1.2f (log10 m$^2$)"%(n.log10(mc.estimate_rcs(0,0,up[max_idx],snr[max_idx]))))
+            ax33.set_title("RCS=%1.2f (log10 m$^2$)"%(n.log10(rcs_est)))
 
         # save results
         if "expfit_xhat" in h.keys():

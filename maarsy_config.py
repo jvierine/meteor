@@ -309,13 +309,6 @@ pairs=[(9,15),   # 0
   #       other_weight/4, other_weight/4, other_weight/4.0, other_weight/4] # 8-4 alignment         
 
 
-def get_beam_pattern_hexagon():
-    return(get_beam_pattern(fname="cal/maarsy_antenna_02.txt"))
-def get_beam_pattern_full():
-    return(get_beam_pattern(fname="cal/maarsy_antenna_00.txt"))
-def get_beam_pattern_anemone():
-    return(get_beam_pattern(fname="cal/maarsy_antenna_01.txt"))
-
 def get_beam_pattern(fname="cal/maarsy_antenna_02.txt"):
     f=open(fname,"r")
     G=n.zeros([201,201])
@@ -337,6 +330,21 @@ def get_beam_pattern(fname="cal/maarsy_antenna_02.txt"):
 #    plt.pcolormesh(u,u,10.0*n.log10(G))
  #   plt.colorbar()
  #   plt.show()
+  
+def get_beam_pattern_hexagon():
+    return(get_beam_pattern(fname="cal/maarsy_antenna_02.txt"))
+def get_beam_pattern_full():
+    return(get_beam_pattern(fname="cal/maarsy_antenna_00.txt"))
+
+def get_beam_pattern_func_full():
+    u,g=get_beam_pattern_full()
+    return(sint.interp2d(u,u,g))
+
+gain_func=get_beam_pattern_func_full()
+
+def get_beam_pattern_anemone():
+    return(get_beam_pattern(fname="cal/maarsy_antenna_01.txt"))
+
 
 def plot_beam_patterns():    
     # null at 0.6, unambiguous up to 0.3
@@ -369,12 +377,14 @@ def estimate_rcs(east,north,dist,snr):
     rx_bandwidth=0.5e6
     n_bits=16.0
     P_tx=800e3
-    G_tx = 10**3.3
-    G_rx = 10**3.3
+    G_tx = (10**3.35)*gain_func(east,north)
+    G_rx = G_tx
     T_sys=5000.0
 
+
+    
     #snr = (P_tx * G_tx * G_rx * sigma * lam**2.0)/( (4*n.pi)**3.0 * dist**4.0 * c.k*T_sys*(rx_bandwidth/n_bits) )
-    sigma = snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0)
+    sigma = n.max(snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0))
     return(sigma)
     
 
