@@ -36,11 +36,12 @@ if __name__ == "__main__":
 
     num = len(results_files)
     results["kepler"] = np.empty((6, num), dtype=np.float64)
-    results["gcrs_state"] = np.empty((6, num), dtype=np.float64)
+    results["radiant_states"] = np.empty((6, num), dtype=np.float64)
     results["radiant_ra"] = np.empty((num, ), dtype=np.float64)
     results["radiant_dec"] = np.empty((num, ), dtype=np.float64)
     results["geo_vel"] = np.empty((num, ), dtype=np.float64)
     results["sun_lon"] = np.empty((num, ), dtype=np.float64)
+    results["epoch"] = np.empty((num, ), dtype=np.float64)
 
     events = {}
 
@@ -48,35 +49,18 @@ if __name__ == "__main__":
         data = np.load(results_file)
         epoch = Time(data["epoch"], scale="utc", format="unix")
 
-        sun_radiant = coords.SkyCoord(
-            data["hcrs_sun_dir_hat"][0]*units.deg, 
-            data["hcrs_sun_dir_hat"][1]*units.deg, 
-            data["hcrs_sun_dir_hat"][2]*units.m, 
-            obstime=epoch,
-            frame="hcrs"
-        )
-        sun_radiant = sun_radiant.transform_to(coords.GeocentricTrueEcliptic())
-
-        radiant = coords.SkyCoord(
-            data["gcrs_radiant_hat"][0]*units.deg, 
-            data["gcrs_radiant_hat"][1]*units.deg, 
-            obstime=epoch,
-            frame="gcrs"
-        )
-        radiant = radiant.transform_to(coords.GeocentricTrueEcliptic())
-
         e_st = data["massive_states_hat"][:3, -1, data["earth_ind"]]
         events[ind] = {
             "collision": data["states_hat"][:3, :, 0] - e_st[:, None],
             "orbit": data["long_term_states"],
         }
-
+        results["epoch"][ind] = epoch.unix
         results["kepler"][:, ind] = data["kepler_hat"][:, -1, 0]
-        results["gcrs_state"][:, ind] = data["gcrs_states_hat"][:, 0]
-        results["radiant_ra"][ind] = radiant.lon.deg
-        results["radiant_dec"][ind] = radiant.lat.deg
-        results["sun_lon"][ind] = sun_radiant.lon.deg
-        results["geo_vel"][ind] = np.linalg.norm(data["gcrs_states_hat"][3:, 0])
+        results["radiant_states"][:, ind] = data["radiant_states_hat"][:, 0]
+        results["radiant_ra"][ind] = data["radiant_hat"][0]
+        results["radiant_dec"][ind] = data["radiant_hat"][1]
+        results["sun_lon"][ind] = data["radiant_sun_hat"][0]
+        results["geo_vel"][ind] = np.linalg.norm(data["radiant_states_hat"][3:, 0])
 
         if ind == 0:
             lt_m_states = data["long_term_massive_states"]

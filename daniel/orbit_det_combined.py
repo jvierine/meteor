@@ -1,8 +1,6 @@
 """
 
-python orbit_det_combined.py ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
-
-mpirun -np 5 python orbit_det_combined.py ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
+mpirun -np 6 python orbit_det_combined.py ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
 
 """
 
@@ -74,7 +72,8 @@ if __name__ == "__main__":
     parser.add_argument("--clobber", "-c", action="store_true")
     args = parser.parse_args()
 
-    kepler_out_frame = "HeliocentricMeanEcliptic"
+    kepler_out_frame = "ICRS"
+    radiant_out_frame = "GeocentricMeanEcliptic"
 
     params = pyant.parameters_of_radar("maarsy")
     st_ecef = metecho.frames.geodetic_to_ITRS(
@@ -126,6 +125,7 @@ if __name__ == "__main__":
             epoch,
             kernel,
             kepler_out_frame=kepler_out_frame,
+            radiant_out_frame=radiant_out_frame,
             termination_check=True,
             dt=10.0,
             max_t=7 * 24 * 3600.0,
