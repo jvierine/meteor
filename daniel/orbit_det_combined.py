@@ -72,8 +72,8 @@ if __name__ == "__main__":
     parser.add_argument("--clobber", "-c", action="store_true")
     args = parser.parse_args()
 
-    kepler_out_frame = "ICRS"
-    radiant_out_frame = "GeocentricMeanEcliptic"
+    kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
+    radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
 
     params = pyant.parameters_of_radar("maarsy")
     st_ecef = metecho.frames.geodetic_to_ITRS(
