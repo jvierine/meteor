@@ -461,8 +461,8 @@ def fit_trajectory2(fname,
             ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
             # L = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
             # L*n.sin(elang)=n.arcsin(pos[0,2]/L)
-            L0 = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
-            initial_elevation=180.0*n.arcsin(pos[0,2]/L0)/n.pi
+            L0 = n.sqrt( v0p[0]**2.0 + v0p[1]**2.0 + v0p[2]**2.0 )
+            initial_elevation=180.0*n.arcsin(-v0p[2]/L0)/n.pi
             ax31.set_title("el=%1.2f$^{\circ}$"%(initial_elevation))
             ax31.set_xlim([-0.35,0.35])
             ax31.set_ylim([-0.35,0.35])
