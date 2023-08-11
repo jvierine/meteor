@@ -52,8 +52,29 @@ if __name__ == "__main__":
         
         ra = hf["radiant_ra"][()]
         dec = hf["radiant_dec"][()]
+        ra_orb = hf["radiant_orbit_ra"][()]
+        dec_orb = hf["radiant_orbit_dec"][()]
         vel = hf["geo_vel"][()]
         slon = hf["sun_lon"][()]
+
+        fig, axes = plt.subplots(1, 3, figsize=figsize)
+        sc = axes[0].scatter(ra, dec, c=vel, s=1)
+        fig.colorbar(sc)
+        axes[0].set_xlabel("Ra [deg]")
+        axes[0].set_ylabel("Dec [deg]")
+        axes[0].set_title("Observed radiant")
+        axes[1].scatter(ra_orb, dec_orb, c=vel, s=1)
+        axes[1].set_xlabel("Ra [deg]")
+        axes[1].set_ylabel("Dec [deg]")
+        axes[1].set_title("Orbit determined radiant")
+
+        axes[2].scatter(ra_orb - ra, dec_orb - dec, c=vel, s=1)
+        axes[2].set_xlabel("delta-Ra [deg]")
+        axes[2].set_ylabel("delta-Dec [deg]")
+        axes[2].set_title("Orbit determination correction")
+
+        fig.savefig(output_folder / "orbit_det_radiant_effect.png")
+        plt.close(fig)
 
         epoch = Time(hf["epoch"], scale="utc", format="unix")
 
