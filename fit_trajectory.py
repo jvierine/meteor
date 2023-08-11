@@ -4,6 +4,8 @@ if not mc.opts.interactive:
     matplotlib.use('Agg')
 else:
     print("interactive plots")
+
+import random    
 import h5py
 import matplotlib.pyplot as plt
 import numpy as n
@@ -16,72 +18,20 @@ comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
 
-
-
 min_pos_std=50.0
 min_up_std=300.0
 
-def forward_posvel(x0,v0,t):
-    v0_abs=n.linalg.norm(v0)
-    u=v0/v0_abs
-
-    n_t=len(t)
-    pos = n.zeros([n_t,3])
-    dop_phase = n.zeros([2,n_t],dtype=n.complex64)
-
-    for i in range(n_t):
-        pos[i,:]=x0 + v0*t[i]
-        vel_proj=n.dot(v0,pos[i,:])/n.linalg.norm(pos[i,:])
-        dop_phase[0,i]=n.exp(1j*4.0*n.pi*vel_proj*mc.ipp/mc.lam)
-        dop_phase[1,i]=n.exp(1j*4.0*n.pi*2*vel_proj*mc.ipp/mc.lam)
-
-    return(pos,dop_phase)
-
-def forward_posvelacc(x0,v0,a,t):
-    v0_abs=n.linalg.norm(v0)
-    u=v0/v0_abs
-
-    n_t=len(t)
-    pos = n.zeros([n_t,3])
-    dop_phase = n.zeros([2,n_t],dtype=n.complex64)
-
-    for i in range(n_t):
-        pos[i,:]=x0 + v0*t[i] + 0.5*a*u*t[i]**2.0
-        vel = v0 + a*u*t[i]
-        vel_proj=n.dot(vel,pos[i,:])/n.linalg.norm(pos[i,:])
-        dop_phase[0,i]=n.exp(1j*4.0*n.pi*vel_proj*mc.ipp/mc.lam)
-        dop_phase[1,i]=n.exp(1j*4.0*n.pi*2*vel_proj*mc.ipp/mc.lam)
-
-    return(pos,dop_phase)
-
-def forward3(x0,v0,a,a1,t):
-    v0_abs=n.linalg.norm(v0)
-    u=v0/v0_abs
-
-    n_t=len(t)
-    pos = n.zeros([n_t,3])
-    dop_phase = n.zeros([2,n_t],dtype=n.complex64)
-
-    for i in range(n_t):
-        pos[i,:]=x0 + v0*t[i] + 0.5*a*u*t[i]**2.0 + (1.0/3.0)*a1*u*t[i]**3.0
-        vel = v0 + a*u*t[i] + a1*u*t[i]**2.0
-        vel_proj=n.dot(vel,pos[i,:])/n.linalg.norm(pos[i,:])
-        dop_phase[0,i]=n.exp(1j*4.0*n.pi*vel_proj*mc.ipp/mc.lam)
-        dop_phase[1,i]=n.exp(1j*4.0*n.pi*2*vel_proj*mc.ipp/mc.lam)
-
-    return(pos,dop_phase)
-
 
 def forward(x0,t,a0=0.0,a1=0.0,v0=n.array([0,0,0])):
+    
     v0_abs=n.linalg.norm(v0)    
     u=v0/v0_abs
 
-    #vt = (v0_abs - a0*n.exp(a1*t))*u
-    #dt=n.diff(t)
-
     # east, north, up
+    # initial position
     pos=n.zeros([len(t),3])
     pos[0,:]=x0
+
     dop_phase = n.zeros(len(t),dtype=n.complex64)
     dop_phase2 = n.zeros(len(t),dtype=n.complex64)    
 
@@ -107,542 +57,6 @@ def forward(x0,t,a0=0.0,a1=0.0,v0=n.array([0,0,0])):
     return(pos,dop_phase,dop_phase2)
 
 
-
-
-def fit_trajectory_posvel(fname,
-                          plot_initial_guess=False,
-                          plot_estimate=True,
-                          N_samples=500):
-    
-    h=h5py.File(fname,"r")
-    ea=h["pos_e"][()]
-    snr=h["snr"][()]    
-    no=h["pos_n"][()]
-    up=h["pos_u"][()]
-    zpp=h["zpp"][()]
-    gidx=h["gidx"][()]                        
-    t=h["t_idx"][()]
-    t=t[gidx]*mc.ipp
-    t=t-n.min(t)
-    zpp=zpp[:,gidx]
-    snr=snr[gidx]
-
-    # estimate starting position based on first measurement
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
-
-    if plot_initial_guess:
-        pos,dop_phase=forward_posvel(x0,v0,t)
-        plt.subplot(221)
-        plt.plot(t,pos[:,0])
-        plt.plot(t,ea,".")
-        plt.subplot(222)
-        plt.plot(t,pos[:,1])
-        plt.plot(t,no,".")
-        plt.subplot(223)
-        plt.plot(t,pos[:,2])
-        plt.plot(t,up,".")
-        plt.subplot(224)
-        plt.plot(t,n.angle(dop_phase[0,:]))
-        plt.plot(t,n.angle(dop_phase[1,:]))        
-        plt.plot(t,n.angle(zpp[0,:]),".")
-        plt.plot(t,n.angle(zpp[1,:]),".")        
-        plt.show()
-
-    def ss(x):
-        x0=x[0:3]
-        v0=x[3:6]
-        p_model,dop_model=forward_posvel(x0,v0,t)
-
-        s=n.sum(snr*(p_model[:,0]-ea)**2.0 +
-                snr*(p_model[:,1]-no)**2.0  +
-                snr*(p_model[:,2]-up)**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model[0,:])))**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model[1,:])))**2.0)
-        print(s)
-        print(x)
-        return(s)
-
-    # try out several different doppler aliases!
-    v0_abs=n.linalg.norm(v0)
-    u0=v0/v0_abs
-    best=1e99
-    best_xhat=[]
-    for vi in range(-5,5):
-        v0_try = (v0_abs + vi*1e3)*u0
-        if (v0_abs + vi*1e3) > 0:
-            xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0_try[0],v0_try[1],v0_try[2]])
-            rsum=ss(xhat)
-            if rsum  < best:
-                best_xhat=xhat
-                best=rsum
-            
-    xhat=so.fmin(ss,best_xhat)
-
-    x0=xhat[0:3]
-    v0=xhat[3:6]
-
-    pos,dop_phase=forward_posvel(x0,v0,t)
-#    ea_var=n.var(pos[:,0]-ea)
- #   no_var=n.var(pos[:,1]-no)
-  #  up_var=n.var(pos[:,2]-up)
-
-
-    ea_var=n.var(pos[:,0]-ea)
-    # make sure that position variance is not underestimated
-    if n.sqrt(ea_var) < min_pos_std:
-        ea_var = min_pos_std**2.0
-        
-    no_var=n.var(pos[:,1]-no)
-    if n.sqrt(no_var) < min_pos_std:
-        no_var = min_pos_std**2.0
-    
-    up_var=n.var(pos[:,2]-up)
-    if n.sqrt(up_var) < min_up_std:
-        up_var = min_up_std**2.0
-
-    
-    angle1_var=n.mean(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:])))**2.0)
-    angle2_var=n.mean(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:])))**2.0)
-
-    n_meas = len(t)*5
-    n_t=len(t)
-    n_par = len(xhat)
-    
-    J = n.zeros([n_meas,n_par])
-    dxs=[10.0,10.0,10.0,10.0,10.0,10.0]
-    for i in range(n_par):
-        xhat_d=n.copy(xhat)
-        dx=dxs[i]
-        xhat_d[i]=xhat_d[i]+dx
-        x0=xhat_d[0:3]
-        v0=xhat_d[3:6]
-        pos_d,dop_phase_d=forward_posvel(x0,v0,t)
-        J[0:n_t,i]= ((pos_d[:,0]-pos[:,0])/dx)/n.sqrt(ea_var)
-        J[n_t:(2*n_t),i]=((pos_d[:,1]-pos[:,1])/dx)/n.sqrt(no_var)
-        J[(2*n_t):(3*n_t),i]=((pos_d[:,2]-pos[:,2])/dx)/n.sqrt(up_var)
-        J[(3*n_t):(4*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:])))/dx)/n.sqrt(angle1_var)
-        J[(4*n_t):(5*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:])))/dx)/n.sqrt(angle2_var)
-
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
-
-    err_std=n.sqrt(n.diag(Sigma_p))
-    print("max likelihood")    
-    print(xhat)
-    print("vel %1.2f +/- %1.2f km/s a1 %1.2f a2 %1.2f"%(n.linalg.norm(xhat[3:6])/1e3, n.linalg.norm(err_std[3:6]*2)/1e3, n.sqrt(angle1_var), n.sqrt(angle2_var)))
-    
-    print("error std")    
-    print(err_std)
-#    if n.max(err_std[3:6]) > 2e3:
- #       print("too large standard deviation. not saving")
-  #      return
-    
-    x0p=xhat[0:3]
-    v0p=xhat[3:6]
-    
-    if plot_estimate:
-        fig,((ax11,ax12,ax13),(ax21,ax22,ax23))=plt.subplots(2,3,figsize=(12,6))
-        
-        pos,dop_phase=forward_posvel(x0p,v0p,t)
-        ax11.plot(t,pos[:,0])
-        ax11.plot(t,ea,".")
-        
-        ax12.plot(t,pos[:,1])
-        ax12.plot(t,no,".")
-        
-        ax13.plot(t,pos[:,2])
-        ax13.plot(t,up,".")
-
-
-        ax21.plot(t,n.angle(dop_phase[0,:]),color="lightblue")
-        ax21.plot(t,n.angle(zpp[0,:]),".",color="darkblue")
-
-        ax21.plot(t,n.angle(dop_phase[1,:]),color="pink")
-        ax21.plot(t,n.angle(zpp[1,:]),".",color="darkred")
-
-        
-#        ax21.plot(t,n.angle(dop_phase[0,:]),color="blue")
- #       ax21.plot(t,n.angle(zpp[0,:]),".",color="blue")
-
-  #      ax21.plot(t,n.angle(dop_phase[1,:]),color="orange")
-   #     ax21.plot(t,n.angle(zpp[1,:]),".",color="orange")
-
-        if True:
-            for i in range(N_samples):
-            
-                parr_err=n.random.multivariate_normal(n.zeros(n_par),Sigma_p)
-                xhat_e = xhat+2*parr_err
-                x0=xhat_e[0:3]
-                v0=xhat_e[3:6]
-
-                pos,dop_phase=forward_posvel(x0,v0,t)
-                ax11.plot(t,pos[:,0],color="lightgray",zorder=0)
-                ax12.plot(t,pos[:,1],color="lightgray",zorder=0)
-                ax13.plot(t,pos[:,2],color="lightgray",zorder=0)
-                
-                ax21.plot(t,n.angle(dop_phase[0,:]),color="lightgray",zorder=0)
-                ax21.plot(t,n.angle(dop_phase[1,:]),color="lightgray",zorder=0)
-                
-        plt.show()
-        
-    
-
-    
-        
-    h.close()
-
-
-def fit_trajectory_posvelacc(fname,
-                             plot_initial_guess=False,
-                             plot_estimate=True,
-                             N_samples=500):
-    
-    h=h5py.File(fname,"r")
-    ea=h["pos_e"][()]
-    snr=h["snr"][()]    
-    no=h["pos_n"][()]
-    up=h["pos_u"][()]
-    zpp=h["zpp"][()]
-    gidx=h["gidx"][()]                        
-    t=h["t_idx"][()]
-    t=t[gidx]*mc.ipp
-    t=t-n.min(t)
-    zpp=zpp[:,gidx]
-    snr=snr[gidx]
-
-    # estimate starting position based on first measurement
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
-
-    if plot_initial_guess:
-        pos,dop_phase=forward_posvelacc(x0,v0,0.0,t)
-        plt.subplot(221)
-        plt.plot(t,pos[:,0])
-        plt.plot(t,ea,".")
-        plt.subplot(222)
-        plt.plot(t,pos[:,1])
-        plt.plot(t,no,".")
-        plt.subplot(223)
-        plt.plot(t,pos[:,2])
-        plt.plot(t,up,".")
-        plt.subplot(224)
-        plt.plot(t,n.angle(dop_phase[0,:]))
-        plt.plot(t,n.angle(dop_phase[1,:]))        
-        plt.plot(t,n.angle(zpp[0,:]),".")
-        plt.plot(t,n.angle(zpp[1,:]),".")        
-        plt.show()
-
-    def ss(x):
-        x0=x[0:3]
-        v0=x[3:6]
-        a=x[6]
-        p_model,dop_model=forward_posvelacc(x0,v0,a,t)
-
-        s=n.sum(snr*(p_model[:,0]-ea)**2.0 +
-                snr*(p_model[:,1]-no)**2.0  +
-                snr*(p_model[:,2]-up)**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model[0,:])))**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model[1,:])))**2.0)
-        print(s)
-        print(x)
-        return(s)
-
-    # try out several different doppler aliases!
-    v0_abs=n.linalg.norm(v0)
-    u0=v0/v0_abs
-    best=1e99
-    best_xhat=[]
-    for vi in range(-3,3):
-        v0_try = (v0_abs + vi*1e3)*u0
-        if (v0_abs + vi*1e3) > 0:
-            xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0_try[0],v0_try[1],v0_try[2],-20e3])
-            rsum=ss(xhat)
-            if rsum  < best:
-                best_xhat=xhat
-                best=rsum
-            
-    xhat=so.fmin(ss,best_xhat)
-
-    x0=xhat[0:3]
-    v0=xhat[3:6]
-    a=xhat[6]
-
-    pos,dop_phase=forward_posvelacc(x0,v0,a,t)
-    ea_var=n.var(pos[:,0]-ea)
-    no_var=n.var(pos[:,1]-no)
-    up_var=n.var(pos[:,2]-up)
-    angle1_var=n.var(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:]))))
-    angle2_var=n.var(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:]))))
-
-    n_meas = len(t)*5
-    n_t=len(t)
-    n_par = len(xhat)
-    
-    J = n.zeros([n_meas,n_par])
-    dxs=[10.0,10.0,10.0,10.0,10.0,10.0,10.0]
-    for i in range(n_par):
-        xhat_d=n.copy(xhat)
-        dx=dxs[i]
-        xhat_d[i]=xhat_d[i]+dx
-        x0=xhat_d[0:3]
-        v0=xhat_d[3:6]
-        a=xhat_d[6]
-        pos_d,dop_phase_d=forward_posvelacc(x0,v0,a,t)
-        J[0:n_t,i]= ((pos_d[:,0]-pos[:,0])/dx)/n.sqrt(ea_var)
-        J[n_t:(2*n_t),i]=((pos_d[:,1]-pos[:,1])/dx)/n.sqrt(no_var)
-        J[(2*n_t):(3*n_t),i]=((pos_d[:,2]-pos[:,2])/dx)/n.sqrt(up_var)
-        J[(3*n_t):(4*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:])))/dx)/n.sqrt(angle1_var)
-        J[(4*n_t):(5*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:])))/dx)/n.sqrt(angle2_var)
-
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
-
-    err_std=n.sqrt(n.diag(Sigma_p))
-    print("max likelihood")    
-    print(xhat)
-    print("vel %1.2f +/- %1.2f km/s"%(n.linalg.norm(xhat[3:6])/1e3, n.linalg.norm(err_std[3:6]*2)/1e3))
-    
-    print("error std")    
-    print(err_std)
-#    if n.max(err_std[3:6]) > 2e3:
- #       print("too large standard deviation. not saving")
-  #      return
-    
-    x0p=xhat[0:3]
-    v0p=xhat[3:6]
-    ap=xhat[6]
-    if plot_estimate:
-        fig,((ax11,ax12,ax13),(ax21,ax22,ax23))=plt.subplots(2,3,figsize=(12,6))
-        
-        pos,dop_phase=forward_posvelacc(x0p,v0p,ap,t)
-        ax11.plot(t,pos[:,0])
-        ax11.plot(t,ea,".")
-        
-        ax12.plot(t,pos[:,1])
-        ax12.plot(t,no,".")
-        
-        ax13.plot(t,pos[:,2])
-        ax13.plot(t,up,".")
-
-        ax21.plot(t,n.angle(dop_phase[0,:]),color="lightblue")
-        ax21.plot(t,n.angle(zpp[0,:]),".",color="darkblue")
-
-        ax21.plot(t,n.angle(dop_phase[1,:]),color="pink")
-        ax21.plot(t,n.angle(zpp[1,:]),".",color="darkred")
-
-        ax22.plot(t,(n.linalg.norm(v0p)+ap*t)/1e3)
-        ax22.set_xlabel("Time (s)")
-        ax22.set_ylabel("Velocity (km/s)")        
-
-        ax23.plot(t,n.repeat(ap,len(t))/1e3)
-        ax23.set_xlabel("Time (s)")
-        ax23.set_ylabel("Acceleration (km/s$^2$)")        
-        
-        if True:
-            for i in range(N_samples):
-            
-                parr_err=n.random.multivariate_normal(n.zeros(n_par),Sigma_p)
-                xhat_e = xhat+2*parr_err
-                x0=xhat_e[0:3]
-                v0=xhat_e[3:6]
-                a=xhat_e[6]
-
-                pos,dop_phase=forward_posvelacc(x0,v0,a,t)
-                ax11.plot(t,pos[:,0],color="lightgray",zorder=0)
-                ax12.plot(t,pos[:,1],color="lightgray",zorder=0)
-                ax13.plot(t,pos[:,2],color="lightgray",zorder=0)
-                
-                ax21.plot(t,n.angle(dop_phase[0,:]),color="lightgray",zorder=0)
-                ax21.plot(t,n.angle(dop_phase[1,:]),color="lightgray",zorder=0)
-
-                ax22.plot(t,(n.linalg.norm(v0)+a*t)/1e3,color="lightgray",zorder=0)
-
-                ax23.plot(t,n.repeat(a,len(t))/1e3,color="lightgray",zorder=0)
-        plt.tight_layout()
-        plt.show()
-        
-    h.close()
-
-
-
-def fit_trajectory3(fname,
-                    plot_initial_guess=False,
-                    plot_estimate=True,
-                    N_samples=500):
-    # third order polynomial trajectory
-    
-    h=h5py.File(fname,"r")
-    ea=n.copy(h["pos_e"][()])
-    snr=n.copy(h["snr"][()])
-    no=n.copy(h["pos_n"][()])
-    up=n.copy(h["pos_u"][()])
-    zpp=n.copy(h["zpp"][()])
-    gidx=n.copy(h["gidx"][()])
-    t=h["t_idx"][()]
-    t=t[gidx]*mc.ipp
-    t=t-n.min(t)
-    zpp=zpp[:,gidx]
-    snr=snr[gidx]
-
-    # estimate starting position based on first measurement
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
-
-    if plot_initial_guess:
-        pos,dop_phase=forward3(x0,v0,0.0,0.0,t)
-        plt.subplot(221)
-        plt.plot(t,pos[:,0])
-        plt.plot(t,ea,".")
-        plt.subplot(222)
-        plt.plot(t,pos[:,1])
-        plt.plot(t,no,".")
-        plt.subplot(223)
-        plt.plot(t,pos[:,2])
-        plt.plot(t,up,".")
-        plt.subplot(224)
-        plt.plot(t,n.angle(dop_phase[0,:]))
-        plt.plot(t,n.angle(dop_phase[1,:]))        
-        plt.plot(t,n.angle(zpp[0,:]),".")
-        plt.plot(t,n.angle(zpp[1,:]),".")        
-        plt.show()
-
-    def ss(x):
-        x0=x[0:3]
-        v0=x[3:6]
-        a=x[6]
-        a1=x[7]        
-        p_model,dop_model=forward3(x0,v0,a,a1,t)
-
-        s=n.sum(snr*(p_model[:,0]-ea)**2.0 +
-                snr*(p_model[:,1]-no)**2.0  +
-                snr*(p_model[:,2]-up)**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model[0,:])))**2.0 +
-                snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model[1,:])))**2.0)
-        print(s)
-        print(x)
-        return(s)
-
-    # try out several different doppler aliases!
-    v0_abs=n.linalg.norm(v0)
-    u0=v0/v0_abs
-    best=1e99
-    best_xhat=[]
-    for vi in range(-3,3):
-        v0_try = (v0_abs + vi*1e3)*u0
-        if (v0_abs + vi*1e3) > 0:
-            xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0_try[0],v0_try[1],v0_try[2],-20e3,-2e3])
-            rsum=ss(xhat)
-            if rsum  < best:
-                best_xhat=xhat
-                best=rsum
-            
-    xhat=so.fmin(ss,best_xhat)
-
-    x0=xhat[0:3]
-    v0=xhat[3:6]
-    a=xhat[6]
-    a1=xhat[7]    
-
-    pos,dop_phase=forward3(x0,v0,a,a1,t)
-    ea_var=n.var(pos[:,0]-ea)
-    no_var=n.var(pos[:,1]-no)
-    up_var=n.var(pos[:,2]-up)
-    angle1_var=n.var(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:]))))
-    angle2_var=n.var(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:]))))
-
-    n_meas = len(t)*5
-    n_t=len(t)
-    n_par = len(xhat)
-    
-    J = n.zeros([n_meas,n_par])
-    dxs=[10.0,10.0,10.0,10.0,10.0,10.0,10.0,10.0]
-    for i in range(n_par):
-        xhat_d=n.copy(xhat)
-        dx=dxs[i]
-        xhat_d[i]=xhat_d[i]+dx
-        x0=xhat_d[0:3]
-        v0=xhat_d[3:6]
-        a=xhat_d[6]
-        a1=xhat_d[7]        
-        pos_d,dop_phase_d=forward3(x0,v0,a,a1,t)
-        J[0:n_t,i]= ((pos_d[:,0]-pos[:,0])/dx)/n.sqrt(ea_var)
-        J[n_t:(2*n_t),i]=((pos_d[:,1]-pos[:,1])/dx)/n.sqrt(no_var)
-        J[(2*n_t):(3*n_t),i]=((pos_d[:,2]-pos[:,2])/dx)/n.sqrt(up_var)
-        J[(3*n_t):(4*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[0,:]))*n.exp(-1j*n.angle(dop_phase[0,:])))/dx)/n.sqrt(angle1_var)
-        J[(4*n_t):(5*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d[1,:]))*n.exp(-1j*n.angle(dop_phase[1,:])))/dx)/n.sqrt(angle2_var)
-
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
-
-    err_std=n.sqrt(n.diag(Sigma_p))
-    print("max likelihood")    
-    print(xhat)
-    print("vel %1.2f +/- %1.2f km/s"%(n.linalg.norm(xhat[3:6])/1e3, n.linalg.norm(err_std[3:6]*2)/1e3))
-    
-    print("error std")    
-    print(err_std)
-    
-    x0p=xhat[0:3]
-    v0p=xhat[3:6]
-    ap=xhat[6]
-    a1p=xhat[7]    
-    if plot_estimate:
-        fig,((ax11,ax12,ax13),(ax21,ax22,ax23))=plt.subplots(2,3,figsize=(12,6))
-        
-        pos,dop_phase=forward3(x0p,v0p,ap,a1p,t)
-        ax11.plot(t,pos[:,0])
-        ax11.plot(t,ea,".")
-        
-        ax12.plot(t,pos[:,1])
-        ax12.plot(t,no,".")
-        
-        ax13.plot(t,pos[:,2])
-        ax13.plot(t,up,".")
-
-        ax21.plot(t,n.angle(dop_phase[0,:]),color="lightblue")
-        ax21.plot(t,n.angle(zpp[0,:]),".",color="darkblue")
-
-        ax21.plot(t,n.angle(dop_phase[1,:]),color="pink")
-        ax21.plot(t,n.angle(zpp[1,:]),".",color="darkred")
-
-        ax22.plot(t,(n.linalg.norm(v0p)+ap*t + a1p*t**2.0)/1e3)
-        ax22.set_xlabel("Time (s)")
-        ax22.set_ylabel("Velocity (km/s)")        
-
-        ax23.plot(t,(ap + 2.0*a1p*t)/1e3)
-        ax23.set_xlabel("Time (s)")
-        ax23.set_ylabel("Acceleration (km/s$^2$)")        
-        
-        if True:
-            for i in range(N_samples):
-            
-                parr_err=n.random.multivariate_normal(n.zeros(n_par),Sigma_p)
-                xhat_e = xhat+2*parr_err
-                x0=xhat_e[0:3]
-                v0=xhat_e[3:6]
-                a=xhat_e[6]
-                a1=xhat_e[7]                
-
-                pos,dop_phase=forward3(x0,v0,a,a1,t)
-                ax11.plot(t,pos[:,0],color="lightgray",zorder=0)
-                ax12.plot(t,pos[:,1],color="lightgray",zorder=0)
-                ax13.plot(t,pos[:,2],color="lightgray",zorder=0)
-                
-                ax21.plot(t,n.angle(dop_phase[0,:]),color="lightgray",zorder=0)
-                ax21.plot(t,n.angle(dop_phase[1,:]),color="lightgray",zorder=0)
-
-                ax22.plot(t,(n.linalg.norm(v0)+a*t+a1*t**2.0)/1e3,color="lightgray",zorder=0)
-
-                ax23.plot(t,(a+2*a1*t)/1e3,color="lightgray",zorder=0)
-        plt.tight_layout()
-        plt.show()
-        
-    h.close()
-    
 
     
 
@@ -727,29 +141,21 @@ def fit_trajectory2(fname,
         plt.show()
 
     sig_i=n.repeat(150,len(t))
-    sig_i[snr<10]=500.0
     om_i=sig_i*3.0
 
-    sig_u=n.repeat(300.0,len(t))
-    sig_u[snr<10]=600.0
+    sig_u=n.repeat(150.0,len(t))
     om_u=sig_i*3.0
 
     sig_rad=n.repeat(0.1,len(t))
-    sig_rad[snr<10]=0.5
     om_rad=sig_i*3.0
 
     # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
     weight=n.repeat(1.0,len(t))
     weight[mf<0.8]=0.0
 
+    w2=n.repeat(1.0,len(t))
+    w2[:]=1.0
     
-#    sig_i=150.0
-#    om_i=3*150.0
-#    sig_u=300.0
- #   om_u=3*300.0
-#    sig_rad=0.2
- #   om_rad=sig_rad*3.0
-        
     def ss(x):
         x0=x[0:3]
         v0=x[3:6]
@@ -762,30 +168,55 @@ def fit_trajectory2(fname,
         # estimate goodness propto snr
         # tbd: add outlier tolerant norm here!!!
         # log of Pearson VII should be okay
-#        s=n.sum(snr*(p_model[:,0]-ea)**2.0 + snr*(p_model[:,1]-no)**2.0  + (1/10.0)*snr*(p_model[:,2]-up)**2.0
- #               + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0
-  #              + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
+        
+        s=n.sum(w2*weight*snr*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
+                w2*weight*snr*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
+                w2*weight*snr*(1/sig_u**2.0)*snr*(p_model[:,2]-up)**2.0 +
+                w2*weight*snr*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0 + 
+                w2*weight*snr*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)
 
-        
-        s= n.sum( weight*2.0*om_i**2.0*(n.log( (p_model[:,0]-ea)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
-                  weight*2.0*om_i**2.0*(n.log((p_model[:,1]-no)**2.0/sig_i**2.0 + (om_i)**2.0) - 2*(om_i)**2.0*n.log(om_i**2.0))+
-                  weight*2.0*om_u**2.0*(n.log((p_model[:,2]-up)**2.0/sig_u**2.0 + (om_u)**2.0) - 2*(om_u)**2.0*n.log(om_u**2.0))+
-                  weight*2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0)) +
-                  weight*2.0*om_rad**2.0*(n.log(n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0/sig_rad**2.0 + om_rad**2.0) - 2*om_rad**2.0*n.log(om_rad**2.0))
-                 )
-#            + snr*1e4*n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))**2.0)            
-        
-#        2*
-        #2.0*
-
-        
-        
-#        print(s)
- #       print(x)
         return(s)
 
+    # randomly turn measurements on and off
+    
     xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],2.5,1])
+
+    # a page from machine learning playbook. use subsets of measurements
+    # to regularize the peak search
+    wfacts=[0.5,0.75,1.0]
+    for i in range(3):
+        # 50%
+        w2[:]=1.0
+        w2[0:(int(len(w2)*wfacts[i]))]=0.0
+        random.shuffle(w2)
+        xhat=so.fmin(ss,xhat)
+
     xhat=so.fmin(ss,xhat)
+    
+    x0=xhat[0:3] 
+    v0=xhat[3:6]
+    a0=10**xhat[6]
+    a1=10**xhat[7]
+
+    p_model,dop_model,dop_model2=forward(x0,t,a0,a1,v0)
+        
+    res0=(p_model[:,0]-ea)
+    res1=(p_model[:,1]-no)
+    res2=(p_model[:,2]-up)
+    res3=n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(dop_model)))
+    res4=n.angle(n.exp(1j*n.angle(zpp[1,:]))*n.exp(-1j*n.angle(dop_model2)))
+
+    
+    outlier_idx=n.where( (n.abs(res0) > 2.5*n.std(res0)) |
+                         (n.abs(res1) > 2.5*n.std(res1)) |
+                         (n.abs(res2) > 2.5*n.std(res2)) |
+                         (n.abs(res3) > 2.5*n.std(res3)) |
+                         (n.abs(res4) > 2.5*n.std(res4)) )[0]
+
+    bad_coh_idx=n.concatenate((outlier_idx,bad_coh_idx))
+    
+    w2[:]=1.0
+    w2[outlier_idx]=0.0
     xhat=so.fmin(ss,xhat)
 
     xhat_ml = n.copy(xhat)
@@ -968,7 +399,7 @@ def fit_trajectory2(fname,
 
         if "expfit_acc" in h.keys():
             del h["expfit_acc"]
-        h["expfit_acc"]=a1p*a0p/1e3
+        h["expfit_acc"]=a1p*(a0p**2.0)/1e3
         
         if "expfit_acc_std" in h.keys():
             del h["expfit_acc_std"]
@@ -1027,7 +458,12 @@ def fit_trajectory2(fname,
             # hexagon aliasing
             ax31.plot(0.3*n.cos(om),0.31*n.sin(om),color="orange",label="hexagon unambiguous")
             # tx main lobe
-            ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                
+            ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+            # L = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
+            # L*n.sin(elang)=n.arcsin(pos[0,2]/L)
+            L0 = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
+            initial_elevation=180.0*n.arcsin(pos[0,2]/L0)/n.pi
+            ax31.set_title("el=%1.2f$^{\circ}$"%(initial_elevation))
             ax31.set_xlim([-0.35,0.35])
             ax31.set_ylim([-0.35,0.35])
 
