@@ -21,6 +21,19 @@ import metecho
 from metecho import meteoroid_streams as ms
 from metecho import frames
 
+try:
+    from mpi4py import MPI
+
+    comm = MPI.COMM_WORLD
+except ImportError:
+
+    class COMM_WORLD:
+        rank = 0
+        size = 1
+
+    comm = COMM_WORLD()
+
+
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="plot determined orbit")
@@ -65,7 +78,14 @@ if __name__ == "__main__":
 
     frame_num = 0
 
-    for frame in tqdm(range(0, max_frame, frame_skip), desc="Frame render"):
+
+    all_idx = np.arange(0, max_frame, frame_skip)
+    frame_idx=np.arange(len(all_idx))
+    this_idx=frame_idx[comm.rank:len(all_idx):comm.size]
+    
+    for frame_num in tqdm(this_idx, desc="Frame render"):
+        frame=all_idx[frame_num]
+        print(frame_num)
         ax_3d.clear()
         start_ind = frame - trail_samples
         start_ind = 0 if start_ind < 0 else start_ind
@@ -101,29 +121,34 @@ if __name__ == "__main__":
                 "-r",
                 alpha=alpha,
             )
-            ax_3d.plot(
-                state[0, frame], 
-                state[1, frame], 
-                state[2, frame], 
-                "or",
-                alpha=alpha,
-            )
+#            ax_3d.plot(
+ #               state[0, frame], 
+  #              state[1, frame], 
+   #             state[2, frame], 
+    #            "or",
+     #           alpha=alpha,
+      #      )
         max_range = 3
         ax_3d.set_xlim(-max_range, max_range)
         ax_3d.set_ylim(-max_range, max_range)
         ax_3d.set_zlim(-max_range, max_range)
 
-        fig_3d.savefig(output_folder / f"frame{frame_num}.png")
-        frame_num += 1
+        fig_3d.savefig(output_folder / f"frame{frame_num:05d}.png")
+#        frame_num += 1
 
     hf.close()
 
-    try:
-        subprocess.check_call(
-            f'ffmpeg -start_number 0 -r 24 -i frame%d.png -c:v ffv1 {str(anim_file)}', 
-            cwd=str(output_folder),
-            shell=True,
-        )
-    except subprocess.CalledProcessError as e:
-        print(e)
-        print('Could not create movie from animation frames... probably ffmpeg is missing')
+    
+    if comm.rank == 0:
+        # wait for all to finish
+        # 
+        comm.Barrier()
+        try:
+            subprocess.check_call(
+                f'ffmpeg -start_number 0 -r 24 -i frame%05d.png -c:v ffv1 {str(anim_file)}', 
+                cwd=str(output_folder),
+                shell=True,
+            )
+        except subprocess.CalledProcessError as e:
+            print(e)
+            print('Could not create movie from animation frames... probably ffmpeg is missing')
