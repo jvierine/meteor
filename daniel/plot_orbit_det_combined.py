@@ -52,8 +52,31 @@ if __name__ == "__main__":
         
         ra = hf["radiant_ra"][()]
         dec = hf["radiant_dec"][()]
+        ra_orb = hf["radiant_orbit_ra"][()]
+        dec_orb = hf["radiant_orbit_dec"][()]
         vel = hf["geo_vel"][()]
         slon = hf["sun_lon"][()]
+
+        fig, axes = plt.subplots(1, 3, figsize=figsize)
+        sc = axes[0].scatter(ra, dec, c=vel, s=1)
+        fig.colorbar(sc)
+        axes[0].set_xlabel("Ra [deg]")
+        axes[0].set_ylabel("Dec [deg]")
+        axes[0].set_title("Observed radiant")
+        axes[1].scatter(ra_orb, dec_orb, c=vel, s=1)
+        axes[1].set_xlabel("Ra [deg]")
+        axes[1].set_ylabel("Dec [deg]")
+        axes[1].set_title("Orbit determined radiant")
+        axes[0].set_ylim(-90, 90)
+        axes[1].set_ylim(-90, 90)
+
+        axes[2].scatter(ra_orb - ra, dec_orb - dec, c=vel, s=1)
+        axes[2].set_xlabel("delta-Ra [deg]")
+        axes[2].set_ylabel("delta-Dec [deg]")
+        axes[2].set_title("Orbit determination correction")
+
+        fig.savefig(output_folder / "orbit_det_radiant_effect.png")
+        plt.close(fig)
 
         epoch = Time(hf["epoch"], scale="utc", format="unix")
 
@@ -64,25 +87,6 @@ if __name__ == "__main__":
             np.abs(ra - 110) < 8,
             np.abs(dec - 10) < 4,
         ])).flatten()
-
-        # try the orb elements in some other frame
-        orb = pyorb.Orbit(
-            M0=pyorb.M_sol,
-            direct_update=True,
-            auto_update=True,
-            degrees=True,
-            num=kepler.shape[1],
-        )
-        orb.kepler = kepler
-        p_cart = frames.convert(
-            epoch,
-            orb.cartesian,
-            in_frame="ICRS",
-            out_frame="HeliocentricMeanEcliptic",
-        )
-        orb.cartesian = p_cart
-        kepler_hmc = orb.kepler
-        del orb
 
         fig, ax = plt.subplots(figsize=figsize)
         ax.scatter(ra, dec, c=vel, s=1)
@@ -135,10 +139,7 @@ if __name__ == "__main__":
         fig.savefig(output_folder / "kepler.png")
         plt.close(fig)
         fig, axes = plot_orbit_scatter(kepler, figsize=figsize, ainv=True)
-        fig.savefig(output_folder / "kepler_v2.png")
-        plt.close(fig)
-        fig, axes = plot_orbit_scatter(kepler_hmc, figsize=figsize)
-        fig.savefig(output_folder / "kepler_hmc.png")
+        fig.savefig(output_folder / "kepler_ainv.png")
         plt.close(fig)
 
         # fig_enc = plt.figure(figsize=figsize)
@@ -212,7 +213,7 @@ if __name__ == "__main__":
         # plt.close(fig_enc)
 
         fig_3d.savefig(output_folder / "orbits_3d.png")
-        # plt.close(fig_3d)
+        plt.close(fig_3d)
 
-        plt.show()
+        # plt.show()
 

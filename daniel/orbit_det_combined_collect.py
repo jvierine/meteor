@@ -39,6 +39,9 @@ if __name__ == "__main__":
     num = len(results_files)
     results["kepler"] = np.empty((6, num), dtype=np.float64)
     results["radiant_states"] = np.empty((6, num), dtype=np.float64)
+    results["radiant_orbit_states"] = np.empty((6, num), dtype=np.float64)
+    results["radiant_orbit_ra"] = np.empty((num, ), dtype=np.float64)
+    results["radiant_orbit_dec"] = np.empty((num, ), dtype=np.float64)
     results["radiant_ra"] = np.empty((num, ), dtype=np.float64)
     results["radiant_dec"] = np.empty((num, ), dtype=np.float64)
     results["geo_vel"] = np.empty((num, ), dtype=np.float64)
@@ -46,8 +49,12 @@ if __name__ == "__main__":
     results["epoch"] = np.empty((num, ), dtype=np.float64)
 
     events = {}
+    pbar = tqdm(desc="loading files", total=len(results_files))
 
-    for ind, results_file in tqdm(enumerate(results_files), desc="loading files", total=len(results_files)):
+    for ind, results_file in enumerate(results_files):
+        pbar.update(1)
+        pbar.set_description(f"Loading {results_file.name}")
+
         data = np.load(results_file)
         epoch = Time(data["epoch"], scale="utc", format="unix")
 
@@ -59,8 +66,11 @@ if __name__ == "__main__":
         results["epoch"][ind] = epoch.unix
         results["kepler"][:, ind] = data["kepler_hat"][:, -1, 0]
         results["radiant_states"][:, ind] = data["radiant_states_hat"][:, 0]
+        results["radiant_orbit_states"][:, ind] = data["radiant_orbit_states_hat"][:, 0]
         results["radiant_ra"][ind] = data["radiant_hat"][0]
         results["radiant_dec"][ind] = data["radiant_hat"][1]
+        results["radiant_orbit_ra"][ind] = data["radiant_orbit_hat"][0]
+        results["radiant_orbit_dec"][ind] = data["radiant_orbit_hat"][1]
         results["sun_lon"][ind] = data["radiant_sun_hat"][0]
         results["geo_vel"][ind] = np.linalg.norm(data["radiant_states_hat"][3:, 0])
 
@@ -76,3 +86,5 @@ if __name__ == "__main__":
             ev = grp.create_group(f"{ind}")
             ev["collision"] = events[ind]["collision"]
             ev["orbit"] = events[ind]["orbit"]
+
+    pbar.close
