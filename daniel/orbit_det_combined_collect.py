@@ -1,6 +1,8 @@
 """
 
 python orbit_det_combined_collect.py ./results/combined ./results/combined_results.h5
+ 
+Collects results from orbit determination and backward propagation
 
 """
 import argparse

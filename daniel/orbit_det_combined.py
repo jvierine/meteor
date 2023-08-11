@@ -2,6 +2,16 @@
 
 mpirun -np 6 python orbit_det_combined.py ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
 
+Runs orbit determination
+- Uses Rebound to propagate orbit backwards to
+  - outside Earth's hill sphere
+  - even further back by 10 years
+  - includes perturbations by all planets and the moon
+  - No EM interactions (PR drag, radiation pressure etc)
+- Saves states, Kepler elements in specified frame, Radiant in specified frame
+
+- J2000 means heliocentric mean ecliptic for people working with meteors (even through it normally means ICRS
+)
 """
 
 import argparse
@@ -111,8 +121,10 @@ if __name__ == "__main__":
         results = {}
         epoch = times[ind]
 
+        # convert from model parameters to enu at beginning of radar trajectory v(0) = (v0-a0)u0
         states_hat = met_model_to_state(model_mu[:, ind])
 
+        # rotate and translate to itrs (ecef)
         states_ecef_hat = states_hat.copy()
         states_ecef_hat.shape = (6, 1)
         states_ecef_hat[:3, :] = rot_mat @ states_ecef_hat[:3, :]
@@ -120,24 +132,27 @@ if __name__ == "__main__":
 
         states_ecef_hat[3:, :] = rot_mat @ states_ecef_hat[3:, :]
 
+        # orbit determination with rebound
         results_hat = metecho.orbit_determination.rebound_od(
             states_ecef_hat,
-            epoch,
-            kernel,
-            kepler_out_frame=kepler_out_frame,
-            radiant_out_frame=radiant_out_frame,
-            termination_check=True,
-            dt=10.0,
-            max_t=7 * 24 * 3600.0,
+            epoch,  
+            kernel,  # 
+            kepler_out_frame=kepler_out_frame,     # frame that you want orbit elements in
+            radiant_out_frame=radiant_out_frame,   # frame that you want orbit elements in
+            termination_check=True,                # do we stop propagation once at sun-earth hill sphere
+            dt=10.0,                               # 
+            max_t=7 * 24 * 3600.0,                 # 
             settings=None,
             progress_bar=False,
         )
-        results_hat["t"] = results_hat["t"].sec
+        results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
 
+        # 
         for key in results_hat:
             results[key + "_hat"] = results_hat[key]
         del results_hat
 
+        # setup long term propation
         dt = 3600.0 * 12
         settings = dict(
             in_frame="HCRS",
@@ -159,13 +174,14 @@ if __name__ == "__main__":
             epoch + TimeDelta(results["t_hat"][-1], format="sec"),
             massive_states=results["massive_states_hat"][:, -1, :],
         )
-
+        # save results
         results["earth_ind"] = prop._earth_ind
         results["sun_ind"] = prop._sun_ind
-        results["long_term_states"] = p_lt_states
-        results["long_term_massive_states"] = m_lt_states
+        results["long_term_states"] = p_lt_states          # test particle states
+        results["long_term_massive_states"] = m_lt_states  # states for planets and moon
         results["long_term_t"] = t_long.sec
         results["epoch"] = epoch.unix
         results["kepler_out_frame"] = kepler_out_frame
 
+        # npz file
         np.savez(out_file, **results)
