@@ -13,8 +13,17 @@ parser.add_option("-d","--data_path",dest="data_path",help="data_path",default="
 parser.add_option("-f","--file",dest="fname",help="data file to parse",default=None)
 parser.add_option("-i","--interactive",dest="interactive",help="show plots",action="store_true")
 parser.add_option("-r","--reanalyze",dest="reanalyze",help="redo analysis",action="store_true")
+parser.add_option("-c","--config_file",dest="config_fname",help="config file",default=None)
 (opts,args)=parser.parse_args()
 
+if opts.config_fname != None:
+    print("reading config file")
+    cp=configparser.ConfigParser()
+    cp.read(opts.config_fname)
+
+    print(cp["maarsy"]["sampling_rate"])
+    exit(0)
+    
 if opts.fname != None:
     print(opts.fname)
 
@@ -110,6 +119,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     cont=True
     M_DATAPOINTS=0
     M_GATES=0
+    GATES=0    
     M_RANGE=0.0
     M_TIMEOFFSET=0
     t0=0
@@ -123,6 +133,9 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
  #           print(l)
             if l[0:7] == b'M_GATES':                # number of range-gates
                 M_GATES=int(l[8:11])
+            if l[0:5] == b'GATES':                # number of range-gates
+                GATES=int(l[6:9])
+            
             if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
 #            print(l[0:12])
@@ -136,6 +149,12 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     z=n.fromfile(f,dtype=n.int16)
     
     z2=n.array(z[0:len(z):2]+z[1:len(z):2]*1j,dtype=n.complex64)
+    if M_GATES == 0:
+        M_GATES = GATES
+    if M_DATAPOINTS==0:
+        M_DATAPOINTS=int(len(z2)/16/M_GATES/2)
+        print(M_DATAPOINTS)
+    
     z2.shape=(M_DATAPOINTS*2,M_GATES,16)
 
     # phase cal
