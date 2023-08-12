@@ -121,6 +121,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     M_GATES=0
     GATES=0    
     M_RANGE=0.0
+    RANGE=0.0
     M_TIMEOFFSET=0
     t0=0
     while cont:
@@ -138,6 +139,10 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
             
             if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
+            if l[0:6] == b'RANGE ':                   # this is the minimum range, I assume
+                print(l)
+                RANGE=int(l[6:])
+                print(RANGE)
 #            print(l[0:12])
             if l[0:12] == b'M_DATAPOINTS':
                 M_DATAPOINTS=int(l[13:17])
@@ -151,6 +156,8 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     z2=n.array(z[0:len(z):2]+z[1:len(z):2]*1j,dtype=n.complex64)
     if M_GATES == 0:
         M_GATES = GATES
+    if M_RANGE == 0:
+        M_RANGE = RANGE
     if M_DATAPOINTS==0:
         M_DATAPOINTS=int(len(z2)/16/M_GATES/2)
         print(M_DATAPOINTS)
