@@ -89,7 +89,7 @@ def image_file(f):
     # anemone triangle 5
     #    confs.append({"name":"a5","pair_idx":[8,3,13],"grid":img_grid_n})
     # all baselines
-    confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int),"grid":img_grid_n})
+    confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int64),"grid":img_grid_n})
 
 
     for ci in range(len(confs)):
