@@ -18,6 +18,7 @@ import maarsy_interferometry as mi
 
 import h5py
 import sys
+import os
 
 
 comm = MPI.COMM_WORLD
