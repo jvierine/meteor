@@ -301,7 +301,7 @@ def slots_test(f,
 
     ofname="%s.h5"%(f)
     if os.path.exists(ofname) and not mc.opts.reanalyze:
-        print("file %f already analyzed. skipping"%(ofname))
+        print("file %s already analyzed. skipping"%(ofname))
     
     # A file contains an automatically detected high SNR coherent scatter echo
     # This is not necessarily a meteor head echo, but can also be e.g., a specular trail echo
