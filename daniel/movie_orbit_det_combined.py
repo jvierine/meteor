@@ -1,6 +1,7 @@
 """
 
 python movie_orbit_det_combined.py ./results/{combined_results.h5,movie}
+mpirun -np 6 python movie_orbit_det_combined.py ./results/{combined_results.h5,movie}
 
 """
 import subprocess
@@ -39,6 +40,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="plot determined orbit")
     parser.add_argument("collected_file")
     parser.add_argument("output_folder")
+    parser.add_argument("-c", "--clobber", action="store_true")
     args = parser.parse_args()
 
     figsize=(12, 8)
@@ -51,17 +53,18 @@ if __name__ == "__main__":
 
     hf = h5py.File(collected_file, "r")
     
-    ra = hf["radiant_ra"][()]
-    dec = hf["radiant_dec"][()]
-    vel = hf["geo_vel"][()]
+    ra = hf["radiant_orbit_ra_GCRS"][()]
+    dec = hf["radiant_orbit_dec_GCRS"][()]
+    vel = hf["radiant_observation_vel_GCRS"][()]
 
-    kepler = hf["kepler"][()]
+    kepler = hf["kepler_HeliocentricMeanEcliptic"][()]
+
     plot_inds = np.argwhere(np.logical_and.reduce([
         kepler[1, :] < 1, 
         kepler[0, :]/pyorb.AU < 10,
-        np.abs(ra - 110) < 8,
-        np.abs(dec - 10) < 4,
-        np.abs(vel - 34e3) < 8e3,
+        np.abs(ra - 112) < 8,
+        np.abs(dec - 32) < 4,
+        np.abs(vel*1e-3 - 35) < 3,
     ])).flatten()
 
     massive_states = hf["long_term_massive_states"][()]/pyorb.AU
@@ -74,19 +77,21 @@ if __name__ == "__main__":
 
     max_frame = massive_states.shape[1]
     frame_skip = 4
-    # max_frame = 500
-
-    frame_num = 0
-
 
     all_idx = np.arange(0, max_frame, frame_skip)
     frame_idx=np.arange(len(all_idx))
     this_idx=frame_idx[comm.rank:len(all_idx):comm.size]
     
-    for frame_num in tqdm(this_idx, desc="Frame render"):
+    for frame_num in tqdm(this_idx, desc="Frame render", position=comm.rank):
         frame=all_idx[frame_num]
-        print(frame_num)
+
+        frame_file = output_folder / f"frame{frame_num:05d}.png"
+        if frame_file.exists() and not args.clobber:
+            continue
+
         ax_3d.clear()
+        ax_3d.axis("off")
+
         start_ind = frame - trail_samples
         start_ind = 0 if start_ind < 0 else start_ind
 
@@ -121,28 +126,24 @@ if __name__ == "__main__":
                 "-r",
                 alpha=alpha,
             )
-#            ax_3d.plot(
- #               state[0, frame], 
-  #              state[1, frame], 
-   #             state[2, frame], 
-    #            "or",
-     #           alpha=alpha,
-      #      )
+            ax_3d.plot(
+                state[0, frame], 
+                state[1, frame], 
+                state[2, frame], 
+                "or",
+                alpha=alpha,
+            )
         max_range = 3
         ax_3d.set_xlim(-max_range, max_range)
         ax_3d.set_ylim(-max_range, max_range)
         ax_3d.set_zlim(-max_range, max_range)
 
-        fig_3d.savefig(output_folder / f"frame{frame_num:05d}.png")
-#        frame_num += 1
+        fig_3d.savefig(frame_file)
 
     hf.close()
 
-    
+    comm.Barrier()
     if comm.rank == 0:
-        # wait for all to finish
-        # 
-        comm.Barrier()
         try:
             subprocess.check_call(
                 f'ffmpeg -start_number 0 -r 24 -i frame%05d.png -c:v ffv1 {str(anim_file)}', 

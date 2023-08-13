@@ -21,6 +21,8 @@ import pyorb
 import metecho
 from metecho import meteoroid_streams as ms
 
+kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
+radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
 
 if __name__ == "__main__":
 
@@ -37,15 +39,20 @@ if __name__ == "__main__":
     output_file = pathlib.Path(args.output_file).resolve()
 
     num = len(results_files)
-    results["kepler"] = np.empty((6, num), dtype=np.float64)
-    results["radiant_states"] = np.empty((6, num), dtype=np.float64)
-    results["radiant_orbit_states"] = np.empty((6, num), dtype=np.float64)
-    results["radiant_orbit_ra"] = np.empty((num, ), dtype=np.float64)
-    results["radiant_orbit_dec"] = np.empty((num, ), dtype=np.float64)
-    results["radiant_ra"] = np.empty((num, ), dtype=np.float64)
-    results["radiant_dec"] = np.empty((num, ), dtype=np.float64)
-    results["geo_vel"] = np.empty((num, ), dtype=np.float64)
-    results["sun_lon"] = np.empty((num, ), dtype=np.float64)
+    for frame in kepler_out_frame:
+        results["kepler_" + frame] = np.empty((6, num), dtype=np.float64)
+
+    for frame in radiant_out_frame:
+        results["radiant_orbit_vel_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_orbit_states_" + frame] = np.empty((6, num), dtype=np.float64)
+        results["radiant_orbit_ra_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_orbit_dec_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_observation_vel_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_observation_states_" + frame] = np.empty((6, num), dtype=np.float64)
+        results["radiant_observation_ra_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_observation_dec_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_sun_" + frame] = np.empty((num, ), dtype=np.float64)
+
     results["epoch"] = np.empty((num, ), dtype=np.float64)
 
     events = {}
@@ -64,15 +71,19 @@ if __name__ == "__main__":
             "orbit": data["long_term_states"],
         }
         results["epoch"][ind] = epoch.unix
-        results["kepler"][:, ind] = data["kepler_hat"][:, -1, 0]
-        results["radiant_states"][:, ind] = data["radiant_states_hat"][:, 0]
-        results["radiant_orbit_states"][:, ind] = data["radiant_orbit_states_hat"][:, 0]
-        results["radiant_ra"][ind] = data["radiant_hat"][0]
-        results["radiant_dec"][ind] = data["radiant_hat"][1]
-        results["radiant_orbit_ra"][ind] = data["radiant_orbit_hat"][0]
-        results["radiant_orbit_dec"][ind] = data["radiant_orbit_hat"][1]
-        results["sun_lon"][ind] = data["radiant_sun_hat"][0]
-        results["geo_vel"][ind] = np.linalg.norm(data["radiant_states_hat"][3:, 0])
+
+        for frame in kepler_out_frame:
+            results["kepler_" + frame][:, ind] = data["kepler_" + frame + "_hat"][:, -1, 0]
+        for frame in radiant_out_frame:
+            results["radiant_observation_vel_" + frame][ind] = np.linalg.norm(data["radiant_obs_states_" + frame + "_hat"][3:, 0])
+            results["radiant_observation_states_" + frame][:, ind] = data["radiant_obs_states_" + frame + "_hat"][:, 0]
+            results["radiant_observation_ra_" + frame][ind] = data["radiant_obs_" + frame + "_hat"][0]
+            results["radiant_observation_dec_" + frame][ind] = data["radiant_obs_" + frame + "_hat"][1]
+            results["radiant_orbit_vel_" + frame][ind] = np.linalg.norm(data["radiant_orbit_states_" + frame + "_hat"][3:, 0])
+            results["radiant_orbit_states_" + frame][:, ind] = data["radiant_orbit_states_" + frame + "_hat"][:, 0]
+            results["radiant_orbit_ra_" + frame][ind] = data["radiant_orbit_" + frame + "_hat"][0]
+            results["radiant_orbit_dec_" + frame][ind] = data["radiant_orbit_" + frame + "_hat"][1]
+            results["radiant_sun_" + frame][ind] = data["radiant_sun_" + frame + "_hat"][0]
 
         if ind == 0:
             lt_m_states = data["long_term_massive_states"]

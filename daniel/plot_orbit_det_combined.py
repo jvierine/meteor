@@ -20,6 +20,8 @@ import metecho
 from metecho import meteoroid_streams as ms
 from metecho import frames
 
+kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
+radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
 
 def plot_orbit_scatter(kepler, figsize=(15, 15), ainv=False):
     an = "ainv" if ainv else "a"
@@ -39,6 +41,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="plot determined orbit")
     parser.add_argument("collected_file")
     parser.add_argument("output_folder")
+    parser.add_argument("-s", "--save", action="store_true")
     args = parser.parse_args()
 
     figsize=(12, 8)
@@ -50,55 +53,65 @@ if __name__ == "__main__":
 
     with h5py.File(collected_file, "r") as hf:
         
-        ra = hf["radiant_ra"][()]
-        dec = hf["radiant_dec"][()]
-        ra_orb = hf["radiant_orbit_ra"][()]
-        dec_orb = hf["radiant_orbit_dec"][()]
-        vel = hf["geo_vel"][()]
-        slon = hf["sun_lon"][()]
+        ra_obs = hf["radiant_observation_ra_GCRS"][()]
+        dec_obs = hf["radiant_observation_dec_GCRS"][()]
+        vel_obs = hf["radiant_observation_vel_GCRS"][()]
+
+        ra_orb = hf["radiant_orbit_ra_GCRS"][()]
+        dec_orb = hf["radiant_orbit_dec_GCRS"][()]
+        vel_orb = hf["radiant_orbit_vel_GCRS"][()]
+
+        ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
+        dec_orb_ecliptic = hf["radiant_orbit_dec_GeocentricMeanEcliptic"][()]
+
+        slon = hf["radiant_sun_GCRS"][()]
 
         fig, axes = plt.subplots(1, 3, figsize=figsize)
-        sc = axes[0].scatter(ra, dec, c=vel, s=1)
+        sc = axes[0].scatter(ra_obs, dec_obs, c=vel_obs, s=1)
         fig.colorbar(sc)
         axes[0].set_xlabel("Ra [deg]")
         axes[0].set_ylabel("Dec [deg]")
         axes[0].set_title("Observed radiant")
-        axes[1].scatter(ra_orb, dec_orb, c=vel, s=1)
+        axes[1].scatter(ra_orb, dec_orb, c=vel_obs, s=1)
         axes[1].set_xlabel("Ra [deg]")
         axes[1].set_ylabel("Dec [deg]")
         axes[1].set_title("Orbit determined radiant")
         axes[0].set_ylim(-90, 90)
         axes[1].set_ylim(-90, 90)
 
-        axes[2].scatter(ra_orb - ra, dec_orb - dec, c=vel, s=1)
+        axes[2].scatter(ra_orb - ra_obs, dec_orb - dec_obs, c=vel_obs, s=1)
         axes[2].set_xlabel("delta-Ra [deg]")
         axes[2].set_ylabel("delta-Dec [deg]")
         axes[2].set_title("Orbit determination correction")
 
-        fig.savefig(output_folder / "orbit_det_radiant_effect.png")
-        plt.close(fig)
+        if args.save:
+            fig.savefig(output_folder / "orbit_det_radiant_effect.png")
+            plt.close(fig)
 
         epoch = Time(hf["epoch"], scale="utc", format="unix")
 
-        kepler = hf["kepler"][()]
+        kepler = hf["kepler_HeliocentricMeanEcliptic"][()]
+
         plot_inds = np.argwhere(np.logical_and.reduce([
             kepler[1, :] < 1, 
             kepler[0, :]/pyorb.AU < 10,
-            np.abs(ra - 110) < 8,
-            np.abs(dec - 10) < 4,
+            np.abs(ra_orb - 112) < 8,
+            np.abs(dec_orb - 32) < 4,
+            np.abs(vel_obs*1e-3 - 35) < 3,
         ])).flatten()
 
         fig, ax = plt.subplots(figsize=figsize)
-        ax.scatter(ra, dec, c=vel, s=1)
-        fig.savefig(output_folder / "ra_dec_scatter.png")
-        plt.close(fig)
+        ax.scatter(ra_orb, dec_orb, c=vel_obs, s=1)
+        if args.save:
+            fig.savefig(output_folder / "ra_dec_scatter.png")
+            plt.close(fig)
 
         fig, ax = plt.subplots(figsize=figsize)
         _, _, handles = metecho.plot.hammer(
-            ra, 
-            dec, 
-            hf["sun_lon"][()], 
-            vel,
+            ra_orb_ecliptic, 
+            dec_orb_ecliptic, 
+            slon,
+            vel_obs,
             size=1,
             ax=ax,
             mpl_kw=dict(alpha=0.5),
@@ -111,16 +124,17 @@ if __name__ == "__main__":
             ax=ax,
             mpl_kw=dict(alpha=1, edgecolors="red", facecolor=None),
         )
-        fig.savefig(output_folder / "hammer.png")
-        plt.close(fig)
+        if args.save:
+            fig.savefig(output_folder / "hammer.png")
+            plt.close(fig)
 
 
         fig, ax = plt.subplots(figsize=figsize)
         _, _, handles = metecho.plot.hammer(
-            ra[plot_inds], 
-            dec[plot_inds], 
+            ra_orb_ecliptic[plot_inds], 
+            dec_orb_ecliptic[plot_inds], 
             slon[plot_inds], 
-            vel[plot_inds],
+            vel_obs[plot_inds],
             size=1,
             ax=ax,
             mpl_kw=dict(alpha=0.5),
@@ -128,19 +142,23 @@ if __name__ == "__main__":
         fig.colorbar(handles[0])
         iau_data, _ = ms.iau.get_streams_data()
         metecho.plot.hammer_iau_streams(
-            ["GEM", "PER", "LEO", "ORI", "DRA"], 
+            ["GEM", "PER", "LEO", "ORI"], 
             ax=ax,
             mpl_kw=dict(alpha=1, edgecolors="red", facecolor=None),
         )
-        fig.savefig(output_folder / "hammer_select.png")
-        plt.close(fig)
+        if args.save:
+            fig.savefig(output_folder / "hammer_select.png")
+            plt.close(fig)
 
         fig, axes = plot_orbit_scatter(kepler, figsize=figsize)
-        fig.savefig(output_folder / "kepler.png")
-        plt.close(fig)
+        if args.save:
+            fig.savefig(output_folder / "kepler.png")
+            plt.close(fig)
+
         fig, axes = plot_orbit_scatter(kepler, figsize=figsize, ainv=True)
-        fig.savefig(output_folder / "kepler_ainv.png")
-        plt.close(fig)
+        if args.save:
+            fig.savefig(output_folder / "kepler_ainv.png")
+            plt.close(fig)
 
         # fig_enc = plt.figure(figsize=figsize)
         # ax_enc = fig_enc.add_subplot(111, projection="3d")
@@ -211,9 +229,10 @@ if __name__ == "__main__":
 
         # fig_enc.savefig(output_folder / "encounters.png")
         # plt.close(fig_enc)
+        if args.save:
+            fig_3d.savefig(output_folder / "orbits_3d.png")
+            plt.close(fig_3d)
 
-        fig_3d.savefig(output_folder / "orbits_3d.png")
-        plt.close(fig_3d)
-
-        # plt.show()
+        if not args.save:
+            plt.show()
 
