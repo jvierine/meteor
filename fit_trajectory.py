@@ -291,9 +291,14 @@ def fit_trajectory2(fname,
         J[(3*n_t):(4*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase_d))*n.exp(-1j*n.angle(dop_phase)))/dx)/n.sqrt(angle1_var)
         J[(4*n_t):(5*n_t),i]=(n.angle(n.exp(1j*n.angle(dop_phase2_d))*n.exp(-1j*n.angle(dop_phase2)))/dx)/n.sqrt(angle2_var)
 
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
-    #print(Sigma_p)
-
+    try:
+        Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+        #print(Sigma_p)
+    except:
+        Sigma_p = n.zeros([8,8])
+        for i in range(n_par):
+            Sigma_p[i,i]=10e3**2.0
+            
     err_std=n.sqrt(n.diag(Sigma_p))
     
 #    print("xhat")    
