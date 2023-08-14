@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+import matplotlib
+import numpy as n
+import matplotlib.pyplot as plt
+import glob
+import scipy.interpolate as sint
+import itertools
+from mpi4py import MPI
+import scipy.constants as c
+import stuffr
+import h5py
+import scipy.optimize as sio
+
+import maarsy_config as mc
+import maarsy_interferometry as mi
+
+import h5py
+
+
+
+comm = MPI.COMM_WORLD
+size = comm.Get_size()
+rank = comm.Get_rank()
+
+
+
+if __name__ == "__main__":
+    fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
+    for f in fl:
+        print(f)(
