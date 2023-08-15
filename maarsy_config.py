@@ -4,17 +4,19 @@ import re
 import matplotlib.pyplot as plt
 import scipy.signal as ss
 import scipy.interpolate as sint
-
+import os
 import configparser
 from optparse import OptionParser
 
 parser = OptionParser()
 parser.add_option("-d","--data_path",dest="data_path",help="data_path",default="/data1/geminids/maarsy/GEMINIDS")
+parser.add_option("-o","--output_path",dest="output_path",help="output_path",default=None)
 parser.add_option("-f","--file",dest="fname",help="data file to parse",default=None)
 parser.add_option("-i","--interactive",dest="interactive",help="show plots",action="store_true")
 parser.add_option("-r","--reanalyze",dest="reanalyze",help="redo analysis",action="store_true")
 parser.add_option("-c","--config_file",dest="config_fname",help="config file",default=None)
 (opts,args)=parser.parse_args()
+
 
 if opts.config_fname != None:
     print("reading config file")
@@ -23,9 +25,14 @@ if opts.config_fname != None:
 
     print(cp["maarsy"]["sampling_rate"])
     exit(0)
+
+if opts.output_path == None:
+    opts.output_path=opts.data_path
     
 if opts.fname != None:
     print(opts.fname)
+
+os.system("mkdir %s"%(opts.output_path))
 
 data_path=opts.data_path
 print("# %s"%(data_path))

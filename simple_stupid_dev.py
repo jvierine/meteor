@@ -19,7 +19,9 @@ import maarsy_interferometry as mi
 import h5py
 import sys
 import os
+import re
 
+import traceback
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -297,7 +299,12 @@ def slots_test(f,
                debug_plot=True,
                N=200):
 
-    ofname="%s.h5"%(f)
+    print(f)
+    postfix=re.search(".*/(.*.ud3)",f).group(1)
+    print(postfix)
+    
+    ofname="%s/%s.h5"%(mc.opts.output_path,postfix)
+    print(ofname)
     if os.path.exists(ofname) and not mc.opts.reanalyze:
         print("file %s already analyzed. skipping"%(ofname))
         return
@@ -415,9 +422,9 @@ def slots_test(f,
         plt.xlim(xlim)        
         plt.ylabel("XC SNR")
         if len(gidx) > 5:
-            img_fname="%s_l0.png"%(f)
+            img_fname="%s/%s_l0.png"%(mc.opts.output_path,postfix)
         else:
-            img_fname="%s_l0_bad.png"%(f)
+            img_fname="%s/%s_l0_bad.png"%(mc.opts.output_path,postfix)
         plt.tight_layout()
         plt.savefig(img_fname,dpi=300)
         plt.clf()        
@@ -457,5 +464,7 @@ if __name__ == "__main__":
 
     for fi in range(rank, len(fl), size):
         f=fl[fi]
-        print(f)
-        slots_test(f)
+        try:
+            slots_test(f)
+        except:
+            traceback.print_exc()
