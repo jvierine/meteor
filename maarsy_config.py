@@ -323,7 +323,16 @@ pairs=[(9,15),   # 0
        (1,4),    # 21
        (6,3),    # 22
        (5,2)     # 23
-       ]    
+       ]
+
+# calculate doppler shifts for these
+#doppler_pairs=[(0,0)]
+
+doppler_pairs=[(0,0),
+               (6,3),
+               (1,4),
+               (2,5)]
+
 
 # low res modules
 #pairs_lr=[(9,15),(9,10),(10,15)]
