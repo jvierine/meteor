@@ -290,12 +290,11 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
                 
 
 
-
     
 def slots_test(f,
                snr_limit=3,
                sr=0.5e6,
-               incoh_dec=8,
+               incoh_dec=4,
                debug_plot=True,
                N=200):
 
@@ -365,7 +364,8 @@ def slots_test(f,
     h["zxc_std"]=mfres["zxc_std"]
     h["pairs"]=mfres["pairs"]
     h["x"]=mfres["x"]
-    h["y"]=mfres["y"]    
+    h["y"]=mfres["y"]
+    h["incoh_int"]=incoh_dec
     h.close()
     print("saved %s"%(ofname))
     
