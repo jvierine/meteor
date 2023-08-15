@@ -89,7 +89,7 @@ def image_file(f):
     # anemone triangle 5
     #    confs.append({"name":"a5","pair_idx":[8,3,13],"grid":img_grid_n})
     # all baselines
-    confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int),"grid":img_grid_n})
+    confs.append({"name":"all","pair_idx":n.arange(3,24,dtype=n.int64),"grid":img_grid_n})
 
 
     for ci in range(len(confs)):
@@ -158,7 +158,7 @@ def image_file(f):
     confs[1]["MF"]=n.array(confs[1]["MF"])
     bidx = n.where(confs[1]["MF"] < 0.9)[0]
     
-    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.min(confs[1]["MF"]),n.mean(confs[0]["MF"])))
+    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(n.abs(confs[1]["MF"])),n.min(n.abs(confs[1]["MF"])),n.mean(n.abs(confs[0]["MF"]))))
     ax1r.set_aspect("equal")
     ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
     ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
