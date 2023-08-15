@@ -1,3 +1,10 @@
+import maarsy_config as mc
+import matplotlib
+#if not mc.opts.interactive:
+#    matplotlib.use('Agg')
+#else:
+#    print("interactive plots")
+
 import numpy as n
 import glob
 import matplotlib.pyplot as plt
@@ -46,7 +53,7 @@ def get_radiant(p0,t0,u0):
     return(sky,sc_gc_lat,sc_gc_lon)
 
 
-fl=glob.glob("/data1/geminids/maarsy/GEMINIDS/2*.h5")
+fl=glob.glob("%s/2*.h5"%(mc.data_path))
 fl.sort()
 
 hgts=[]
