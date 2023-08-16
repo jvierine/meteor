@@ -23,8 +23,6 @@ if opts.config_fname != None:
     cp=configparser.ConfigParser()
     cp.read(opts.config_fname)
 
-    print(cp["maarsy"]["sampling_rate"])
-    exit(0)
 
 if opts.output_path == None:
     opts.output_path=opts.data_path
@@ -161,13 +159,14 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     z=n.fromfile(f,dtype=n.int16)
     
     z2=n.array(z[0:len(z):2]+z[1:len(z):2]*1j,dtype=n.complex64)
-    if M_GATES == 0:
+    if (M_GATES == 0) or (M_GATES > GATES):
         M_GATES = GATES
+        M_DATAPOINTS=int(len(z2)/16/M_GATES/2)        
     if M_RANGE == 0:
         M_RANGE = RANGE
-    if M_DATAPOINTS==0:
-        M_DATAPOINTS=int(len(z2)/16/M_GATES/2)
-        print(M_DATAPOINTS)
+#    if M_DATAPOINTS==0:
+ #       M_DATAPOINTS=int(len(z2)/16/M_GATES/2)
+  #      print(M_DATAPOINTS)
     
     z2.shape=(M_DATAPOINTS*2,M_GATES,16)
 
