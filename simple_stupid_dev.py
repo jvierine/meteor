@@ -328,6 +328,9 @@ def slots_test(f,
     mfres=initial_range_dop_mf(z,o,incoh_dec=incoh_dec, snr_limit=snr_limit)
     if mfres["is_aliased"]:
         print("echo is range aliased. ignoring.")
+        h = h5py.File(ofname,"w")
+        h["aliased"]=True
+        h.close()
         return
     
     # pulse-to-pulse doppler phase. this is used for measurement selection and accurate Doppler estimation
