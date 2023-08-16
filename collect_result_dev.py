@@ -90,7 +90,7 @@ for f in fl:
             continue
 #        print(f)
         h=h5py.File(f,"r")
-
+        acc=n.nan
         if "poly1_xhat" in h.keys() or "poly2_xhat" in h.keys():
 
             # 1st order polynomial
@@ -98,10 +98,11 @@ for f in fl:
 
             if "poly2_xhat" in h.keys():
                 xhat=h["poly2_xhat"][()]
-                print("poly2")
+#                print("poly2")
                 accs2.append(xhat[6])
-            else:
-                print("poly1")
+                acc=xhat[6]
+ #           else:
+#                print("poly1")
                 
             rcs=h["fit_rcs"][()]
             l=h["anemone_l"][()]
@@ -111,7 +112,7 @@ for f in fl:
 
             abs_vel=h["fit_vel"][()]
             abs_acc=h["fit_acc"][()]
-            print(abs_acc)
+#            print(abs_acc)
             abs_vel_std=h["fit_vel_std"][()]
             abs_acc_std=h["fit_acc_std"][()]            
 
@@ -125,13 +126,13 @@ for f in fl:
             
             #            print(abs_vel_std)
             
-            if (abs_vel_std < 10e3) and (dt > 0.01) and (max_dist < 0.08) and ( (abs_vel-abs_vel_std) > 0.0):
+            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0) and (acc<=0.0):
 
                 r,sc_lat,sc_lon=get_radiant(pos,t0,vel/abs_vel)            
                 hgts.append(height)
                 vels.append(abs_vel)
                 rcss.append(rcs)
-                accs.append(abs_acc)
+                accs.append(acc)
                 t0s.append(t0)
                 dts.append(stuffr.unix2date(t0))
                 ras.append(r.gcrs.ra.deg)
@@ -149,7 +150,8 @@ for f in fl:
                 
                 gd = n.sqrt( n.angle(n.exp(1j*n.pi*112/180.0)*n.exp(-1j*n.pi*r.icrs.ra.deg/180.0))**2.0 + n.angle(n.exp(1j*n.pi*35/180.0)*n.exp(-1j*n.pi*r.icrs.dec.deg/180.0))**2.0)
 
-                if (gd < n.pi*3.0/180.0) and n.abs(abs_vel-35e3) < 5e3:
+                #                if (gd < n.pi*3.0/180.0) and n.abs(abs_vel-35e3) < 5e3:
+                if abs_vel > 70e3:
                     print("ra %1.2f dec %1.2f vel %1.2f +/- %1.2f"%(r.icrs.ra.deg,r.icrs.dec.deg,abs_vel/1e3,abs_vel_std/1e3))
                     print(f)
 
@@ -187,6 +189,7 @@ pos_u=n.array(pos_u)
 vel_e=n.array(vel_e)
 vel_n=n.array(vel_n)
 vel_u=n.array(vel_u)
+accs=n.array(accs)
 #expfit_xhat=n.array(expfit_xhat)
 #expfit_t=n.array(expfit_t)
 t0s=n.array(t0s)
@@ -211,6 +214,7 @@ ho["rcs"]=rcss
 ho["hgts"]=hgts
 ho["ra"]=ras
 ho["dec"]=decs
+ho["acc"]=accs
 ho["sc_lat"]=sclats
 ho["sc_lon"]=sclons
 ho["geminid_distance"]=gem_dist
