@@ -470,4 +470,5 @@ if __name__ == "__main__":
         try:
             slots_test(f)
         except:
+            print("problem with file %s"%(f))
             traceback.print_exc()
