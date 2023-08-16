@@ -242,7 +242,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     for i in range(len(max_rgs)):
 #        print(i)
         if mfres["ok"][i] < 0.1:
-            print("too low snr or velocity, skipping")
+            #print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
             zxc_std[i,:]=n.nan            
             continue
