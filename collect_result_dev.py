@@ -92,9 +92,13 @@ for f in fl:
             print(f)
             # 2nd order polynomial
             xhat=h["poly1_xhat"][()]
-            
-            if h["fit_type"][()] == "poly1":
+
+            print(h["fit_type"][()])
+            if h["fit_type"][()][0:5] == b'poly2':
                 xhat=h["poly2_xhat"][()]
+                print("poly2")                
+            else:
+                print("poly1")
                 
             rcs=h["fit_rcs"][()]
             l=h["anemone_l"][()]
@@ -104,6 +108,7 @@ for f in fl:
 
             abs_vel=h["fit_vel"][()]
             abs_acc=h["fit_acc"][()]
+            print(abs_acc)
             abs_vel_std=h["fit_vel_std"][()]
             abs_acc_std=h["fit_acc_std"][()]            
 
