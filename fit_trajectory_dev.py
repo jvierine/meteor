@@ -76,6 +76,7 @@ def forward(x,
                                                           -ax[mc.doppler_pairs[j][1]],
                                                           0.0
                                                          ]))
+            
             zpp[j,i]=n.exp(-1j*2.0*n.pi*(L - L_tau)/mc.lam)*n.exp(-1j*2.0*n.pi*(L0 - L1_tau)/mc.lam)
 
     vel=n.zeros([n_t,3])
@@ -119,7 +120,7 @@ def forward0(x,
 
     # set initial position as 
 
-    # p(t) = p_0 + u*[v0*t - a0*(e^{a1*t} - a0)]
+    # p(t) = p_0 + u*[v0*t - a0*e^{a1*t}]
 
     pos[:,0]=p[0] + u[0]*v0*t
     pos[:,1]=p[1] + u[1]*v0*t
@@ -235,7 +236,8 @@ def forward1(x,
     return({"pos":pos,"zpp":zpp,"vel":vel,"acc":acc})
 
 
-def fit_simple_model(ea,no,up,t,zpp,mf,snr):
+def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
+
     # estimate starting position based on first measurement
     x0 = n.array([ea[0],no[0],up[0]])
     x1 = n.array([ea[-1],no[-1],up[-1]])
@@ -255,11 +257,12 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr):
     sig_u=300.0
     sig_rad=0.2    
 
+    done=False
     forward_model=None
     def ss(x):
         fr=forward0(x, t)
         p_model=fr["pos"]
-        zpp_model=fr["zpp"]        
+        zpp_model=fr["zpp"]
 
         s=n.sum(w2*weight*snr*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
                 w2*weight*snr*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
@@ -289,9 +292,76 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr):
     zpp_model=fr["zpp"]
     vel_model=fr["vel"]
     acc_model=fr["acc"]
-    return({"pos_model":p_model,"zpp_model":zpp_model,"vel_model":vel_model,"acc_model":acc_model})
 
-def fit_acc_model(ea,no,up,t,zpp,mf,snr):
+    res0=(p_model[:,0]-ea)
+    res1=(p_model[:,1]-no)
+    res2=(p_model[:,2]-up)
+    res3=n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(zpp_model[0,:])))
+
+    std_pos=n.sqrt(n.mean((n.abs(n.concatenate([res0,res1,res2]))**2.0)))
+    std_ang=n.sqrt(n.mean(n.abs(res3)**2.0))
+    
+    outlier_idx=n.where( (n.abs(res0) > 3*std_pos) |
+                         (n.abs(res1) > 3*std_pos) |
+                         (n.abs(res2) > 3*std_pos))[0]
+
+
+    weight[outlier_idx]=0.0
+    done=True
+    xhat=so.fmin(ss,xhat)
+    
+    fr=forward0(xhat,t,calc_vel=True)
+    p_model=fr["pos"]
+    zpp_model=fr["zpp"]
+    vel_model=fr["vel"]
+    acc_model=fr["acc"]
+
+
+    # todo calculate linearized error covariance matrix
+    # recall incoherent decimation creates correlations in measurements, which should be
+    # taken into account when scaling error standard deviations!
+    #
+    n_t=len(t)
+    n_meas=n_t*3 + n_t*zpp_model.shape[0]
+    n_par=6
+    J=n.zeros([n_meas,n_par])
+    dx=100.0
+    for i in range(n_par):
+        xhat_dx=n.copy(xhat)
+        xhat_dx[i]=xhat_dx[i]+dx
+        fr_dx=forward0(xhat_dx,t)
+        J[0:n_t,i]=((fr_dx["pos"][:,0]-fr["pos"][:,0])/dx)/(std_pos*n.sqrt(incoh_dec))
+        J[n_t:(2*n_t),i]=((fr_dx["pos"][:,1]-fr["pos"][:,1])/dx)/(std_pos*n.sqrt(incoh_dec))
+        J[(2*n_t):(3*n_t),i]=((fr_dx["pos"][:,2]-fr["pos"][:,2])/dx)/(std_pos*n.sqrt(incoh_dec))
+        for j in range(zpp_model.shape[0]):
+            J[((3+j)*n_t):((3+j+1)*n_t),i]=(n.angle(n.exp(1j*n.angle(fr_dx["zpp"][j,:]))*n.exp(-1j*n.angle(fr["zpp"][j,:])))/dx)/(std_ang*n.sqrt(incoh_dec))
+
+    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+    fit_std=n.sqrt(n.diag(Sigma_p))
+
+    if False:
+        plt.pcolormesh(J)
+        plt.colorbar()
+        plt.show()
+        plt.pcolormesh(Sigma_p)
+        plt.colorbar()
+        plt.show()
+            
+    return({"pos_model":p_model,
+            "zpp_model":zpp_model,
+            "vel_model":vel_model,
+            "acc_model":acc_model,
+            "outlier_idx":outlier_idx,
+            "std_pos":std_pos,
+            "std_ang":std_ang,
+            "fit_type":"vel",
+            "xhat":xhat,
+            "Sigma_p":Sigma_p,
+            "fit_std":fit_std
+            })
+
+
+def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
     # constant acceleration
 
     x0 = n.array([ea[0],no[0],up[0]])
@@ -348,8 +418,66 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr):
     zpp_model=fr["zpp"]
     vel_model=fr["vel"]
     acc_model=fr["acc"]
-    return({"pos_model":p_model,"zpp_model":zpp_model,"vel_model":vel_model,"acc_model":acc_model})
 
+    res0=(p_model[:,0]-ea)
+    res1=(p_model[:,1]-no)
+    res2=(p_model[:,2]-up)
+    res3=n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(zpp_model[0,:])))
+
+    std_pos=n.sqrt(n.mean((n.abs(n.concatenate([res0,res1,res2]))**2.0)))
+    std_ang=n.sqrt(n.mean(n.abs(res3)**2.0))
+    
+    outlier_idx=n.where( (n.abs(res0) > 3*std_pos) |
+                         (n.abs(res1) > 3*std_pos) |
+                         (n.abs(res2) > 3*std_pos))[0]
+
+    weight[outlier_idx]=0.0
+    xhat=so.fmin(ss,xhat)
+    
+    fr=forward1(xhat,t,calc_vel=True)
+    p_model=fr["pos"]
+    zpp_model=fr["zpp"]
+    vel_model=fr["vel"]
+    acc_model=fr["acc"]
+
+    # todo calculate linearized error covariance matrix
+    # recall incoherent decimation creates correlations in measurements, which should be
+    # taken into account when scaling error standard deviations!
+    #
+    n_t=len(t)
+    n_meas=n_t*3 + n_t*zpp_model.shape[0]
+    n_par=7
+    J=n.zeros([n_meas,n_par])
+    dx=100.0
+    for i in range(n_par):
+        xhat_dx=n.copy(xhat)
+        xhat_dx[i]=xhat_dx[i]+dx
+        fr_dx=forward1(xhat_dx,t)
+        J[0:n_t,i]=((fr_dx["pos"][:,0]-fr["pos"][:,0])/dx)/(std_pos*n.sqrt(incoh_dec))
+        J[n_t:(2*n_t),i]=((fr_dx["pos"][:,1]-fr["pos"][:,1])/dx)/(std_pos*n.sqrt(incoh_dec))
+        J[(2*n_t):(3*n_t),i]=((fr_dx["pos"][:,2]-fr["pos"][:,2])/dx)/(std_pos*n.sqrt(incoh_dec))
+        for j in range(zpp_model.shape[0]):
+            J[((3+j)*n_t):((3+j+1)*n_t),i]=(n.angle(n.exp(1j*n.angle(fr_dx["zpp"][j,:]))*n.exp(-1j*n.angle(fr["zpp"][j,:])))/dx)/(std_ang*n.sqrt(incoh_dec))
+
+    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+    fit_std=n.sqrt(n.diag(Sigma_p))
+   # print(fit_std)
+  #  plt.pcolormesh(Sigma_p)
+ #   plt.colorbar()
+#    plt.show()
+    
+    return({"pos_model":p_model,
+            "zpp_model":zpp_model,
+            "vel_model":vel_model,
+            "acc_model":acc_model,
+            "outlier_idx":outlier_idx,
+            "std_pos":std_pos,
+            "std_ang":std_ang,
+            "fit_type":"acc",
+            "xhat":xhat,
+            "Sigma_p":Sigma_p,
+            "fit_std":fit_std
+            })
 
 def fit_exp_model(ea,no,up,t,zpp,mf,snr):
     # exponential deceleration
@@ -359,8 +487,8 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr):
     dt = t[-1]-t[0]
     v0=(x1-x0)/dt
     v0_abs=n.linalg.norm(v0)
-    a0=1.0
-    a1=1.0    
+    a0=0.5
+    a1=0.5    
 
     # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
     weight=n.repeat(1.0,len(t))
@@ -396,7 +524,7 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr):
     
     xhat=so.fmin(ss,xhat_initial)
     s0=ss(xhat)
-    rstd=[1e3,1e3,1e3,2e3,2e3,2e3,0.5,0.5]
+    rstd=[1e3,1e3,1e3,2e3,2e3,2e3,0.1,0.1]
     for i in range(3):
         xhat_e=n.random.randn(8)*rstd
         xhat1=so.fmin(ss,xhat+xhat_e)
@@ -410,8 +538,37 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr):
     zpp_model=fr["zpp"]
     vel_model=fr["vel"]
     acc_model=fr["acc"]
-    return({"pos_model":p_model,"zpp_model":zpp_model,"vel_model":vel_model,"acc_model":acc_model})
 
+    res0=(p_model[:,0]-ea)
+    res1=(p_model[:,1]-no)
+    res2=(p_model[:,2]-up)
+    res3=n.angle(n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(zpp_model[0,:])))
+
+    std_pos=n.std((n.concatenate([res0,res1,res2])))
+    std_ang=n.std(res3)
+    
+    outlier_idx=n.where( (n.abs(res0) > 3*std_pos) |
+                         (n.abs(res1) > 3*std_pos) |
+                         (n.abs(res2) > 3*std_pos) )[0]
+
+    weight[outlier_idx]=0.0
+    xhat=so.fmin(ss,xhat)
+    
+    fr=forward(xhat,t,calc_vel=True)
+    p_model=fr["pos"]
+    zpp_model=fr["zpp"]
+    vel_model=fr["vel"]
+    acc_model=fr["acc"]
+
+    return({"pos_model":p_model,
+            "zpp_model":zpp_model,
+            "vel_model":vel_model,
+            "acc_model":acc_model,
+            "outlier_idx":outlier_idx,
+            "xhat":xhat,
+            "std_pos":std_pos,
+            "std_ang":std_ang,
+            "fit_type":"exp"})
     
 
 def fit_trajectory2(fname,
@@ -432,7 +589,7 @@ def fit_trajectory2(fname,
         print("no imaging results found. skipping")
         return
 
-    if "expfit_xhat" in h.keys() and not mc.opts.reanalyze:
+    if "fit_type" in h.keys() and not mc.opts.reanalyze:
         print("already analyzed. skipping")
         return
         
@@ -453,6 +610,8 @@ def fit_trajectory2(fname,
     zpp=zpp[:,gidx]
     snr=snr[gidx]
 
+    duration = n.max(t)-n.min(t)
+
     # how many positions have a bad coherence
     bad_fraction=n.sum(mf<0.8)/len(mf)
     bad_coh_idx=n.where( mf < 0.8)[0]
@@ -461,56 +620,131 @@ def fit_trajectory2(fname,
         print("too short or too many bad coherences. ignoring measurement")
         return
 
+    fitres=fit_simple_model(ea,no,up,t,zpp,mf,snr)
+    
+    if "poly1_xhat" in h.keys():
+        del(h["poly1_xhat"])
+    h["poly1_xhat"]=fitres["xhat"]
+    
+    if "poly1_Sigma_p" in h.keys():
+        del(h["poly1_Sigma_p"])
+    h["poly1_Sigma_p"]=fitres["Sigma_p"]    
 
-#    fitres=fit_simple_model(ea,no,up,t,zpp,mf,snr)
-    fitres=fit_acc_model(ea,no,up,t,zpp,mf,snr)
-#    fitres=fit_exp_model(ea,no,up,t,zpp,mf,snr)    
+    # only attempt fitting acceleration model if the arc is long enough and the linear fit is not good enough
+    if (duration > 0.08) and ((n.max(up)-n.min(up)) > 2e3):
+        print("trying to fit acc model")
+        fitres_acc=fit_acc_model(ea,no,up,t,zpp,mf,snr)
+        linvel=n.linalg.norm(fitres["xhat"][3:6])
+        accvel=n.linalg.norm(fitres_acc["xhat"][3:6])        
+        print("expfit %1.2f km/s %1.2f,%1.2f linear fit %1.2f km/s %1.2f,%1.2f"%(accvel/1e3,fitres_acc["std_ang"],fitres_acc["std_pos"]/1e3,linvel/1e3,fitres["std_ang"],fitres["std_pos"]/1e3))
 
-
+        # only select if better
+        if (fitres_acc["std_ang"] < fitres["std_ang"]) or (fitres_acc["std_pos"] < fitres["std_pos"]):
+            fitres=fitres_acc
+            if "fit_type" in h.keys():
+                del(h["fit_type"])
+            h["fit_type"]="poly2"
+            
+            if "poly2_xhat" in h.keys():
+                del(h["poly2_xhat"])
+            h["poly2_xhat"]=fitres_acc["xhat"]
+            
+            if "poly2_Sigma_p" in h.keys():
+                del(h["poly2_Sigma_p"])
+            h["poly2_Sigma_p"]=fitres_acc["Sigma_p"]
+            
+        else:
+            if "fit_type" in h.keys():
+                del(h["fit_type"])
+            h["fit_type"]="poly1"
+            
     vel_model=fitres["vel_model"]
     acc_model=fitres["acc_model"]
     zpp_model=fitres["zpp_model"]
     p_model=fitres["pos_model"]
-    
-
         
     if plot_estimate:
         fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
         
         ax11.plot(t,p_model[:,0]/1e3)
-        ax11.plot(t,ea/1e3,".")
+        ax11.plot(t,ea/1e3,".",color="C0")
+        ax11.plot(t[fitres["outlier_idx"]],ea[fitres["outlier_idx"]]/1e3,".",color="red")
+        ax11.set_title("$\\sigma = %1.2f$ (km)"%(fitres["std_pos"]/1e3))        
         ax11.set_xlabel("Time (s)")
         ax11.set_ylabel("East (km)")
         
         ax12.plot(t,p_model[:,1]/1e3)
-        ax12.plot(t,no/1e3,".")
+        ax12.plot(t,no/1e3,".",color="C0")
+        ax12.plot(t[fitres["outlier_idx"]],no[fitres["outlier_idx"]]/1e3,".",color="red")                
         ax12.set_xlabel("Time (s)")
         ax12.set_ylabel("North (km)")
         
         ax13.plot(t,p_model[:,2]/1e3)
-        ax13.plot(t,up/1e3,".")
+        ax13.plot(t,up/1e3,".",color="C0")
+        ax13.plot(t[fitres["outlier_idx"]],up[fitres["outlier_idx"]]/1e3,".",color="red")                                
         ax13.set_xlabel("Time (s)")
         ax13.set_ylabel("Up (km)")
 
         for dpi in range(len(mc.doppler_pairs)):
             ax21.plot(t,n.angle(zpp_model[dpi,:]),color="C%d"%(dpi))
             ax21.plot(t,n.angle(zpp[dpi,:]),".",color="C%d"%(dpi))
-        
+        ax21.set_title("$\\sigma = %1.2f$ (rad)"%(fitres["std_ang"]))
         ax21.set_xlabel("Time (s)")
         ax21.set_ylabel("Doppler phase (rad)")
 
-
-        abs_vel=n.sqrt(vel_model[:,0]**2.0+vel_model[:,1]**2.0+vel_model[:,2]**2.0)/1e3
-        ax22.plot(t,abs_vel)
+        abs_vel=n.sqrt(vel_model[:,0]**2.0+vel_model[:,1]**2.0+vel_model[:,2]**2.0)
+        ax22.plot(t,abs_vel/1e3)
         ax22.set_title("$|\\vec{v}(0)|=%1.2f$ km/s"%(abs_vel[0]))
         ax22.set_xlabel("Time (s)")
         ax22.set_ylabel("Velocity (kms)")        
 
-        ax23.plot(t,n.sqrt(acc_model[:,0]**2.0+acc_model[:,1]**2.0+acc_model[:,2]**2.0)/1e3)
+        abs_acc=n.sqrt(acc_model[:,0]**2.0+acc_model[:,1]**2.0+acc_model[:,2]**2.0)
+        ax23.plot(t,abs_acc/1e3)
         ax23.set_xlabel("Time (s)")
         ax23.set_ylabel("Deceleration (km/s$^{2}$)")
 
+        sample_trajectory=True
+        if sample_trajectory:
+            vel_samps=[]
+            acc_samps=[]            
+            for i in range(N_samples):
+                if fitres["fit_type"]=="vel":
+                    par_err=n.random.multivariate_normal(n.zeros(6),fitres["Sigma_p"])
+                    frs=forward0(fitres["xhat"]+par_err,t,calc_vel=True)
+                elif fitres["fit_type"]=="acc":
+                    par_err=n.random.multivariate_normal(n.zeros(7),fitres["Sigma_p"])
+                    frs=forward1(fitres["xhat"]+par_err,t,calc_vel=True)
+                    
+                ax11.plot(t,frs["pos"][:,0]/1e3,color="lightgray",zorder=-1)
+                ax12.plot(t,frs["pos"][:,1]/1e3,color="lightgray",zorder=-1)
+                ax13.plot(t,frs["pos"][:,2]/1e3,color="lightgray",zorder=-1)
+                ax21.plot(t,n.angle(frs["zpp"][0,:]),color="lightgray",zorder=-1)
+                absvel=n.sqrt(frs["vel"][:,0]**2.0+frs["vel"][:,1]**2.0+frs["vel"][:,2]**2.0)
+                absacc=n.sqrt(frs["acc"][:,0]**2.0+frs["acc"][:,1]**2.0+frs["acc"][:,2]**2.0)
+                vel_samps.append(absvel[0])
+                acc_samps.append(absacc[0])                
+                ax22.plot(t,absvel/1e3,color="lightgray",zorder=-1)
+                ax23.plot(t,absacc/1e3,color="lightgray",zorder=-1)
+            ax22.set_title("$|\\vec{v}(0)|=%1.2f \\pm %1.2f$ km/s"%(abs_vel[0]/1e3,3*n.std(vel_samps)/1e3))
+            ax23.set_title("$|\\vec{a}(0)|=%1.2f \\pm %1.2f$ km/s$^2$"%(abs_acc[0]/1e3,3*n.std(acc_samps)/1e3))
 
+            if "fit_vel" in h.keys():
+                del(h["fit_vel"])
+            h["fit_vel"]=abs_vel[0]
+            
+            if "fit_acc" in h.keys():
+                del(h["fit_acc"])
+            h["fit_acc"]=abs_acc[0]
+            
+
+            if "fit_vel_std" in h.keys():
+                del(h["fit_vel_std"])
+            h["fit_vel_std"]=n.std(vel_samps)
+            
+            if "fit_acc_std" in h.keys():
+                del(h["fit_acc_std"])
+            h["fit_acc_std"]=n.std(acc_samps)
+        
         hex_l=n.copy(h["hex_l"][()])
         hex_m=n.copy(h["hex_m"][()])            
         anemone_l=n.copy(h["anemone_l"][()])
@@ -561,6 +795,13 @@ def fit_trajectory2(fname,
         else:
             max_rcs_est=n.max(rcs_est[rcs_idx])
 
+        if "fit_rcs" in h.keys():
+            del(h["fit_rcs"])
+        h["fit_rcs"]=max_rcs_est
+        if "fit_t" in h.keys():
+            del(h["fit_t"])
+        h["fit_t"]=t
+
         ax33.plot(t,10.0*n.log10(rcs_est),".",color="red")
         ax33.plot(t[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
         ax33.set_xlabel("Time (s)")
@@ -579,7 +820,6 @@ def fit_trajectory2(fname,
             plt.savefig("%s_fimg.png"%(fname))
             plt.close()
             plt.clf()
-        
         
     h.close()
     

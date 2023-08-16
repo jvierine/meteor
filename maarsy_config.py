@@ -333,12 +333,12 @@ pairs=[(9,15),   # 0
        ]
 
 # calculate doppler shifts for these
-#doppler_pairs=[(0,0)]
+doppler_pairs=[(0,0)]
 
-doppler_pairs=[(0,0),
-               (6,3),
-               (1,4),
-               (2,5)]
+#doppler_pairs=[(0,0),
+ #              (6,3),
+  #             (1,4),
+   #            (2,5)]
 
 
 # low res modules
