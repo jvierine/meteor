@@ -276,12 +276,12 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
     xhat_initial[0:3]=x0
     xhat_initial[3:6]=v0
     
-    xhat=so.fmin(ss,xhat_initial)
+    xhat=so.fmin(ss,xhat_initial,disp=False)
     s0=ss(xhat)
     rstd=[1e3,1e3,1e3,2e3,2e3,2e3]
     for i in range(3):
         xhat_e=n.random.randn(6)*rstd
-        xhat1=so.fmin(ss,xhat+xhat_e)
+        xhat1=so.fmin(ss,xhat+xhat_e,disp=False)
         s1=ss(xhat)
         if s1<s0:
             xhat=xhat1
@@ -308,7 +308,7 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
     weight[outlier_idx]=0.0
     done=True
-    xhat=so.fmin(ss,xhat)
+    xhat=so.fmin(ss,xhat,disp=False)
     
     fr=forward0(xhat,t,calc_vel=True)
     p_model=fr["pos"]
@@ -361,7 +361,7 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
             })
 
 
-def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
+def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
     # constant acceleration
 
     x0 = n.array([ea[0],no[0],up[0]])
@@ -402,12 +402,12 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
     xhat_initial[3:6]=v0
     xhat_initial[6]=a0
     
-    xhat=so.fmin(ss,xhat_initial)
+    xhat=so.fmin(ss,xhat_initial,disp=False)
     s0=ss(xhat)
     rstd=[1e3,1e3,1e3,2e3,2e3,2e3,1e3]
     for i in range(3):
         xhat_e=n.random.randn(7)*rstd
-        xhat1=so.fmin(ss,xhat+xhat_e)
+        xhat1=so.fmin(ss,xhat+xhat_e,disp=False)
         s1=ss(xhat)
         if s1<s0:
             xhat=xhat1
@@ -432,7 +432,7 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
                          (n.abs(res2) > 3*std_pos))[0]
 
     weight[outlier_idx]=0.0
-    xhat=so.fmin(ss,xhat)
+    xhat=so.fmin(ss,xhat,disp=False)
     
     fr=forward1(xhat,t,calc_vel=True)
     p_model=fr["pos"]
@@ -522,12 +522,12 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr):
     xhat_initial[6]=a0
     xhat_initial[7]=a1
     
-    xhat=so.fmin(ss,xhat_initial)
+    xhat=so.fmin(ss,xhat_initial,disp=False)
     s0=ss(xhat)
     rstd=[1e3,1e3,1e3,2e3,2e3,2e3,0.1,0.1]
     for i in range(3):
         xhat_e=n.random.randn(8)*rstd
-        xhat1=so.fmin(ss,xhat+xhat_e)
+        xhat1=so.fmin(ss,xhat+xhat_e,disp=False)
         s1=ss(xhat)
         if s1<s0:
             xhat=xhat1
@@ -552,7 +552,7 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr):
                          (n.abs(res2) > 3*std_pos) )[0]
 
     weight[outlier_idx]=0.0
-    xhat=so.fmin(ss,xhat)
+    xhat=so.fmin(ss,xhat,disp=False)
     
     fr=forward(xhat,t,calc_vel=True)
     p_model=fr["pos"]
@@ -744,6 +744,8 @@ def fit_trajectory2(fname,
             if "fit_acc_std" in h.keys():
                 del(h["fit_acc_std"])
             h["fit_acc_std"]=n.std(acc_samps)
+
+            print("vel %1.2f +/- %1.2f km/s"%(abs_vel[0]/1e3,3*h["fit_vel_std"][()]/1e3))
         
         hex_l=n.copy(h["hex_l"][()])
         hex_m=n.copy(h["hex_m"][()])            
@@ -832,7 +834,11 @@ if __name__ == "__main__":
         fl.sort()
     for fi in range(rank, len(fl), size):
         f=fl[fi]
-        fit_trajectory2(f)
+        try:
+            fit_trajectory2(f)
+        except:
+            print("error with %s"%(f))
+            traceback.print_exc()
 #    print(len(sys.argv))
  #   if len(sys.argv) == 2:
 #        fit_trajectory_posvel(sys.argv[1])
