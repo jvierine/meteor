@@ -71,6 +71,9 @@ vel_e=[]
 vel_n=[]
 vel_u=[]
 
+accs2=[]
+
+
 expfit_t=[]
 sclats=[]
 sclons=[]
@@ -88,15 +91,15 @@ for f in fl:
 #        print(f)
         h=h5py.File(f,"r")
 
-        if "fit_type" in h.keys():
-            print(f)
-            # 2nd order polynomial
+        if "poly1_xhat" in h.keys() or "poly2_xhat" in h.keys():
+
+            # 1st order polynomial
             xhat=h["poly1_xhat"][()]
 
-            print(h["fit_type"][()])
-            if h["fit_type"][()][0:5] == b'poly2':
+            if "poly2_xhat" in h.keys():
                 xhat=h["poly2_xhat"][()]
-                print("poly2")                
+                print("poly2")
+                accs2.append(xhat[6])
             else:
                 print("poly1")
                 
@@ -164,6 +167,9 @@ for f in fl:
         print("# exception")
         pass
 fo.close()
+
+plt.hist(accs2,bins=100)
+plt.show()
 
 sclats=n.array(sclats)
 sclons=n.array(sclons)

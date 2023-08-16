@@ -589,7 +589,7 @@ def fit_trajectory2(fname,
         print("no imaging results found. skipping")
         return
 
-    if "fit_type" in h.keys() and not mc.opts.reanalyze:
+    if "poly1_xhat" in h.keys() and not mc.opts.reanalyze:
         print("already analyzed. skipping")
         return
         
@@ -625,6 +625,10 @@ def fit_trajectory2(fname,
     if "poly1_xhat" in h.keys():
         del(h["poly1_xhat"])
     h["poly1_xhat"]=fitres["xhat"]
+    if "fit_type" in h.keys():
+        del(h["fit_type"])
+    h["fit_type"]="poly1"
+    
     
     if "poly1_Sigma_p" in h.keys():
         del(h["poly1_Sigma_p"])
