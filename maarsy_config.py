@@ -436,7 +436,7 @@ def estimate_rcs(east,north,dist,snr):
 
 def minimum_rcs():
     dist=n.linspace(60e3,150e3,num=200)
-    return(estimate_rcs(n.repeat(0,200),n.repeat(0,200),dist,snr=3.0))
+    return(dist,estimate_rcs(n.repeat(0,200),n.repeat(0,200),dist,snr=3.0))
 
     
 if __name__ == "__main__":
