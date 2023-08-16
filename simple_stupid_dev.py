@@ -135,7 +135,7 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
 
     # Go through all IPPs
     for i in range(int(z.shape[0]-incoh_dec+1)):
-        print("%d/%d"%(i,z.shape[0]))
+#        print("%d/%d"%(i,z.shape[0]))
         MF[:,:]=0.0
         MF_aliased[:,:]=0.0        
         for k in range(incoh_dec): # incoh integration. use very little initially!
@@ -237,10 +237,10 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     #rrvec=c.c*n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)/mc.fradar/2.0    
     
     #X=n.zeros([txlen*fftfactor,nrg],dtype=n.complex64)        
-    print("xc")
+#    print("xc")
     # calculate cross-correlations
     for i in range(len(max_rgs)):
-        print(i)
+#        print(i)
         if mfres["ok"][i] < 0.1:
             print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
@@ -298,9 +298,9 @@ def slots_test(f,
                debug_plot=True,
                N=200):
 
-    print(f)
+#    print(f)
     postfix=re.search(".*/(.*.ud3)",f).group(1)
-    print(postfix)
+ #   print(postfix)
     
     ofname="%s/%s.h5"%(mc.opts.output_path,postfix)
     print(ofname)
