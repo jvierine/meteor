@@ -50,7 +50,7 @@ def get_radiant(p0,t0,u0):
     sc_gc_lon = 180.0*n.angle(n.exp(-1j*n.pi*sun_pos.lon.deg/180.0)*n.exp(1j*n.pi*c_ecl.lon.deg/180.0))/n.pi
     sc_gc_lat = c_ecl.lat.deg
 
-    return(sky,sc_gc_lat,sc_gc_lon)
+    return(sky,sc_gc_lat,sc_gc_lon, sun_pos.lon.deg)
 
 
 fl=glob.glob("%s/2*.h5"%(mc.data_path))
@@ -77,6 +77,7 @@ accs2=[]
 expfit_t=[]
 sclats=[]
 sclons=[]
+sun_lons=[]
 import os
 
 fo=open("/tmp/events.txt","w")
@@ -126,14 +127,15 @@ for f in fl:
             
             #            print(abs_vel_std)
             
-            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0) and (acc<=0.0):
+            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0):
 
-                r,sc_lat,sc_lon=get_radiant(pos,t0,vel/abs_vel)            
+                r,sc_lat,sc_lon,sun_lon=get_radiant(pos,t0,vel/abs_vel)            
                 hgts.append(height)
                 vels.append(abs_vel)
                 rcss.append(rcs)
                 accs.append(acc)
                 t0s.append(t0)
+                sun_lons.append(sun_lon)
                 dts.append(stuffr.unix2date(t0))
                 ras.append(r.gcrs.ra.deg)
                 decs.append(r.gcrs.dec.deg)
@@ -212,6 +214,7 @@ ho["rcs"]=rcss
 #ho["expfit_xhat"]=expfit_xhat
 #ho["expfit_t"]=expfit_t
 ho["hgts"]=hgts
+ho["sun_lon"]=sun_lons
 ho["ra"]=ras
 ho["dec"]=decs
 ho["acc"]=accs
