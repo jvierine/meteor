@@ -23,6 +23,9 @@ if opts.config_fname != None:
     cp=configparser.ConfigParser()
     cp.read(opts.config_fname)
 
+has_cfg_file = "radar" in cp
+
+
 
 if opts.output_path == None:
     opts.output_path=opts.data_path
@@ -30,20 +33,15 @@ if opts.output_path == None:
 if opts.fname != None:
     print(opts.fname)
 
-os.system("mkdir %s"%(opts.output_path))
+os.system("mkdir -p %s"%(opts.output_path))
+
 
 data_path=opts.data_path
+
+if has_cfg_file and "data_path" in cp["radar"]:
+    data_path = str(cp["radar"]["data_path"])
+
 print("# %s"%(data_path))
-
-#conf=configparser.ConfigParser
-
-#conf["data"] = {"path":"/data1/geminids/maarsy/GEMINIDS"}
-
-#if len(sys.argv[2])  == 3:
-#    conf.read(sys.argv[3])
-
-#/mnt/data/juha/geminids/maarsy/GEMINIDS
-#data_path="/mnt/data/juha/geminids/maarsy/GEMINIDS"
 
 coords={"lat":69.29836217360676,
         "lon":16.04139069818655,
@@ -55,6 +53,15 @@ txlen=16
 fftfactor=128
 # smallest allowable doppler shift
 min_doppler=5e3
+
+interp=1
+
+if has_cfg_file and "interp" in cp["radar"]:
+    interp=int(cp["radar"]["interp"])
+
+
+
+
 
 def get_codes(interp=1,plot_filtered_code=False):
     """
@@ -102,13 +109,15 @@ def get_codes(interp=1,plot_filtered_code=False):
         lpf = (n.sin(omega_c*m)/m)*ss.hann(len(m))
         #plt.plot(lpf)
         #plt.show()
-        LPF=n.fft.fft(lpf,N+2*interp)
+        LPF=n.fft.fft(lpf,N)
         interpolated_codes=[]
         for c in codes:
-            interpolated_code=n.zeros(N+2*interp,dtype=n.complex64)
+            interpolated_code=n.zeros(N,dtype=n.complex64)
             for i in range(len(c)):
-                interpolated_code[(i*interp+interp):(i*interp+2*interp)]=c[i]
-            interpolated_code2=n.roll(n.fft.ifft(n.fft.fft(interpolated_code)*LPF),-int(N/2))
+                interpolated_code[(i*interp):(i*interp+interp)]=c[i]
+#            interpolated_code2=n.roll(n.fft.ifft(n.fft.fft(interpolated_code)*LPF),-int(N/2))
+            interpolated_code2=interpolated_code
+ #           interpolated_code2=n.roll(n.fft.ifft(n.fft.fft(interpolated_code)*LPF),-int(N/2))            
             if plot_filtered_code:
                 plt.plot(interpolated_code.real,".")
                 plt.plot(interpolated_code2.real,".")            
@@ -144,6 +153,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
             
             if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
+                
             if l[0:6] == b'RANGE ':                   # this is the minimum range, I assume
                 print(l)
                 RANGE=int(l[6:])
@@ -207,7 +217,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
         plt.colorbar()
         plt.show()
  
-    return(z3,{"m_range":interp*M_RANGE,"t0":t0+M_TIMEOFFSET,"m_gates":M_GATES})
+    return(z3,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET,"m_gates":M_GATES})
 
 def antenna_pos():
     ant_str="0.00 0.00 28.00 15.00 28.00 75.00 28.00 135.00 28.00 195.00 28.00 255.00 28.00 315.00 0.00 0.00 38.16 9.79 28.00 96.79 31.75 115.89 28.00 216.79 36.66 265.89 67.01 137.89 10.58 295.89 38.16 102.00"
@@ -281,7 +291,27 @@ def is_aliased(z,codes):
 #A-01 1287 123.543139 23.352234 2.156235 0.407573
 
 fradar=53.5e6 # center frequency in Hz
+
 sampling_rate=0.5e6
+if has_cfg_file and "sampling_rate" in cp["radar"]:
+    sampling_rate = float(cp["radar"]["sampling_rate"])
+
+code_type="complementary_16_2us"
+if has_cfg_file and "code_type" in cp["radar"]:
+    code_type=cp["radar"]["code_type"]
+
+code_interp=1
+if code_type == "complementary_16_2us":
+
+    bit_length = 2e-6
+    code_interp=int(sampling_rate*bit_length)
+    print("we know this code. code_interp=%d"%(code_interp))
+    
+else:
+    print("unknown code %s"%(code_type))
+    exit(0)
+
+
 range_gate = c.c/sampling_rate/2.0 # range-step in meters
 lam=c.c/fradar # wavelength in meters
 phases_deg=n.array([160.706296, # 433   
@@ -439,6 +469,7 @@ def minimum_rcs():
 
     
 if __name__ == "__main__":
+    pass
 #    get_codes(interp=32,plot_filtered_code=True)
-    plot_beam_patterns()
+#    plot_beam_patterns()
 

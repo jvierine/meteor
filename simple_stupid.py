@@ -19,7 +19,9 @@ import maarsy_interferometry as mi
 import h5py
 import sys
 import os
+import re
 
+import traceback
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -37,8 +39,6 @@ def pp_doppler_phase(z, o, mfres):#max_dops, mask, idx, max_rgs, incoh_dec=8):
     """
     Use the phase of pulse-to-pulse correlations to estimate phase step due to Doppler shift
     """
-
-    #xcres = xc(z, mfres["doppler_idx"], mfres["mask"], mfres["idx"], mfres["range_idx"], incoh_dec=8)
     max_dops=mfres["doppler_idx"]
     mask=mfres["mask"]
     idx=mfres["idx"]
@@ -58,22 +58,22 @@ def pp_doppler_phase(z, o, mfres):#max_dops, mask, idx, max_rgs, incoh_dec=8):
     txlen=mc.txlen
     nrg=z.shape[1]
 
-    zpp=n.zeros([2,z.shape[0]],dtype=n.complex64)
+    n_pairs = len(mc.doppler_pairs)
+    zpp=n.zeros([n_pairs,z.shape[0]],dtype=n.complex64)
     
-    # Estimate pulse-to-pulse Doppler for two lags
+    # Estimate pulse-to-pulse Doppler phases
     for i in range(len(max_rgs)-incoh_dec-2): # pulse-to-pulse subtracts one time step
         for k in range(incoh_dec):
-            # first lag
-            F0=n.fft.fft(mask*z[i+k,idx,0]*n.conj(codes[(i+k)%2]),txlen*fftfactor,axis=1)
-            F1=n.fft.fft(mask*z[i+k+1,idx,0]*n.conj(codes[(i+k+1)%2]),txlen*fftfactor,axis=1)
-            fxc = (F0*n.conj(F1))[:,max_dops[i]]
-            zpp[0,i]+=fxc[max_rgs[i+k]]
-            
-            # second lag
-            F1=n.fft.fft(mask*z[i+k+2,idx,0]*n.conj(codes[(i+k+2)%2]),txlen*fftfactor,axis=1)
-            fxc = (F0*n.conj(F1))[:,max_dops[i]]
-            zpp[1,i]+=fxc[max_rgs[i+k]]
+            for dpi in range(n_pairs):
+                ch_idx0=mc.doppler_pairs[dpi][0]
+                ch_idx1=mc.doppler_pairs[dpi][1]                
 
+                # one ipp lag
+                F0=n.fft.fft(mask*z[i+k,idx,ch_idx0]*n.conj(codes[(i+k)%2]),txlen*fftfactor,axis=1)
+                F1=n.fft.fft(mask*z[i+k+1,idx,ch_idx1]*n.conj(codes[(i+k+1)%2]),txlen*fftfactor,axis=1)
+                fxc = (F0*n.conj(F1))[:,max_dops[i]]
+                zpp[dpi,i]+=fxc[max_rgs[i+k]]
+            
     mfres["zpp"]=zpp
     return(mfres)
 
@@ -135,7 +135,7 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
 
     # Go through all IPPs
     for i in range(int(z.shape[0]-incoh_dec+1)):
-        print("%d/%d"%(i,z.shape[0]))
+#        print("%d/%d"%(i,z.shape[0]))
         MF[:,:]=0.0
         MF_aliased[:,:]=0.0        
         for k in range(incoh_dec): # incoh integration. use very little initially!
@@ -237,12 +237,12 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     #rrvec=c.c*n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)/mc.fradar/2.0    
     
     #X=n.zeros([txlen*fftfactor,nrg],dtype=n.complex64)        
-    print("xc")
+#    print("xc")
     # calculate cross-correlations
     for i in range(len(max_rgs)):
-        print(i)
+#        print(i)
         if mfres["ok"][i] < 0.1:
-            print("too low snr or velocity, skipping")
+            #print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
             zxc_std[i,:]=n.nan            
             continue
@@ -290,16 +290,20 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
                 
 
 
-
     
 def slots_test(f,
                snr_limit=3,
                sr=0.5e6,
-               incoh_dec=8,
+               incoh_dec=4,
                debug_plot=True,
                N=200):
 
-    ofname="%s.h5"%(f)
+#    print(f)
+    postfix=re.search(".*/(.*.ud3)",f).group(1)
+ #   print(postfix)
+    
+    ofname="%s/%s.h5"%(mc.opts.output_path,postfix)
+    print(ofname)
     if os.path.exists(ofname) and not mc.opts.reanalyze:
         print("file %s already analyzed. skipping"%(ofname))
         return
@@ -324,6 +328,9 @@ def slots_test(f,
     mfres=initial_range_dop_mf(z,o,incoh_dec=incoh_dec, snr_limit=snr_limit)
     if mfres["is_aliased"]:
         print("echo is range aliased. ignoring.")
+        h = h5py.File(ofname,"w")
+        h["aliased"]=True
+        h.close()
         return
     
     # pulse-to-pulse doppler phase. this is used for measurement selection and accurate Doppler estimation
@@ -336,8 +343,6 @@ def slots_test(f,
     ok[bidx]=0.0
     # too low velocity
     bidx=n.where(n.abs(n.angle(mfres["zpp"][0,:])) < 0.25)[0]
-    ok[bidx]=0.0
-    bidx=n.where(n.abs(n.angle(mfres["zpp"][1,:])) < 0.25)[0]
     ok[bidx]=0.0
     ok[(len(ok)-incoh_dec-2):len(ok)]=0.0
 
@@ -362,7 +367,8 @@ def slots_test(f,
     h["zxc_std"]=mfres["zxc_std"]
     h["pairs"]=mfres["pairs"]
     h["x"]=mfres["x"]
-    h["y"]=mfres["y"]    
+    h["y"]=mfres["y"]
+    h["incoh_int"]=incoh_dec
     h.close()
     print("saved %s"%(ofname))
     
@@ -388,8 +394,9 @@ def slots_test(f,
         
         plt.subplot(233)
         ntl=len(mfres["time_idx"])
-        plt.plot(mfres["time_idx"]*mc.ipp, n.angle(mfres["zpp"][0,0:ntl]),".",label="%1.2f ms"%(mc.ipp*1e3))
-        plt.plot(mfres["time_idx"]*mc.ipp, n.angle(mfres["zpp"][1,0:ntl]),".",label="%1.2f ms"%(2*mc.ipp*1e3))
+        for dpi in range(len(mc.doppler_pairs)):
+            plt.plot(mfres["time_idx"]*mc.ipp, n.angle(mfres["zpp"][dpi,0:ntl]),".",label="%d,%d"%(mc.doppler_pairs[dpi][0],mc.doppler_pairs[dpi][1]))
+
         plt.axhline(0.25,color="gray")
         plt.axhline(-0.25,color="gray")        
         plt.xlim(xlim)        
@@ -418,9 +425,9 @@ def slots_test(f,
         plt.xlim(xlim)        
         plt.ylabel("XC SNR")
         if len(gidx) > 5:
-            img_fname="%s_l0.png"%(f)
+            img_fname="%s/%s_l0.png"%(mc.opts.output_path,postfix)
         else:
-            img_fname="%s_l0_bad.png"%(f)
+            img_fname="%s/%s_l0_bad.png"%(mc.opts.output_path,postfix)
         plt.tight_layout()
         plt.savefig(img_fname,dpi=300)
         plt.clf()        
@@ -460,5 +467,8 @@ if __name__ == "__main__":
 
     for fi in range(rank, len(fl), size):
         f=fl[fi]
-        print(f)
-        slots_test(f)
+        try:
+            slots_test(f)
+        except:
+            print("problem with file %s"%(f))
+            traceback.print_exc()
