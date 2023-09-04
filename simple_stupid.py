@@ -86,9 +86,11 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
     
     # for each range
     codes=mc.get_codes()
+    
     sr=mc.sampling_rate
     txlen=mc.txlen
     nrg=z.shape[1]
+    
     # indices
     idx=n.zeros([nrg,txlen],dtype=int)
     mask=n.zeros([nrg,txlen],dtype=n.complex64)
@@ -97,6 +99,7 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
 
     # range-Doppler matched filter output
     MF=n.zeros([nrg,txlen*fftfactor],dtype=n.float32)
+    
     # code aliased range-Doppler matched filter output
     MF_aliased=n.zeros([nrg,txlen*fftfactor],dtype=n.float32)
     
@@ -122,7 +125,6 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
     S_aliased=n.zeros([z.shape[0],z.shape[1]],dtype=n.float32)
     D_aliased=n.zeros([z.shape[0],z.shape[1]],dtype=n.float32)
 
-#    Phi=n.zeros([z.shape[0],z.shape[1]],dtype=n.complex64)                
     freqvec=n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)
     
     # 2*fr*v/c=df
@@ -197,8 +199,8 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
         max_ss=max_ss_aliased
         max_rr=max_rr_aliased
 
-    max_rgs=n.array(max_rgs)
-    max_dops=n.array(max_dops)
+    max_rgs=n.array(max_rgs,dtype=int)
+    max_dops=n.array(max_dops,dtype=int)
 
     if False:
         plt.pcolormesh(n.transpose(D)/1e3,cmap="jet",vmin=0,vmax=73)
@@ -206,7 +208,90 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
         plt.show()
 
     ts=n.array(ts)
-    return({"snr_array":S, "range_idx":max_rgs, "doppler_idx": max_dops, "snr": max_ss, "mask":mask, "idx":idx, "range_rate":max_rr,"is_aliased":aliased,"time_idx":ts, "rvec":rvec, "rrvec":rrvec, "incoh_dec":incoh_dec, "snr_limit":snr_limit})
+    return({"snr_array":S,
+            "range_idx":max_rgs,
+            "doppler_idx": max_dops,
+            "snr": max_ss,
+            "mask":mask,
+            "idx":idx,
+            "range_rate":max_rr,
+            "is_aliased":aliased,
+            "time_idx":ts,
+            "rvec":rvec,
+            "rrvec":rrvec,
+            "incoh_dec":incoh_dec,
+            "range":rvec[max_rgs],
+            "snr_limit":snr_limit})
+
+
+def hr_range_dop_mf(z, o, mfres, incoh_dec=4):
+    """
+    range-doppler matched filter
+    this'll give us the doppler to use for the matched filter, and the maximum range gate for each
+    time step. used later for pulse-to-pulse doppler phase and for interferometry
+    """
+    
+    # for each range
+    # code_interp is how much we need to interpolate
+    # in order to match native sample rate
+    # interp is the extra interpolation on top of that
+    codes=mc.get_codes(interp=mc.code_interp*mc.interp)
+    #
+    sr=mc.sampling_rate*mc.interp
+    txlen=mc.txlen*mc.interp
+    nrg=z.shape[1]
+    
+    # indices
+    idx=n.zeros([nrg,txlen],dtype=int)
+    mask=n.zeros([nrg,txlen],dtype=n.complex64)
+    mask[:,:]=1.0
+    fftfactor=mc.fftfactor
+
+    # range-Doppler matched filter output
+    MF=n.zeros([nrg,txlen*fftfactor],dtype=n.float32)
+    
+    # code aliased range-Doppler matched filter output
+    MF_aliased=n.zeros([nrg,txlen*fftfactor],dtype=n.float32)
+    
+    # this is what we select from the echoes
+    for ri in range(z.shape[1]):
+        idx[ri,:]=n.arange(txlen,dtype=int)+ri
+
+    mask[idx>=z.shape[1]]=0.0
+    idx[idx>=z.shape[1]]=z.shape[1]-1
+
+    max_rgs=[]
+    max_dops=[]
+    max_ss=[]
+
+    ts=[]    
+    S=n.zeros([z.shape[0],z.shape[1]],dtype=n.float32)
+    D=n.zeros([z.shape[0],z.shape[1]],dtype=n.float32)
+    
+    freqvec=n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)
+    
+    # range-rante (m/s)
+    rrvec=c.c*n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)/mc.fradar/2.0
+    rvec = (1.0/mc.interp)*mc.range_gate*n.arange(z.shape[1]) + o["m_range"]
+
+    # Go through all IPPs with good snr
+    for i in mfres["gidx"]:
+        MF[:,:]=0.0
+        for k in range(incoh_dec): # incoh integration. use very little initially!
+            # range-doppler matched filter
+            MF+=n.abs(n.fft.fft(mask*z[i+k,idx,0]*n.conj(codes[(i+k)%2]),txlen*fftfactor,axis=1))**2.0
+
+        # find the peak range and doppler shift
+        max_rg,max_dop=n.unravel_index(n.argmax(MF),MF.shape)
+        
+        S[i,:]=n.max(MF,axis=1)
+
+        D[i,:]=rrvec[n.argmax(MF,axis=1)]
+        
+        mfres["range"][i]=rvec[max_rg]
+
+    return(mfres)
+
 
 
 def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8):
@@ -326,6 +411,7 @@ def slots_test(f,
     # filter output
     #return({"snr_array":S, "range_idx":max_rgs, "doppler_idx": max_dops, "snr": max_ss, "mask":mask, "idx":idx, "range_rate":max_rr,"is_aliased":aliased,"time_idx":ts})
     mfres=initial_range_dop_mf(z,o,incoh_dec=incoh_dec, snr_limit=snr_limit)
+    
     if mfres["is_aliased"]:
         print("echo is range aliased. ignoring.")
         h = h5py.File(ofname,"w")
@@ -350,13 +436,22 @@ def slots_test(f,
     mfres["ok"]=ok
     mfres["gidx"]=gidx
 
-    mfres = xc(z, o, mfres)    
+    mfres = xc(z, o, mfres)
+
+    # if enough measurements, do interpolated range for higher resolution
+    if len(gidx) > 4:
+        print("HR range refinement")
+        zi,oi=mc.read_ud3(fname=f,interp=mc.interp)
+        mfres=hr_range_dop_mf(zi, oi, mfres, incoh_dec=incoh_dec)
 
     h = h5py.File(ofname,"w")
     h["t0"]=o["t0"]
     h["gidx"]=gidx
     h["t_idx"]=mfres["time_idx"]
+    
     h["r_idx"]=mfres["range_idx"]
+    h["r"]=mfres["range"]
+    
     h["rvec"]=mfres["rvec"]
     h["rrvec"]=mfres["rrvec"]
     h["snr"]=mfres["snr"]
@@ -386,8 +481,8 @@ def slots_test(f,
         plt.ylabel("SNR")
         
         plt.subplot(232)
-        plt.plot(mfres["time_idx"]*mc.ipp,(mfres["range_idx"]*mc.range_gate + o["m_range"])/1e3,".")
-        plt.plot(mfres["time_idx"][gidx]*mc.ipp, (mfres["range_idx"][gidx]*mc.range_gate + o["m_range"])/1e3,".",color="green")
+        plt.plot(mfres["time_idx"]*mc.ipp,mfres["range"]/1e3,".")
+        plt.plot(mfres["time_idx"][gidx]*mc.ipp, mfres["range"][gidx]/1e3,".",color="green")
         plt.xlim(xlim)        
         plt.xlabel("Time (s)")
         plt.ylabel("Range (km)")

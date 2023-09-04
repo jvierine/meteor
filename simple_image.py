@@ -54,6 +54,9 @@ def image_file(f):
     rvec=n.copy(h["rvec"][()])
     z_pp=n.copy(h["zpp"][()])        
     range_idx=n.copy(h["r_idx"][()])
+
+    range_m=n.copy(h["r"][()])
+    
     t_idx=n.copy(h["t_idx"][()])                
     rrvec=n.copy(h["rrvec"][()])                
     zxcs_bg=n.copy(h["zxc_bg"][()])        
@@ -129,7 +132,7 @@ def image_file(f):
             confs[ci]["l"].append(l)
             confs[ci]["m"].append(m)
             confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
-            confs[ci]["r"].append(rvec[range_idx[gidx[i]]])
+            confs[ci]["r"].append(range_m[gidx[i]])
             confs[ci]["MF"].append(ires["MF"])
 
     fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
@@ -158,7 +161,7 @@ def image_file(f):
     confs[1]["MF"]=n.array(confs[1]["MF"])
     bidx = n.where(confs[1]["MF"] < 0.9)[0]
     
-    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(n.abs(confs[1]["MF"])),n.min(n.abs(confs[1]["MF"])),n.mean(n.abs(confs[0]["MF"]))))
+    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.min(confs[1]["MF"]),n.mean(confs[0]["MF"])))
     ax1r.set_aspect("equal")
     ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
     ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
@@ -187,8 +190,9 @@ def image_file(f):
     ax3.plot(t_idx[gidx][bidx]*mc.ipp,nv[bidx]*rv[bidx]/1e3,".",color="red")
 #    ax3.set_xlabel("Time (s)")
  #   ax3.set_ylabel("Up (km)")
-    
-    ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[0,gidx]),".")
+
+    for dpi in range(len(mc.doppler_pairs)):
+        ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[dpi,gidx]),".",label="%d,%d"%(mc.doppler_pairs[dpi][0],mc.doppler_pairs[dpi][1]))
     ax2r.set_xlabel("Time (s)")
     ax2r.set_ylabel("Doppler phase")
     
