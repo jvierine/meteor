@@ -18,6 +18,39 @@ comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
 
+def initial_guess(ea,no,up,t,snr):
+    # three iterations with outlier removal
+    nmeas=len(ea)
+    A0=n.zeros([nmeas,3])
+    tnorm=t-n.min(t)
+    A0[:,0]=1.0
+    A0[:,1]=tnorm
+    A0[:,2]=0.5*tnorm**2.0
+
+    w=n.repeat(1,nmeas)
+    for i in range(3):
+        xhat_ea=n.linalg.lstsq(A0,ea)[0]
+        xhat_no=n.linalg.lstsq(A0,no)[0]
+        xhat_up=n.linalg.lstsq(A0,up)[0]
+        resid_ea=ea-n.dot(A0,xhat_ea)
+        resid_no=no-n.dot(A0,xhat_no)
+        resid_up=up-n.dot(A0,xhat_up)
+        std_ea=1.4*n.median(n.abs(resid_ea))
+        std_no=1.4*n.median(n.abs(resid_no))
+        std_up=1.4*n.median(n.abs(resid_up))
+        bidx=n.where( (n.abs(resid_ea)>2.5*std_ea) | (n.abs(resid_no)>2.5*std_no) | (n.abs(resid_up)>2.5*std_up) )[0]
+        w[bidx]=0.0
+
+        for j in range(nmeas):
+            A0[i,:]=w[j]*A0[i,:]
+
+    x0_guess=n.array( [xhat_ea[0], xhat_no[0], xhat_up[0]] )
+    v0_guess=n.array( [xhat_ea[1],xhat_no[1],xhat_up[1]] )
+    a0_guess=n.sqrt(xhat_ea[2]**2.0+xhat_no[2]**2.0+xhat_up[2]**2.0)
+    
+    return(x0_guess, v0_guess, a0_guess)
+
+
 def forward(x,
             t,
             tau=1e-3,
@@ -309,11 +342,8 @@ def forward2(x,
 
 def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
-    # estimate starting position based on first measurement
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
+
+    x0,v0,a0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
 
     # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
@@ -330,16 +360,21 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
     done=False
     forward_model=None
+
+    # once snr is above a certain threshold, it doesn't give any better position
+    snr_weight=n.copy(snr)
+    snr_weight[snr>50]=50.0
+    
     def ss(x):
         fr=forward0(x, t)
         p_model=fr["pos"]
         zpp_model=fr["zpp"]
 
-        s=n.sum(w2*weight*snr*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
-                w2*weight*snr*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
-                w2*weight*snr*(1/sig_u**2.0)*(p_model[:,2]-up)**2.0)
+        s=n.sum(w2*weight*snr_weight*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
+                w2*weight*snr_weight*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
+                w2*weight*snr_weight*(1/sig_u**2.0)*(p_model[:,2]-up)**2.0)
         for dpi in range(len(mc.doppler_pairs)):
-            s+=n.sum( w2*weight*snr*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[dpi,:]))*n.exp(-1j*n.angle(zpp_model[dpi,:])))**2.0 )
+            s+=n.sum( w2*weight*snr_weight*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[dpi,:]))*n.exp(-1j*n.angle(zpp_model[dpi,:])))**2.0 )
         return(s)
 
     # initial guess for 0 order model
@@ -407,7 +442,12 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
         for j in range(zpp_model.shape[0]):
             J[((3+j)*n_t):((3+j+1)*n_t),i]=(n.angle(n.exp(1j*n.angle(fr_dx["zpp"][j,:]))*n.exp(-1j*n.angle(fr["zpp"][j,:])))/dx)/(std_ang*n.sqrt(incoh_dec))
 
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+
+    JtJ=n.dot(n.transpose(J),J)
+    cn=n.linalg.cond(JtJ)
+    print("Condition number %d"%(cn))
+            
+    Sigma_p=n.linalg.inv(JtJ)
     fit_std=n.sqrt(n.diag(Sigma_p))
 
     if False:
@@ -427,20 +467,24 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
             "std_ang":std_ang,
             "fit_type":"vel",
             "xhat":xhat,
+            "cn":cn,
             "Sigma_p":Sigma_p,
             "fit_std":fit_std
             })
 
 
 def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
-    # constant acceleration
 
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
+    x0,v0,a0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
-    a0=-1e3
+    a0=-a0
+
+    print(x0)
+    print(v0)
+    print(v0_abs)
+
+    # better initial guess!
+    # use e.g., all measurements
 
     # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
     weight=n.repeat(1.0,len(t))
@@ -451,22 +495,29 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
     w2[:]=1.0
 
     sig_i=150.0
-    sig_u=300.0
+    sig_u=mc.sigma_u
     sig_rad=0.2    
 
     forward_model=None
+    
+    # once snr is above a certain threshold, it doesn't give any better position
+    snr_weight=n.copy(snr)
+    snr_weight[snr>50]=50.0
+    
     def ss(x):
         fr=forward1(x, t)
         p_model=fr["pos"]
         zpp_model=fr["zpp"]        
 
-        s=n.sum(w2*weight*snr*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
-                w2*weight*snr*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
-                w2*weight*snr*(1/sig_u**2.0)*(p_model[:,2]-up)**2.0)
+        s=n.sum(w2*weight*snr_weight*(1/sig_i**2.0)*(p_model[:,0]-ea)**2.0 +
+                w2*weight*snr_weight*(1/sig_i**2.0)*(p_model[:,1]-no)**2.0  +
+                w2*weight*snr_weight*(1/sig_u**2.0)*(p_model[:,2]-up)**2.0)
         for dpi in range(len(mc.doppler_pairs)):
-            s+=n.sum( w2*weight*snr*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[dpi,:]))*n.exp(-1j*n.angle(zpp_model[dpi,:])))**2.0 )
+            s+=n.sum( w2*weight*snr_weight*(1/sig_rad**2.0)*n.angle(n.exp(1j*n.angle(zpp[dpi,:]))*n.exp(-1j*n.angle(zpp_model[dpi,:])))**2.0 )
         return(s)
 
+    
+    
     # initial guess for 0 order model
     xhat_initial=n.zeros(7)
     xhat_initial[0:3]=x0
@@ -530,7 +581,12 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
         for j in range(zpp_model.shape[0]):
             J[((3+j)*n_t):((3+j+1)*n_t),i]=(n.angle(n.exp(1j*n.angle(fr_dx["zpp"][j,:]))*n.exp(-1j*n.angle(fr["zpp"][j,:])))/dx)/(std_ang*n.sqrt(incoh_dec))
 
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+
+    JtJ=n.dot(n.transpose(J),J)
+    cn=n.linalg.cond(JtJ)
+    print("Condition number %d"%(cn))
+            
+    Sigma_p=n.linalg.inv(JtJ)
     fit_std=n.sqrt(n.diag(Sigma_p))
    # print(fit_std)
   #  plt.pcolormesh(Sigma_p)
@@ -546,6 +602,7 @@ def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
             "std_ang":std_ang,
             "fit_type":"acc",
             "xhat":xhat,
+            "cn":cn,
             "Sigma_p":Sigma_p,
             "fit_std":fit_std
             })
@@ -681,13 +738,10 @@ def fit_acc2_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
 
 
 def fit_exp_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
-    # exponential deceleration
 
-    x0 = n.array([ea[0],no[0],up[0]])
-    x1 = n.array([ea[-1],no[-1],up[-1]])
-    dt = t[-1]-t[0]
-    v0=(x1-x0)/dt
+    x0,v0,a0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
+    
     a0=0.5
     a1=0.5    
 
@@ -776,7 +830,13 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
         for j in range(zpp_model.shape[0]):
             J[((3+j)*n_t):((3+j+1)*n_t),i]=(n.angle(n.exp(1j*n.angle(fr_dx["zpp"][j,:]))*n.exp(-1j*n.angle(fr["zpp"][j,:])))/dx[i])/(std_ang*n.sqrt(incoh_dec))
 
-    Sigma_p=n.linalg.inv(n.dot(n.transpose(J),J))
+
+    JtJ=n.dot(n.transpose(J),J)
+    cn=n.linalg.cond(JtJ)
+    print("Condition number %d"%(cn))
+
+            
+    Sigma_p=n.linalg.inv(JtJ)
     fit_std=n.sqrt(n.diag(Sigma_p))
     
 
@@ -789,6 +849,7 @@ def fit_exp_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
             "std_pos":std_pos,
             "std_ang":std_ang,
             "fit_type":"exp",
+            "cn":cn,
             "Sigma_p":Sigma_p,
             "fit_std":fit_std            
             })
@@ -861,7 +922,11 @@ def fit_trajectory2(fname,
     if (duration > 0.08) and ((n.max(up)-n.min(up)) > 2e3):
         print("trying to fit acc model")
         fitres_acc=fit_acc_model(ea,no,up,t,zpp,mf,snr)
-#        fitres_acc=fit_exp_model(ea,no,up,t,zpp,mf,snr)
+
+#        # only accept if low enough condition number
+ #       expres=fit_exp_model(ea,no,up,t,zpp,mf,snr)
+  #      if expres["cn"] < 300e3:
+   #         fitres_acc=expres
         
         linvel=n.linalg.norm(fitres["xhat"][3:6])
         accvel=n.linalg.norm(fitres_acc["xhat"][3:6])
@@ -951,6 +1016,9 @@ def fit_trajectory2(fname,
                 elif fitres["fit_type"]=="acc":
                     par_err=n.random.multivariate_normal(n.zeros(7),fitres["Sigma_p"])
                     frs=forward1(fitres["xhat"]+par_err,t,calc_vel=True)
+                elif fitres["fit_type"]=="exp":
+                    par_err=n.random.multivariate_normal(n.zeros(8),fitres["Sigma_p"])
+                    frs=forward(fitres["xhat"]+par_err,t,calc_vel=True)
                     
                 ax11.plot(t,frs["pos"][:,0]/1e3,color="lightgray",zorder=-1)
                 ax12.plot(t,frs["pos"][:,1]/1e3,color="lightgray",zorder=-1)
