@@ -18,17 +18,13 @@ parser.add_option("-c","--config_file",dest="config_fname",help="config file",de
 (opts,args)=parser.parse_args()
 
 
+has_cfg_file=False
 if opts.config_fname != None:
     print("reading config file")
     cp=configparser.ConfigParser()
     cp.read(opts.config_fname)
+    has_cfg_file = "radar" in cp
 
-has_cfg_file = "radar" in cp
-
-
-
-if opts.output_path == None:
-    opts.output_path=opts.data_path
     
 if opts.fname != None:
     print(opts.fname)
@@ -38,10 +34,20 @@ os.system("mkdir -p %s"%(opts.output_path))
 
 data_path=opts.data_path
 
+
 if has_cfg_file and "data_path" in cp["radar"]:
     data_path = str(cp["radar"]["data_path"])
-
 print("# %s"%(data_path))
+
+if opts.output_path == None:
+    opts.output_path=data_path
+
+sigma_u=150.0
+if has_cfg_file and "sigma_u" in cp["radar"]:
+    sigma_y = float(cp["radar"]["sigma_u"])
+
+
+
 
 coords={"lat":69.29836217360676,
         "lon":16.04139069818655,
@@ -54,16 +60,18 @@ fftfactor=128
 # smallest allowable doppler shift
 min_doppler=5e3
 
-interp=1
+# for high resolution range estimation, interpolate this much
+interp=4
+
+incoh_dec=4
+if has_cfg_file and "incoh_dec" in cp["radar"]:
+    incoh_dec = int(cp["radar"]["incoh_dec"])
+
 
 if has_cfg_file and "interp" in cp["radar"]:
     interp=int(cp["radar"]["interp"])
 
-
-
-
-
-def get_codes(interp=1,plot_filtered_code=False):
+def get_codes(interp=0,plot_filtered_code=False):
     """
     16-bit complementary code pair used at MAARSY
     Possibly interpolate the code if interp>1
@@ -72,6 +80,10 @@ def get_codes(interp=1,plot_filtered_code=False):
     the filter impulse response.
     see with plot_filtered_code=True
     """
+    if interp==0:
+        interp=code_interp
+
+    
     code_strings=["1000110110000010","0100000101001110"]
     codes=[]
     code=[]
@@ -128,6 +140,7 @@ def get_codes(interp=1,plot_filtered_code=False):
 
 
 def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
+    print("interp %d"%(interp))
     f=open(fname,"rb")
     l=f.readline()
     cont=True
@@ -300,11 +313,13 @@ code_type="complementary_16_2us"
 if has_cfg_file and "code_type" in cp["radar"]:
     code_type=cp["radar"]["code_type"]
 
+
 code_interp=1
 if code_type == "complementary_16_2us":
 
     bit_length = 2e-6
     code_interp=int(sampling_rate*bit_length)
+    txlen=16*code_interp
     print("we know this code. code_interp=%d"%(code_interp))
     
 else:
@@ -469,7 +484,9 @@ def minimum_rcs():
 
     
 if __name__ == "__main__":
-    pass
-#    get_codes(interp=32,plot_filtered_code=True)
+
+    codes=get_codes()
+    print(codes)
+    print(len(codes[0]))
 #    plot_beam_patterns()
 
