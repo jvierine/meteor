@@ -18,6 +18,7 @@ import h5py
 import scipy.optimize as sio
 
 import maarsy_interferometry as mi
+import traceback
 
 import h5py
 import os
@@ -28,8 +29,6 @@ size = comm.Get_size()
 rank = comm.Get_rank()
 
 
-
-
 def image_file(f):
     try:
         print(f)        
@@ -38,7 +37,7 @@ def image_file(f):
         print("couldn't open %s"%(f))
         return
     if "pairs" not in h.keys():
-        print("wrong type of file")
+        print("no xc data in file.")
         return
     if not mc.opts.reanalyze and "anemone_mf" in h.keys():
         print("alreadying analyzed. skipping.")
@@ -69,7 +68,9 @@ def image_file(f):
 
     confs=[]
 
-    N=200
+    # this indicates how many grid points we allocate in direction cosine space
+    # for the angle of arrivals. less is fast, but gives worse resolution
+    N=400
     # 0.305 is the maximum unambiguous angle for hexagons
     kvec_x,kvec_y,lv,mv,direction_mask=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.305)
     img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
@@ -129,6 +130,7 @@ def image_file(f):
                               mask=g["direction_mask"])
             l=ires["l"]
             m=ires["m"]            
+
             confs[ci]["l"].append(l)
             confs[ci]["m"].append(m)
             confs[ci]["n"].append(n.sqrt(1.0-l**2.0-m**2.0))
@@ -160,6 +162,13 @@ def image_file(f):
 
     confs[1]["MF"]=n.array(confs[1]["MF"])
     bidx = n.where(confs[1]["MF"] < 0.9)[0]
+    gidx_this = n.where(confs[1]["MF"] >= 0.9)[0]    
+
+    # removing measurements with low mf 
+    gidx2=n.setdiff1d(gidx,gidx[bidx])
+    del(h["gidx"])
+    h["gidx"]=gidx2
+
     
     ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.min(confs[1]["MF"]),n.mean(confs[0]["MF"])))
     ax1r.set_aspect("equal")
@@ -216,17 +225,19 @@ def image_file(f):
         if "pos_u" in h.keys():
             del h["pos_u"]
             
-        h["pos_e"]=lv*rv
-        h["pos_n"]=mv*rv
-        h["pos_u"]=nv*rv
+        h["pos_e"]=lv[gidx_this]*rv[gidx_this]
+        h["pos_n"]=mv[gidx_this]*rv[gidx_this]
+        h["pos_u"]=nv[gidx_this]*rv[gidx_this]
     except:
+        traceback.print_exc()
         print("couldn't set positions")            
         pass
     try:
         if "rv" in h.keys():
             del h["rv"]
-        h["rv"]=rv
+        h["rv"]=rv[gidx_this]
     except:
+        traceback.print_exc()        
         print("couldn't set positions")
         pass
 
@@ -237,10 +248,11 @@ def image_file(f):
             del h["hex_m"]
         if "hex_n" in h.keys():
             del h["hex_n"]
-        h["hex_l"]=confs[0]["l"]
-        h["hex_m"]=confs[0]["m"]
-        h["hex_n"]=confs[0]["n"]
+        h["hex_l"]=n.array(confs[0]["l"])[gidx_this]
+        h["hex_m"]=n.array(confs[0]["m"])[gidx_this]
+        h["hex_n"]=n.array(confs[0]["n"])[gidx_this]
     except:
+        traceback.print_exc()        
         print("couldn't set hex")
         
     try:
@@ -254,11 +266,12 @@ def image_file(f):
         if "anemone_mf" in h.keys():
             del h["anemone_mf"]
             
-        h["anemone_mf"]=confs[1]["MF"]            
-        h["anemone_l"]=confs[1]["l"]
-        h["anemone_m"]=confs[1]["m"]
-        h["anemone_n"]=confs[1]["n"]
+        h["anemone_mf"]=n.array(confs[1]["MF"])[gidx_this]       
+        h["anemone_l"]=n.array(confs[1]["l"])[gidx_this]
+        h["anemone_m"]=n.array(confs[1]["m"])[gidx_this]
+        h["anemone_n"]=n.array(confs[1]["n"])[gidx_this]
     except:
+        traceback.print_exc()        
         print("couldn't set anemone")
         pass
         

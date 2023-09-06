@@ -50,7 +50,7 @@ def get_radiant(p0,t0,u0):
     sc_gc_lon = 180.0*n.angle(n.exp(-1j*n.pi*sun_pos.lon.deg/180.0)*n.exp(1j*n.pi*c_ecl.lon.deg/180.0))/n.pi
     sc_gc_lat = c_ecl.lat.deg
 
-    return(sky,sc_gc_lat,sc_gc_lon)
+    return(sky,sc_gc_lat,sc_gc_lon, sun_pos.lon.deg)
 
 
 fl=glob.glob("%s/2*.h5"%(mc.data_path))
@@ -70,10 +70,14 @@ pos_u=[]
 vel_e=[]
 vel_n=[]
 vel_u=[]
-expfit_xhat=[]
+
+accs2=[]
+
+
 expfit_t=[]
 sclats=[]
 sclons=[]
+sun_lons=[]
 import os
 
 fo=open("/tmp/events.txt","w")
@@ -87,45 +91,51 @@ for f in fl:
             continue
 #        print(f)
         h=h5py.File(f,"r")
- #       print(h.keys())
-        if "expfit_xhat" in h.keys():
-#            print(f)
-            xhat=h["expfit_xhat"][()]
-            rcs=h["expfit_rcs"][()]
+        acc=n.nan
+        if "poly1_xhat" in h.keys() or "poly2_xhat" in h.keys():
+
+            # 1st order polynomial
+            xhat=h["poly1_xhat"][()]
+
+            if "poly2_xhat" in h.keys():
+                xhat=h["poly2_xhat"][()]
+#                print("poly2")
+                accs2.append(xhat[6])
+                acc=xhat[6]
+ #           else:
+#                print("poly1")
+                
+            rcs=h["fit_rcs"][()]
             l=h["anemone_l"][()]
             m=h["anemone_m"][()]
             t0=h["t0"][()]                        
-            tv=n.copy(h["expfit_t"][()])
-            std=h["expfit_err_std"][()]
+            tv=n.copy(h["fit_t"][()])
 
-            abs_vel=h["expfit_vel"][()]*1e3
-            abs_acc=h["expfit_acc"][()]*1e3            
-            abs_vel_std=h["expfit_vel_std"][()]*1e3
-#            print("%1.2f +/- %1.2f"%(abs_vel,abs_vel_std))
+            abs_vel=h["fit_vel"][()]
+            abs_acc=h["fit_acc"][()]
+#            print(abs_acc)
+            abs_vel_std=h["fit_vel_std"][()]
+            abs_acc_std=h["fit_acc_std"][()]            
 
             pos=xhat[0:3]
             vel=xhat[3:6]
-
-            
             
             height=pos[2]
-#            abs_vel=n.linalg.norm(vel) - 10**(xhat[6])
- #           abs_vel_err=n.linalg.norm(std[3:6])
-            abs_pos_err=n.linalg.norm(std[0:3])            
+
             dt=n.max(tv)-n.min(tv)
             max_dist=n.max(n.sqrt(l**2.0 + m**2.0))
             
             #            print(abs_vel_std)
             
-            if (abs_vel_std < 10e3) and (dt > 0.01) and (abs_pos_err < 10e3) and (max_dist < 0.08) and ( (abs_vel-abs_vel_std) > 0.0):
-                #print("cp %s /tmp/daniel/"%(f))
-                #fo.write("%1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f, %1.2f\n"%(t0,-pos[1],-pos[0],pos[2],-vel[1],-vel[0],vel[2]))
-                r,sc_lat,sc_lon=get_radiant(pos,t0,vel/abs_vel)            
+            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0):
+
+                r,sc_lat,sc_lon,sun_lon=get_radiant(pos,t0,vel/abs_vel)            
                 hgts.append(height)
                 vels.append(abs_vel)
                 rcss.append(rcs)
-                accs.append(abs_acc)
+                accs.append(acc)
                 t0s.append(t0)
+                sun_lons.append(sun_lon)
                 dts.append(stuffr.unix2date(t0))
                 ras.append(r.gcrs.ra.deg)
                 decs.append(r.gcrs.dec.deg)
@@ -133,10 +143,6 @@ for f in fl:
                 sclats.append(sc_lat)
                 sclons.append(sc_lon)                
 
-
-                
-                expfit_xhat.append(xhat)
-                expfit_t.append(tv)                
                 pos_e.append(-pos[1])
                 pos_n.append(-pos[0])
                 pos_u.append(pos[2])                
@@ -146,7 +152,8 @@ for f in fl:
                 
                 gd = n.sqrt( n.angle(n.exp(1j*n.pi*112/180.0)*n.exp(-1j*n.pi*r.icrs.ra.deg/180.0))**2.0 + n.angle(n.exp(1j*n.pi*35/180.0)*n.exp(-1j*n.pi*r.icrs.dec.deg/180.0))**2.0)
 
-                if (gd < n.pi*3.0/180.0) and n.abs(abs_vel-35e3) < 5e3:
+                #                if (gd < n.pi*3.0/180.0) and n.abs(abs_vel-35e3) < 5e3:
+                if abs_vel > 70e3:
                     print("ra %1.2f dec %1.2f vel %1.2f +/- %1.2f"%(r.icrs.ra.deg,r.icrs.dec.deg,abs_vel/1e3,abs_vel_std/1e3))
                     print(f)
 
@@ -165,6 +172,9 @@ for f in fl:
         pass
 fo.close()
 
+plt.hist(accs2,bins=100)
+plt.show()
+
 sclats=n.array(sclats)
 sclons=n.array(sclons)
 
@@ -181,7 +191,8 @@ pos_u=n.array(pos_u)
 vel_e=n.array(vel_e)
 vel_n=n.array(vel_n)
 vel_u=n.array(vel_u)
-expfit_xhat=n.array(expfit_xhat)
+accs=n.array(accs)
+#expfit_xhat=n.array(expfit_xhat)
 #expfit_t=n.array(expfit_t)
 t0s=n.array(t0s)
 gem_dist = n.sqrt( n.angle(n.exp(1j*n.pi*112/180.0)*n.exp(-1j*n.pi*ras/180.0))**2.0 + n.angle(n.exp(1j*n.pi*35/180.0)*n.exp(-1j*n.pi*decs/180.0))**2.0)
@@ -200,11 +211,13 @@ ho["vel_e"]=vel_e
 ho["vel_n"]=vel_n
 ho["vel_u"]=vel_u
 ho["rcs"]=rcss
-ho["expfit_xhat"]=expfit_xhat
+#ho["expfit_xhat"]=expfit_xhat
 #ho["expfit_t"]=expfit_t
 ho["hgts"]=hgts
+ho["sun_lon"]=sun_lons
 ho["ra"]=ras
 ho["dec"]=decs
+ho["acc"]=accs
 ho["sc_lat"]=sclats
 ho["sc_lon"]=sclons
 ho["geminid_distance"]=gem_dist

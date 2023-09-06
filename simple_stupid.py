@@ -26,6 +26,7 @@ import traceback
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
+            
 
 def median_std(S):
     """
@@ -230,7 +231,7 @@ def hr_range_dop_mf(z, o, mfres, incoh_dec=4):
     this'll give us the doppler to use for the matched filter, and the maximum range gate for each
     time step. used later for pulse-to-pulse doppler phase and for interferometry
     """
-    
+    print("high res")
     # for each range
     # code_interp is how much we need to interpolate
     # in order to match native sample rate
@@ -245,7 +246,7 @@ def hr_range_dop_mf(z, o, mfres, incoh_dec=4):
     idx=n.zeros([nrg,txlen],dtype=int)
     mask=n.zeros([nrg,txlen],dtype=n.complex64)
     mask[:,:]=1.0
-    fftfactor=mc.fftfactor
+    fftfactor=2#mc.fftfactor
 
     # range-Doppler matched filter output
     MF=n.zeros([nrg,txlen*fftfactor],dtype=n.float32)
@@ -276,6 +277,7 @@ def hr_range_dop_mf(z, o, mfres, incoh_dec=4):
 
     # Go through all IPPs with good snr
     for i in mfres["gidx"]:
+        print(i)
         MF[:,:]=0.0
         for k in range(incoh_dec): # incoh integration. use very little initially!
             # range-doppler matched filter
@@ -318,14 +320,13 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
     zxc_bg=n.zeros([n_points,n_xspec],dtype=n.complex64)
     zxc_std=n.zeros([n_points,n_xspec],dtype=n.float32)    
 
-
     #rrvec=c.c*n.fft.fftfreq(fftfactor*txlen,d=1.0/sr)/mc.fradar/2.0    
     
     #X=n.zeros([txlen*fftfactor,nrg],dtype=n.complex64)        
 #    print("xc")
     # calculate cross-correlations
     for i in range(len(max_rgs)):
-#        print(i)
+        print("%d/%d"%(i,len(max_rgs)))
         if mfres["ok"][i] < 0.1:
             #print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
@@ -436,6 +437,7 @@ def slots_test(f,
     mfres["ok"]=ok
     mfres["gidx"]=gidx
 
+    print("XC")
     mfres = xc(z, o, mfres)
 
     # if enough measurements, do interpolated range for higher resolution

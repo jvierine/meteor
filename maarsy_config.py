@@ -56,7 +56,7 @@ coords={"lat":69.29836217360676,
 ipp=1e-3
 txlen=16
 
-fftfactor=128
+fftfactor=32
 # smallest allowable doppler shift
 min_doppler=5e3
 

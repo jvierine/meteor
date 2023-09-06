@@ -18,23 +18,24 @@ comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
 
-def initial_guess(ea,no,up,t,snr):
+def initial_guess(ea,no,up,t,snr,plot=False):
     # three iterations with outlier removal
     nmeas=len(ea)
-    A0=n.zeros([nmeas,3])
+    A0=n.zeros([nmeas,2])
     tnorm=t-n.min(t)
     A0[:,0]=1.0
     A0[:,1]=tnorm
-    A0[:,2]=0.5*tnorm**2.0
+#    A0[:,2]=0.5*tnorm**2.0
 
     w=n.repeat(1,nmeas)
+    A1=n.copy(A0)
     for i in range(3):
-        xhat_ea=n.linalg.lstsq(A0,ea)[0]
-        xhat_no=n.linalg.lstsq(A0,no)[0]
-        xhat_up=n.linalg.lstsq(A0,up)[0]
-        resid_ea=ea-n.dot(A0,xhat_ea)
-        resid_no=no-n.dot(A0,xhat_no)
-        resid_up=up-n.dot(A0,xhat_up)
+        xhat_ea=n.linalg.lstsq(A1,ea)[0]
+        xhat_no=n.linalg.lstsq(A1,no)[0]
+        xhat_up=n.linalg.lstsq(A1,up)[0]
+        resid_ea=ea-n.dot(A1,xhat_ea)
+        resid_no=no-n.dot(A1,xhat_no)
+        resid_up=up-n.dot(A1,xhat_up)
         std_ea=1.4*n.median(n.abs(resid_ea))
         std_no=1.4*n.median(n.abs(resid_no))
         std_up=1.4*n.median(n.abs(resid_up))
@@ -42,13 +43,36 @@ def initial_guess(ea,no,up,t,snr):
         w[bidx]=0.0
 
         for j in range(nmeas):
-            A0[i,:]=w[j]*A0[i,:]
+            A1[i,:]=w[j]*A0[i,:]
 
     x0_guess=n.array( [xhat_ea[0], xhat_no[0], xhat_up[0]] )
     v0_guess=n.array( [xhat_ea[1],xhat_no[1],xhat_up[1]] )
-    a0_guess=n.sqrt(xhat_ea[2]**2.0+xhat_no[2]**2.0+xhat_up[2]**2.0)
+ #   a0_guess=n.sqrt(xhat_ea[2]**2.0+xhat_no[2]**2.0+xhat_up[2]**2.0)
+
+#    a0=n.array([xhat_ea[2],xhat_no[2],xhat_up[2]])
+ #   v0=n.array([xhat_ea[1],xhat_no[1],xhat_up[1]])
+  #  angle=n.arccos(n.dot(a0,v0)/(n.sqrt(n.dot(a0,a0))*n.sqrt(n.dot(v0,v0))))
+
+   # updot=n.dot(a0,n.array([0,0,1]))/n.sqrt(n.dot(a0,a0))
+#    vdot=n.dot(a0,v0)/n.sqrt(n.dot(v0,v0))/n.sqrt(n.dot(a0,a0))
+ #   print("up %1.2f v_par %1.2f"%(updot,vdot))
+        
+    if plot:
+        plt.subplot(221)
+        plt.plot(t,ea,".")
+        plt.plot(t,n.dot(A0,xhat_ea))
+        plt.title(n.std(n.dot(A0,xhat_ea)-ea))
+        plt.subplot(222)
+        plt.plot(t,no,".")
+        plt.plot(t,n.dot(A0,xhat_no))
+        plt.title(n.std(n.dot(A0,xhat_no)-no))        
+        plt.subplot(223)
+        plt.plot(t,up,".")
+        plt.plot(t,n.dot(A0,xhat_up))
+        plt.title("%1.2f angle %1.2f (deg)"%(n.std(n.dot(A0,xhat_up)-up),180.0*angle/n.pi))
+        plt.show()
     
-    return(x0_guess, v0_guess, a0_guess)
+    return(x0_guess, v0_guess)#, a0_guess, updot, vdot)
 
 
 def forward(x,
@@ -343,7 +367,7 @@ def forward2(x,
 def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
 
-    x0,v0,a0=initial_guess(ea,no,up,t,snr)
+    x0,v0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
 
     # give no weight to measurements with low coherence (they are probably not point like targets in the main lobe)
@@ -475,13 +499,10 @@ def fit_simple_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
 def fit_acc_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
 
-    x0,v0,a0=initial_guess(ea,no,up,t,snr)
+    x0,v0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
-    a0=-a0
+    a0=-1e3
 
-    print(x0)
-    print(v0)
-    print(v0_abs)
 
     # better initial guess!
     # use e.g., all measurements
@@ -739,7 +760,7 @@ def fit_acc2_model(ea,no,up,t,zpp,mf,snr,incoh_dec=8):
 
 def fit_exp_model(ea,no,up,t,zpp,mf,snr,incoh_dec=4):
 
-    x0,v0,a0=initial_guess(ea,no,up,t,snr)
+    x0,v0=initial_guess(ea,no,up,t,snr)
     v0_abs=n.linalg.norm(v0)
     
     a0=0.5
@@ -948,7 +969,7 @@ def fit_trajectory2(fname,
             if "poly2_xhat" in h.keys():
                 del(h["poly2_xhat"])
             h["poly2_xhat"]=fitres_acc["xhat"]
-            
+
             if "poly2_Sigma_p" in h.keys():
                 del(h["poly2_Sigma_p"])
             h["poly2_Sigma_p"]=fitres_acc["Sigma_p"]
@@ -975,7 +996,8 @@ def fit_trajectory2(fname,
         
         ax12.plot(t,p_model[:,1]/1e3)
         ax12.plot(t,no/1e3,".",color="C0")
-        ax12.plot(t[fitres["outlier_idx"]],no[fitres["outlier_idx"]]/1e3,".",color="red")                
+        ax12.plot(t[fitres["outlier_idx"]],no[fitres["outlier_idx"]]/1e3,".",color="red")
+#        ax12.set_title("$\\hat{a}\\cdot \\hat{z}=$%1.2f $\\hat{a}\\cdot \\hat{v}=$%1.2f"%(fitres["updot"],fitres["vdot"]))
         ax12.set_xlabel("Time (s)")
         ax12.set_ylabel("North (km)")
         
