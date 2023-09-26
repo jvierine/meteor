@@ -81,7 +81,7 @@ sun_lons=[]
 import os
 
 fo=open("/tmp/events.txt","w")
-fo.write("Time (unix seconds), East, North, Up, Vel East, Vel North, Vel up\n")
+fo.write("file name\n")
 
 for f in fl:
 #    print(f)
@@ -108,6 +108,10 @@ for f in fl:
             rcs=h["fit_rcs"][()]
             l=h["anemone_l"][()]
             m=h["anemone_m"][()]
+            
+            in_mainlobe=h["in_mainlobe"][()]
+            mainlobe_frac=n.sum(in_mainlobe)/len(in_mainlobe)
+            
             t0=h["t0"][()]                        
             tv=n.copy(h["fit_t"][()])
 
@@ -127,8 +131,9 @@ for f in fl:
             
             #            print(abs_vel_std)
             
-            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0):
-
+            if (abs_vel_std < 10e3) and ( (abs_vel-abs_vel_std) > 0.0) and (mainlobe_frac>0.9):
+                fo.write("%s\n"%(f))
+                
                 r,sc_lat,sc_lon,sun_lon=get_radiant(pos,t0,vel/abs_vel)            
                 hgts.append(height)
                 vels.append(abs_vel)
@@ -152,7 +157,7 @@ for f in fl:
                 
                 gd = n.sqrt( n.angle(n.exp(1j*n.pi*112/180.0)*n.exp(-1j*n.pi*r.icrs.ra.deg/180.0))**2.0 + n.angle(n.exp(1j*n.pi*35/180.0)*n.exp(-1j*n.pi*r.icrs.dec.deg/180.0))**2.0)
 
-                #                if (gd < n.pi*3.0/180.0) and n.abs(abs_vel-35e3) < 5e3:
+                
                 if abs_vel > 70e3:
                     print("ra %1.2f dec %1.2f vel %1.2f +/- %1.2f"%(r.icrs.ra.deg,r.icrs.dec.deg,abs_vel/1e3,abs_vel_std/1e3))
                     print(f)
