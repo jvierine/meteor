@@ -425,7 +425,7 @@ def hammer_scatter():
     #plt.show()
     
 
-def hammer_density(angular_radius=1.0):
+def hammer_density(angular_radius=3.0):
 
     lon, lat = n.mgrid[-180:181:1, -90:91:1]
     data=n.zeros(lon.shape)
