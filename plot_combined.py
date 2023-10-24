@@ -24,6 +24,9 @@ slon=n.array([],dtype=n.float64)
 slat=n.array([],dtype=n.float64)
 sunlon=n.array([],dtype=n.float64)
 
+dynamic_mass=n.array([],dtype=n.float64)
+rcs_mass=n.array([],dtype=n.float64)
+
 veln=n.array([],dtype=n.float64)
 vele=n.array([],dtype=n.float64)
 velu=n.array([],dtype=n.float64)
@@ -47,6 +50,10 @@ if len(sys.argv) > 1:
         veln=n.concatenate((veln,n.copy(h["vel_n"][()])))
         vele=n.concatenate((vele,n.copy(h["vel_e"][()])))
         velu=n.concatenate((velu,n.copy(h["vel_u"][()])))
+ #       if "dynamic_mass" in h.keys():
+  #          dynamic_mass=n.concatenate((dynamic_mass,h["dynamic_mass"][()]))
+   #     if "rcs_mass" in h.keys():
+    #        rcs_mass=n.concatenate((rcs_mass,h["rcs_mass"][()]))
         h.close()
         
 print("done")
@@ -56,6 +63,7 @@ if True:
 
     el_angle = 180.0*n.arcsin(-velu/vel)/n.pi
     gidx=n.where( (acc < 0) & (el_angle >5.0) )[0]
+    print(len(gidx))
     acc=acc[gidx]
     ra=ra[gidx]
     dec=dec[gidx]
@@ -66,56 +74,16 @@ if True:
     slon=slon[gidx]
     slat=slat[gidx]
     sunlon=sunlon[gidx]
+#    rcs_mass=rcs_mass[gidx]
+#    dynamic_mass=dynamic_mass[gidx]        
 
 acc=n.abs(acc)    
 
-mass=me.mass_estimate(vel,acc,hgt)
-radius=me.radius_estimate(vel,acc,hgt)
+if len(dynamic_mass) != len(vel):
+    dynamic_mass=me.mass_estimate(vel,acc,hgt)
+    rcs_mass=me.mass_estimate(vel,acc,hgt)    
+    radius=me.radius_estimate(vel,acc,hgt)
 
-def dynamic_radius():
-    fig, axs = plt.subplots(1, 2, figsize=(18/2, 9/2), layout='constrained')
-
-    sp=axs[0].scatter(radius,hgt/1e3,s=3,c=vel/1e3,vmin=10,vmax=70,cmap="plasma")
-    
-    axs[0].set_xlim([0,50])
-    axs[0].set_ylim([-50,0])    
-    cb=fig.colorbar(sp,ax=axs[0])
-    cb.set_label("Initial velocity (km/s)")
-    axs[0].set_xlabel("Acceleration (km/s2)")
-    axs[0].set_ylabel("RCS (dBsm)")
-    
-#    axs[0].set_ylim([70,133])
- #   axs[0].set_xlim([-55,10])
-    axs[0].legend(frameon=False)
-    #plt.tight_layout()
-    #plt.savefig("figs/rcs_hgt.png",dpi=400)
-    #plt.show()
-
-    #plt.subplot(122)
-    #plt.figure(figsize=(16/2,9/2))
-    axs[1].hist2d(n.abs(acc)/1e3,10.0*n.log10(rcs),bins=[n.linspace(0,50,num=50),n.linspace(-50,0,num=50)],cmap="plasma")
-    axs[1].set_xlabel("Deceleration (km/s$^2$)")
-    axs[1].set_ylabel("RCS (dBsm)")
-
-#plt.semilogx( radius, hgt/1e3, ".")
-#plt.xlabel("Dynamic radius (log$_{10}$ m)")
-#plt.ylabel("Height (km)")
-#plt.show()
-
-
-
-
-#plt.semilogx( (me.rho(hgt/1e3)**3.0) * vel**6.0/acc**3.0, hgt, ".")
-#plt.show()
-         
-#plt.scatter(slon,slat,c=vel/1e3,s=1,vmin=10,vmax=72)
-#plt.show()
-
-
-#plt.scatter(t0,slon,c=vel/1e3,s=1,vmin=10,vmax=72)
-#plt.show()
-#plt.scatter(t0,slat,c=vel/1e3,s=1,vmin=10,vmax=72)
-#plt.show()
 
 def noo_plots():
     londist=n.angle(n.exp(1j*n.pi*-155.75/180.0)*n.exp(-1j*n.pi*slon/180.0))
@@ -146,13 +114,20 @@ def shower_counts():
         latdist=n.angle(n.exp(1j*n.pi*s["slat"]/180.0)*n.exp(-1j*n.pi*slat/180.0))
         ang_dist=180.0*n.sqrt(londist**2.0 + latdist**2.0)/n.pi
         vel_dist=n.abs(vel/1e3-s["vg"])
-     #   plt.plot(latdist,londist,".")
-    #    plt.show()
-        
-   #     plt.plot(ang_dist,".")
-  #      plt.show()
         
         s_idx=n.where( (vel_dist < s["vel_dist"]) & (ang_dist < s["angular_radius"]))[0]
+
+        plt.semilogy(sunlon[s_idx],rcs_mass[s_idx],".")
+        plt.xlabel("Sun longitude (deg)")
+        plt.ylabel("RCS Mass (kg)")
+        plt.title(s["long_name"])
+        plt.show()
+        plt.semilogy(sunlon[s_idx],dynamic_mass[s_idx],".")
+        plt.xlabel("Sun longitude (deg)")
+        plt.ylabel("Dynamic Mass (kg)")
+        plt.title(s["long_name"])
+        plt.show()
+        
         print(len(s_idx))
         print(s_idx)
         nlons=int(n.ceil(n.max(sunlon)-n.min(sunlon)))
@@ -186,7 +161,7 @@ def shower_counts():
         plt.xlabel("Solar longitude (deg)")
         plt.ylabel("Fraction of all meteors (%)")
         #        plt.stairs(acounts,abins)
-        plt.title("%s\n(%d/%d detections)"%(s["long_name"],len(s_idx),len(mass)))
+        plt.title("%s\n(%d/%d detections)"%(s["long_name"],len(s_idx),len(dynamic_mass)))
         plt.savefig("figs/%s.png"%(s["short_name"]),dpi=400)        
         plt.show()
 
@@ -194,9 +169,9 @@ def shower_counts():
         # these are non-shower detections with similar velocity
         v_idx=n.setdiff1d(n.where(n.abs(vel/1e3-s["vg"])<4.0)[0],s_idx)
         
-        mcounts,mbins=n.histogram( n.log10(mass), bins=50)
-        smcounts,smbins=n.histogram( n.log10(mass[s_idx]), bins=mbins)
-        vcounts,vmbins=n.histogram( n.log10(mass[v_idx]), bins=mbins)
+        mcounts,mbins=n.histogram( n.log10(dynamic_mass), bins=50)
+        smcounts,smbins=n.histogram( n.log10(dynamic_mass[s_idx]), bins=mbins)
+        vcounts,vmbins=n.histogram( n.log10(dynamic_mass[v_idx]), bins=mbins)
         
         mcounts=mcounts/n.max(mcounts)
         smcounts=smcounts/n.max(smcounts)
@@ -206,7 +181,7 @@ def shower_counts():
         ax2=ax1.twinx()
         ax1.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),mcounts,label="All",color="C0")
         ax1.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),vcounts,label="Similar velocity",color="C2")        
-        ax1.set_title("%s\n$\\langle m_d \\rangle$=%1.2g $\\mu$g"%(s["long_name"],n.median(mass[s_idx])/1e-6))
+        ax1.set_title("%s\n$\\langle m_d \\rangle$=%1.2g $\\mu$g"%(s["long_name"],n.median(dynamic_mass[s_idx])/1e-6))
         ax1.set_xlabel("Dynamic mass ($log_{10}$ kg)")
         ax1.set_ylabel("Normalized density")
         #        ax1.legend()
@@ -228,11 +203,11 @@ def shower_counts():
         
         smcounts,smbins=n.histogram( 10.0*n.log10(rcs[s_idx]), bins=rcsbins)
 
-        e_idx=n.where(sunlon[s_idx] < 260)[0]
-        l_idx=n.where(sunlon[s_idx] >= 260)[0]
+#        e_idx=n.where(sunlon[s_idx] < 260)[0]
+ #       l_idx=n.where(sunlon[s_idx] >= 260)[0]
         
-        smcounts_e,smbins=n.histogram( 10.0*n.log10(rcs[s_idx[e_idx]]), bins=rcsbins)
-        smcounts_l,smbins=n.histogram( 10.0*n.log10(rcs[s_idx[l_idx]]), bins=rcsbins)        
+    #    smcounts_e,smbins=n.histogram( 10.0*n.log10(rcs[s_idx[e_idx]]), bins=rcsbins)
+     #   smcounts_l,smbins=n.histogram( 10.0*n.log10(rcs[s_idx[l_idx]]), bins=rcsbins)        
 
         
         vcounts,vmbins=n.histogram( 10.0*n.log10(rcs[v_idx]), bins=rcsbins)
@@ -241,8 +216,8 @@ def shower_counts():
         mcounts=mcounts/n.max(mcounts)
         smcounts=smcounts/n.max(smcounts)
 
-        smcounts_e=smcounts_e/n.max(smcounts_e)
-        smcounts_l=smcounts_l/n.max(smcounts_l)        
+  #      smcounts_e=smcounts_e/n.max(smcounts_e)
+   #     smcounts_l=smcounts_l/n.max(smcounts_l)        
         
         vcounts=vcounts/n.max(vcounts)        
         
@@ -257,8 +232,8 @@ def shower_counts():
 
         ax2.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),smcounts,label="Shower",color="C1")
 
-        ax2.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),smcounts_e,label="Shower < 257",color="C3")
-        ax2.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),smcounts_l,label="Shower > 257",color="C4")        
+#        ax2.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),smcounts_e,label="Shower < 257",color="C3")
+ #       ax2.plot(0.5*(mbins[0:(len(mbins)-1)]+mbins[1:(len(mbins))]),smcounts_l,label="Shower > 257",color="C4")        
             
         ax2.plot([], [], color="C0", label = 'All')
         ax2.plot([], [], color="C2", label = 'Sporadics with similar $v_g$')        
@@ -360,7 +335,7 @@ def acc_hist():
     fig, axs = plt.subplots(1, 1, figsize=(1.2*21/2, 1.2*9/2), layout='constrained')
     
     #    plt.subplot(121)
-    sp=axs.scatter(vel/1e3, hgt/1e3, s=4, c=n.log10(mass), vmin=-13,vmax=-7, cmap="turbo")
+    sp=axs.scatter(vel/1e3, hgt/1e3, s=4, c=n.log10(dynamic_mass), vmin=-13,vmax=-7, cmap="turbo")
     axs.set_xlim([10,75])
     axs.set_xlabel("Velocity at detection (km/s$^{2}$)")
     axs.set_ylabel("Height at detection (km)")    
@@ -372,12 +347,12 @@ def acc_hist():
 
     
     fig, axs = plt.subplots(1, 1, figsize=(1.2*21/2, 1.2*9/2), layout='constrained')    
-    sp=axs.scatter(vel/1e3, 10.0*n.log10(rcs), s=4, c=n.log10(mass), vmin=-13,vmax=-7, cmap="turbo")
+    sp=axs.scatter(vel/1e3, 10.0*n.log10(rcs), s=4, c=n.log10(dynamic_mass), vmin=-13,vmax=-7, cmap="turbo")
     axs.set_xlim([10,75])    
     axs.set_xlabel("Velocity at detection (km/s$^{2}$)")
     axs.set_ylabel("Peak RCS (dBsm)")    
     cb=fig.colorbar(sp)
-    cb.set_label("Dynamic mass (log10 kg)")
+    cb.set_label("Dynamic dynamic_mass (log10 kg)")
     plt.savefig("figs/vel_rcs_acc.png",dpi=400)
     plt.show()
 
@@ -405,7 +380,7 @@ def hammer_scatter():
     fig=plt.figure(figsize=(2*18/2, 2*9/2))
     ax = plt.subplot(111, projection="aitoff")
 
-    sp=ax.scatter(n.angle(n.exp(-1j*n.pi*(slon+90)/180.0)),n.pi*slat/180.0,s=1,c=n.log10(mass),vmin=-11,vmax=-8,cmap="turbo",edgecolors=None,alpha=1.0)
+    sp=ax.scatter(n.angle(n.exp(-1j*n.pi*(slon+90)/180.0)),n.pi*slat/180.0,s=1,c=n.log10(dynamic_mass),vmin=-11,vmax=-8,cmap="turbo",edgecolors=None,alpha=1.0)
     ax.set_xticks([-n.pi/2.0,0,n.pi/2.0],labels=["0$^{\circ}$","270$^{\circ}$","180$^{\circ}$"],color="black")
     cb=fig.colorbar(sp,ax=ax,alpha=1.0)
     cb.set_alpha(1)
