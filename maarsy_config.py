@@ -140,7 +140,12 @@ def get_codes(interp=0,plot_filtered_code=False):
 
 
 def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
-    print("interp %d"%(interp))
+#    print("interp %d"%(interp))
+    print("reading %s"%(fname))
+    fsize=os.path.getsize(fname)
+    if fsize < 100:
+        print("file size too small. probably a broken file %s"%(fname))
+        return([],[])
     f=open(fname,"rb")
     l=f.readline()
     cont=True
@@ -150,15 +155,21 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     M_RANGE=0.0
     RANGE=0.0
     M_TIMEOFFSET=0
+    M_RESOLUTION=300
     t0=0
     while cont:
+#        print(l[0:5])
+#        if len(l[0:5]) == 0:
+ #           cont=False
+  #          print("problem with data file %s"%(fname))
+   #         return([],[])
+#            exit(0)
         #        print(l[0:5])
         if l[0:5]==b'DATA ':
+            print("data tag found")
             cont=False
             t0=int(l[5:16])
         if l[0:5] != b'DATA ':
-#            print("key")
- #           print(l)
             if l[0:7] == b'M_GATES':                # number of range-gates
                 M_GATES=int(l[8:11])
             if l[0:5] == b'GATES':                # number of range-gates
@@ -167,11 +178,15 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
             if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
                 
+            if l[0:12] == b'M_RESOLUTION':                # this is the round-trip range-gating (assuming c=3e8)
+                M_RESOLUTION=int(l[12:16])
+                print("m_resolution=%d"%(M_RESOLUTION))
+                
             if l[0:6] == b'RANGE ':                   # this is the minimum range, I assume
                 print(l)
                 RANGE=int(l[6:])
                 print(RANGE)
-#            print(l[0:12])
+
             if l[0:12] == b'M_DATAPOINTS':
                 M_DATAPOINTS=int(l[13:17])
             if l[0:12] == b'M_TIMEOFFSET':
@@ -179,6 +194,8 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
 
         if cont:
             l=f.readline()[:-1]
+
+    print("reading binary")
     z=n.fromfile(f,dtype=n.int16)
     
     z2=n.array(z[0:len(z):2]+z[1:len(z):2]*1j,dtype=n.complex64)
@@ -202,7 +219,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
 
     f.close()
     if interp == 1:
-        return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET, "m_gates":M_GATES})
+        return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET, "m_gates":M_GATES, "m_resolution":M_RESOLUTION})
    
    
     z3 = n.zeros([z2.shape[0],z2.shape[1]*interp,z2.shape[2]],dtype=n.complex64)
@@ -230,7 +247,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
         plt.colorbar()
         plt.show()
  
-    return(z3,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET,"m_gates":M_GATES})
+    return(z3,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET,"m_gates":M_GATES,"m_resolution":M_RESOLUTION})
 
 def antenna_pos():
     ant_str="0.00 0.00 28.00 15.00 28.00 75.00 28.00 135.00 28.00 195.00 28.00 255.00 28.00 315.00 0.00 0.00 38.16 9.79 28.00 96.79 31.75 115.89 28.00 216.79 36.66 265.89 67.01 137.89 10.58 295.89 38.16 102.00"
@@ -305,6 +322,8 @@ def is_aliased(z,codes):
 
 fradar=53.5e6 # center frequency in Hz
 
+# tbd. sampling rate is file dependent now.
+# change this for every file!!!
 sampling_rate=0.5e6
 if has_cfg_file and "sampling_rate" in cp["radar"]:
     sampling_rate = float(cp["radar"]["sampling_rate"])
@@ -470,12 +489,13 @@ def estimate_rcs(east,north,dist,snr):
     gains=n.array(gains)
     G_tx = gains
     G_rx = gains
-#    G_tx = (10**3.35)*gain_func(east,north)
-#    G_rx = G_tx
+
     T_sys=5000.0
     
     #snr = (P_tx * G_tx * G_rx * sigma * lam**2.0)/( (4*n.pi)**3.0 * dist**4.0 * c.k*T_sys*(rx_bandwidth/n_bits) )
+    
     sigma = snr * ( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0)
+    
     return(sigma)
 
 def minimum_rcs():
