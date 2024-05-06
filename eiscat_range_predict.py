@@ -47,7 +47,7 @@ eiscat_uhf_h=93.0
 #eiscat_az=257.108
 #eiscat_el=36.9
 eiscat_az=257.0
-eiscat_el=37.0
+eiscat_el=36.65
 
 uhf_ecef=jcoord.geodetic2ecef(eiscat_uhf_lat,
                               eiscat_uhf_lon,
