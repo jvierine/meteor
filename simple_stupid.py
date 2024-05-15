@@ -89,6 +89,10 @@ def initial_range_dop_mf(z,o,incoh_dec=8, snr_limit=10):
     codes=mc.get_codes()
     
     sr=mc.sampling_rate
+
+    
+    
+    
     txlen=mc.txlen
     nrg=z.shape[1]
     
@@ -277,7 +281,7 @@ def hr_range_dop_mf(z, o, mfres, incoh_dec=4):
 
     # Go through all IPPs with good snr
     for i in mfres["gidx"]:
-        print(i)
+#        print(i)
         MF[:,:]=0.0
         for k in range(incoh_dec): # incoh integration. use very little initially!
             # range-doppler matched filter
@@ -326,7 +330,7 @@ def xc(z, o, mfres, plot_xcrd=False):#max_dops, mask, idx, max_rgs, incoh_dec=8)
 #    print("xc")
     # calculate cross-correlations
     for i in range(len(max_rgs)):
-        print("%d/%d"%(i,len(max_rgs)))
+#        print("%d/%d"%(i,len(max_rgs)))
         if mfres["ok"][i] < 0.1:
             #print("too low snr or velocity, skipping")
             zxc[i,:]=n.nan
@@ -403,8 +407,21 @@ def slots_test(f,
     
     # read the data file
     # It contains a 2d array of data with time as a function of IPP and an echo vector for each IPP
+    print("reading")    
     z,o=mc.read_ud3(fname=f)
 
+    if (int(mc.sampling_rate) == 1000000) and (o["m_resolution"] != 150):
+        print("The data has wrong sampling rate. f_s=%1.2f Hz, m_resolution=%d"%(mc.sampling_rate,o["m_resolution"]))
+        return
+    if (int(mc.sampling_rate) == 500000) and (o["m_resolution"] != 300):
+        print("The data has wrong sampling rate. f_s=%1.2f Hz, m_resolution=%d"%(mc.sampling_rate,o["m_resolution"]))
+        return
+    
+    
+    if len(z)==0:
+        print("problematic file %s"%(f))
+        return
+    print("read")
 
     # Do a range-Doppler matched filtering of the data for channel 0 (the full array)
     # detect if the echo is range aliased by also analyzing the aliased echo with the
