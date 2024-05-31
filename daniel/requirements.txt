@@ -9,3 +9,4 @@ rebound
 jplephem
 pyant @ git+https://github.com/danielk333/pyant@develop
 metecho @ git+https://github.com/danielk333/metecho@danielk/develop
+dasst @ git+https://github.com/danielk333/dasst@main

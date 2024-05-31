@@ -4,23 +4,17 @@ python movie_orbit_det_combined.py ./results/{combined_results.h5,movie}
 mpirun -np 6 python movie_orbit_det_combined.py ./results/{combined_results.h5,movie}
 
 """
+
 import subprocess
 import argparse
 import pathlib
 import h5py
 from tqdm import tqdm
-from astropy.time import Time, TimeDelta
-import astropy.coordinates as coords
-from astropy import units
 import numpy as np
-import scipy.stats as st
-import pandas as pd
 import matplotlib.pyplot as plt
 
 import pyorb
-import metecho
-from metecho import meteoroid_streams as ms
-from metecho import frames
+
 
 try:
     from mpi4py import MPI
@@ -43,7 +37,7 @@ if __name__ == "__main__":
     parser.add_argument("-c", "--clobber", action="store_true")
     args = parser.parse_args()
 
-    figsize=(12, 8)
+    figsize = (12, 8)
 
     collected_file = pathlib.Path(args.collected_file).resolve()
     output_folder = pathlib.Path(args.output_folder).resolve()
@@ -52,26 +46,30 @@ if __name__ == "__main__":
     anim_file = output_folder / "animation.avi"
 
     hf = h5py.File(collected_file, "r")
-    
+
     ra = hf["radiant_orbit_ra_GCRS"][()]
     dec = hf["radiant_orbit_dec_GCRS"][()]
     vel = hf["radiant_observation_vel_GCRS"][()]
 
     kepler = hf["kepler_HeliocentricMeanEcliptic"][()]
 
-    plot_inds = np.argwhere(np.logical_and.reduce([
-        kepler[1, :] < 1, 
-        kepler[0, :]/pyorb.AU < 10,
-        np.abs(ra - 112) < 8,
-        np.abs(dec - 32) < 4,
-        np.abs(vel*1e-3 - 35) < 3,
-    ])).flatten()
+    plot_inds = np.argwhere(
+        np.logical_and.reduce(
+            [
+                kepler[1, :] < 1,
+                kepler[0, :] / pyorb.AU < 10,
+                np.abs(ra - 112) < 8,
+                np.abs(dec - 32) < 4,
+                np.abs(vel * 1e-3 - 35) < 3,
+            ]
+        )
+    ).flatten()
 
-    massive_states = hf["long_term_massive_states"][()]/pyorb.AU
+    massive_states = hf["long_term_massive_states"][()] / pyorb.AU
 
     fig_3d = plt.figure(figsize=figsize)
     ax_3d = fig_3d.add_subplot(111, projection="3d")
-    
+
     alpha = 0.1
     trail_samples = 100
 
@@ -79,11 +77,11 @@ if __name__ == "__main__":
     frame_skip = 4
 
     all_idx = np.arange(0, max_frame, frame_skip)
-    frame_idx=np.arange(len(all_idx))
-    this_idx=frame_idx[comm.rank:len(all_idx):comm.size]
-    
+    frame_idx = np.arange(len(all_idx))
+    this_idx = frame_idx[comm.rank:len(all_idx):comm.size]
+
     for frame_num in tqdm(this_idx, desc="Frame render", position=comm.rank):
-        frame=all_idx[frame_num]
+        frame = all_idx[frame_num]
 
         frame_file = output_folder / f"frame{frame_num:05d}.png"
         if frame_file.exists() and not args.clobber:
@@ -114,22 +112,22 @@ if __name__ == "__main__":
 
         for ind in plot_inds:
             ev = hf["events"][f"{ind}"]
-            state = ev["orbit"][()]/pyorb.AU
+            state = ev["orbit"][()] / pyorb.AU
             frame = state.shape[1] if frame > state.shape[1] else frame
             start_ind = frame - trail_samples
             start_ind = 0 if start_ind < 0 else start_ind
-        
+
             ax_3d.plot(
-                state[0, start_ind:frame], 
-                state[1, start_ind:frame], 
-                state[2, start_ind:frame], 
+                state[0, start_ind:frame],
+                state[1, start_ind:frame],
+                state[2, start_ind:frame],
                 "-r",
                 alpha=alpha,
             )
             ax_3d.plot(
-                state[0, frame], 
-                state[1, frame], 
-                state[2, frame], 
+                state[0, frame],
+                state[1, frame],
+                state[2, frame],
                 "or",
                 alpha=alpha,
             )
@@ -146,10 +144,12 @@ if __name__ == "__main__":
     if comm.rank == 0:
         try:
             subprocess.check_call(
-                f'ffmpeg -start_number 0 -r 24 -i frame%05d.png -c:v ffv1 {str(anim_file)}', 
+                f"ffmpeg -start_number 0 -r 24 -i frame%05d.png -c:v ffv1 {str(anim_file)}",
                 cwd=str(output_folder),
                 shell=True,
             )
         except subprocess.CalledProcessError as e:
             print(e)
-            print('Could not create movie from animation frames... probably ffmpeg is missing')
+            print(
+                "Could not create movie from animation frames... probably ffmpeg is missing"
+            )

@@ -1,25 +1,18 @@
 """
 
 python orbit_det_combined_collect.py ./results/combined ./results/combined_results.h5
- 
+
 Collects results from orbit determination and backward propagation
 
 """
+
 import argparse
 import pathlib
+from astropy.time import Time
 import h5py
 from tqdm import tqdm
-from astropy.time import Time, TimeDelta
-import astropy.coordinates as coords
-from astropy import units
 import numpy as np
-import scipy.stats as st
-import pandas as pd
-import matplotlib.pyplot as plt
 
-import pyorb
-import metecho
-from metecho import meteoroid_streams as ms
 
 kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
 radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
@@ -43,17 +36,19 @@ if __name__ == "__main__":
         results["kepler_" + frame] = np.empty((6, num), dtype=np.float64)
 
     for frame in radiant_out_frame:
-        results["radiant_orbit_vel_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_orbit_vel_" + frame] = np.empty((num,), dtype=np.float64)
         results["radiant_orbit_states_" + frame] = np.empty((6, num), dtype=np.float64)
-        results["radiant_orbit_ra_" + frame] = np.empty((num, ), dtype=np.float64)
-        results["radiant_orbit_dec_" + frame] = np.empty((num, ), dtype=np.float64)
-        results["radiant_observation_vel_" + frame] = np.empty((num, ), dtype=np.float64)
-        results["radiant_observation_states_" + frame] = np.empty((6, num), dtype=np.float64)
-        results["radiant_observation_ra_" + frame] = np.empty((num, ), dtype=np.float64)
-        results["radiant_observation_dec_" + frame] = np.empty((num, ), dtype=np.float64)
-        results["radiant_sun_" + frame] = np.empty((num, ), dtype=np.float64)
+        results["radiant_orbit_ra_" + frame] = np.empty((num,), dtype=np.float64)
+        results["radiant_orbit_dec_" + frame] = np.empty((num,), dtype=np.float64)
+        results["radiant_observation_vel_" + frame] = np.empty((num,), dtype=np.float64)
+        results["radiant_observation_states_" + frame] = np.empty(
+            (6, num), dtype=np.float64
+        )
+        results["radiant_observation_ra_" + frame] = np.empty((num,), dtype=np.float64)
+        results["radiant_observation_dec_" + frame] = np.empty((num,), dtype=np.float64)
+        results["radiant_sun_" + frame] = np.empty((num,), dtype=np.float64)
 
-    results["epoch"] = np.empty((num, ), dtype=np.float64)
+    results["epoch"] = np.empty((num,), dtype=np.float64)
 
     events = {}
     pbar = tqdm(desc="loading files", total=len(results_files))
@@ -75,15 +70,33 @@ if __name__ == "__main__":
         for frame in kepler_out_frame:
             results["kepler_" + frame][:, ind] = data["kepler_" + frame + "_hat"][:, -1, 0]
         for frame in radiant_out_frame:
-            results["radiant_observation_vel_" + frame][ind] = np.linalg.norm(data["radiant_obs_states_" + frame + "_hat"][3:, 0])
-            results["radiant_observation_states_" + frame][:, ind] = data["radiant_obs_states_" + frame + "_hat"][:, 0]
-            results["radiant_observation_ra_" + frame][ind] = data["radiant_obs_" + frame + "_hat"][0]
-            results["radiant_observation_dec_" + frame][ind] = data["radiant_obs_" + frame + "_hat"][1]
-            results["radiant_orbit_vel_" + frame][ind] = np.linalg.norm(data["radiant_orbit_states_" + frame + "_hat"][3:, 0])
-            results["radiant_orbit_states_" + frame][:, ind] = data["radiant_orbit_states_" + frame + "_hat"][:, 0]
-            results["radiant_orbit_ra_" + frame][ind] = data["radiant_orbit_" + frame + "_hat"][0]
-            results["radiant_orbit_dec_" + frame][ind] = data["radiant_orbit_" + frame + "_hat"][1]
-            results["radiant_sun_" + frame][ind] = data["radiant_sun_" + frame + "_hat"][0]
+            results["radiant_observation_vel_" + frame][ind] = np.linalg.norm(
+                data["radiant_obs_states_" + frame + "_hat"][3:, 0]
+            )
+            results["radiant_observation_states_" + frame][:, ind] = data[
+                "radiant_obs_states_" + frame + "_hat"
+            ][:, 0]
+            results["radiant_observation_ra_" + frame][ind] = data[
+                "radiant_obs_" + frame + "_hat"
+            ][0]
+            results["radiant_observation_dec_" + frame][ind] = data[
+                "radiant_obs_" + frame + "_hat"
+            ][1]
+            results["radiant_orbit_vel_" + frame][ind] = np.linalg.norm(
+                data["radiant_orbit_states_" + frame + "_hat"][3:, 0]
+            )
+            results["radiant_orbit_states_" + frame][:, ind] = data[
+                "radiant_orbit_states_" + frame + "_hat"
+            ][:, 0]
+            results["radiant_orbit_ra_" + frame][ind] = data[
+                "radiant_orbit_" + frame + "_hat"
+            ][0]
+            results["radiant_orbit_dec_" + frame][ind] = data[
+                "radiant_orbit_" + frame + "_hat"
+            ][1]
+            results["radiant_sun_" + frame][ind] = data[
+                "radiant_sun_" + frame + "_hat"
+            ][0]
 
         if ind == 0:
             lt_m_states = data["long_term_massive_states"]
