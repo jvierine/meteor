@@ -1,6 +1,7 @@
 """
 
-mpirun -np 6 python orbit_det_combined.py ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
+mpirun -np 6 python orbit_det_combined.py \
+    ~/data/jpl_eph/de430t.bsp ./results/combined ../geminids2022/combined_20221212.h5
 
 Runs orbit determination
 - Uses Rebound to propagate orbit backwards to
@@ -10,8 +11,8 @@ Runs orbit determination
   - No EM interactions (PR drag, radiation pressure etc)
 - Saves states, Kepler elements in specified frame, Radiant in specified frame
 
-- J2000 means heliocentric mean ecliptic for people working with meteors (even through it normally means ICRS
-)
+- J2000 means heliocentric mean ecliptic for people working with meteors
+(even through it normally means ICRS)
 """
 
 import argparse
@@ -22,10 +23,8 @@ import h5py
 from astropy.time import Time, TimeDelta
 import numpy as np
 import scipy.stats as st
-import pandas as pd
-import matplotlib.pyplot as plt
 
-import metecho
+import dasst
 import pyant
 
 try:
@@ -40,36 +39,10 @@ except ImportError:
 
     comm = COMM_WORLD()
 
-def met_model_to_state(x):
-    # east = -xhat[1]
-    # north = -xhat[0]
-    # up = xhat[2]
-    # v_east = -xhat[4]
-    # v_north = -xhat[3]
-    # v_up = xhat[5]
-
-    pos0 = np.empty_like(x[:3])
-    pos0[0] = -x[1]
-    pos0[1] = -x[0]
-    pos0[2] = x[2]
-
-    dir0 = np.empty_like(x[3:6])
-    dir0[0] = -x[4]
-    dir0[1] = -x[3]
-    dir0[2] = x[5]
-
-    v0 = np.linalg.norm(x[3:6])
-    dir0 = dir0 / v0
-    a0 = 10 ** x[6]
-    v = v0 - a0
-    vel0 = dir0 * v
-
-    local_state = np.concatenate([pos0, vel0])
-    return local_state
-
 
 def generate_model_sample(mu, cov, num):
     return st.multivariate_normal.rvs(mean=mu, cov=cov, size=num).T
+
 
 if __name__ == "__main__":
 
@@ -86,11 +59,11 @@ if __name__ == "__main__":
     radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
 
     params = pyant.parameters_of_radar("maarsy")
-    st_ecef = metecho.frames.geodetic_to_ITRS(
+    st_ecef = dasst.frames.geodetic_to_ITRS(
         params["lat"], params["lon"], params["alt"], degrees=True
     )
 
-    rot_mat = metecho.frames.enu_to_ecef(params["lat"], params["lon"], degrees=True)
+    rot_mat = dasst.frames.enu_to_ecef(params["lat"], params["lon"], degrees=True)
 
     out_folder = pathlib.Path(args.out_folder).resolve()
 
@@ -98,8 +71,14 @@ if __name__ == "__main__":
     data_file = pathlib.Path(args.meteor_file).resolve()
 
     with h5py.File(data_file, "r") as h:
-        model_mu = h["expfit_xhat"][()].T
         times = Time(h["t0"][()], scale="utc", format="unix")
+        states_hat = np.empty((6, len(times)), dtype=np.float64)
+        states_hat[0, :] = h["pos_e"][()]
+        states_hat[1, :] = h["pos_n"][()]
+        states_hat[2, :] = h["pos_u"][()]
+        states_hat[3, :] = h["vel_e"][()]
+        states_hat[4, :] = h["vel_n"][()]
+        states_hat[5, :] = h["vel_u"][()]
 
     keep = np.full(times.value.shape, True, dtype=bool)
     inds = np.arange(len(times))
@@ -109,7 +88,7 @@ if __name__ == "__main__":
         out_file = out_folder / f"{event_name}_od_results.npz"
         if not args.clobber and out_file.is_file():
             keep[ind] = False
-    
+
     inds = inds[keep]
     compute_inds = np.arange(comm.rank, len(inds), comm.size)
 
@@ -121,11 +100,8 @@ if __name__ == "__main__":
         results = {}
         epoch = times[ind]
 
-        # convert from model parameters to enu at beginning of radar trajectory v(0) = (v0-a0)u0
-        states_hat = met_model_to_state(model_mu[:, ind])
-
         # rotate and translate to itrs (ecef)
-        states_ecef_hat = states_hat.copy()
+        states_ecef_hat = states_hat[:, ind].copy()
         states_ecef_hat.shape = (6, 1)
         states_ecef_hat[:3, :] = rot_mat @ states_ecef_hat[:3, :]
         states_ecef_hat[:3, :] = states_ecef_hat[:3, :] + st_ecef[:, None]
@@ -133,21 +109,20 @@ if __name__ == "__main__":
         states_ecef_hat[3:, :] = rot_mat @ states_ecef_hat[3:, :]
 
         # orbit determination with rebound
-        results_hat = metecho.orbit_determination.rebound_od(
+        results_hat = dasst.orbit_determination.rebound_od(
             states_ecef_hat,
-            epoch,  
-            kernel,  # 
+            epoch,
+            kernel,  #
             kepler_out_frame=kepler_out_frame,     # frame that you want orbit elements in
             radiant_out_frame=radiant_out_frame,   # frame that you want orbit elements in
             termination_check=True,                # do we stop propagation once at sun-earth hill sphere
-            dt=10.0,                               # 
-            max_t=7 * 24 * 3600.0,                 # 
+            dt=10.0,                               #
+            max_t=7 * 24 * 3600.0,                 #
             settings=None,
             progress_bar=False,
         )
         results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
 
-        # 
         for key in results_hat:
             results[key + "_hat"] = results_hat[key]
         del results_hat
@@ -161,7 +136,7 @@ if __name__ == "__main__":
             termination_check=False,
             tqdm=False,
         )
-        prop = metecho.orbit_determination.propagators.Rebound(
+        prop = dasst.propagators.Rebound(
             kernel=kernel,
             settings=settings,
         )

@@ -3,25 +3,23 @@
 python plot_orbit_det_combined.py ./results/{combined_results.h5,plots}
 
 """
+
 import argparse
 import pathlib
 import h5py
 from tqdm import tqdm
-from astropy.time import Time, TimeDelta
-import astropy.coordinates as coords
-from astropy import units
+from astropy.time import Time
 import numpy as np
-import scipy.stats as st
 import pandas as pd
 import matplotlib.pyplot as plt
 
 import pyorb
 import metecho
 from metecho import meteoroid_streams as ms
-from metecho import frames
 
 kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
 radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
+
 
 def plot_orbit_scatter(kepler, figsize=(15, 15), ainv=False):
     an = "ainv" if ainv else "a"
@@ -29,12 +27,13 @@ def plot_orbit_scatter(kepler, figsize=(15, 15), ainv=False):
     df_chain = df_chain[df_chain["e"] < 1]
     df_chain[an] /= pyorb.AU
     if ainv:
-        df_chain[an] = 1.0/df_chain[an]
+        df_chain[an] = 1.0 / df_chain[an]
     else:
         df_chain = df_chain[df_chain[an] < 7]
     axes = pd.plotting.scatter_matrix(df_chain, figsize=figsize, s=1)
     fig = axes[0, 0].get_figure()
     return fig, axes
+
 
 if __name__ == "__main__":
 
@@ -44,7 +43,7 @@ if __name__ == "__main__":
     parser.add_argument("-s", "--save", action="store_true")
     args = parser.parse_args()
 
-    figsize=(12, 8)
+    figsize = (12, 8)
 
     collected_file = pathlib.Path(args.collected_file).resolve()
     output_folder = pathlib.Path(args.output_folder).resolve()
@@ -52,7 +51,7 @@ if __name__ == "__main__":
         output_folder.mkdir()
 
     with h5py.File(collected_file, "r") as hf:
-        
+
         ra_obs = hf["radiant_observation_ra_GCRS"][()]
         dec_obs = hf["radiant_observation_dec_GCRS"][()]
         vel_obs = hf["radiant_observation_vel_GCRS"][()]
@@ -92,13 +91,17 @@ if __name__ == "__main__":
 
         kepler = hf["kepler_HeliocentricMeanEcliptic"][()]
 
-        plot_inds = np.argwhere(np.logical_and.reduce([
-            kepler[1, :] < 1, 
-            kepler[0, :]/pyorb.AU < 10,
-            np.abs(ra_orb - 112) < 8,
-            np.abs(dec_orb - 32) < 4,
-            np.abs(vel_obs*1e-3 - 35) < 3,
-        ])).flatten()
+        plot_inds = np.argwhere(
+            np.logical_and.reduce(
+                [
+                    kepler[1, :] < 1,
+                    kepler[0, :] / pyorb.AU < 10,
+                    np.abs(ra_orb - 112) < 8,
+                    np.abs(dec_orb - 32) < 4,
+                    np.abs(vel_obs * 1e-3 - 35) < 3,
+                ]
+            )
+        ).flatten()
 
         fig, ax = plt.subplots(figsize=figsize)
         ax.scatter(ra_orb, dec_orb, c=vel_obs, s=1)
@@ -108,8 +111,8 @@ if __name__ == "__main__":
 
         fig, ax = plt.subplots(figsize=figsize)
         _, _, handles = metecho.plot.hammer(
-            ra_orb_ecliptic, 
-            dec_orb_ecliptic, 
+            ra_orb_ecliptic,
+            dec_orb_ecliptic,
             slon,
             vel_obs,
             size=1,
@@ -120,7 +123,7 @@ if __name__ == "__main__":
 
         iau_data, _ = ms.iau.get_streams_data()
         metecho.plot.hammer_iau_streams(
-            ["GEM", "PER", "LEO", "ORI"], 
+            ["GEM", "PER", "LEO", "ORI"],
             ax=ax,
             mpl_kw=dict(alpha=1, edgecolors="red", facecolor=None),
         )
@@ -128,12 +131,11 @@ if __name__ == "__main__":
             fig.savefig(output_folder / "hammer.png")
             plt.close(fig)
 
-
         fig, ax = plt.subplots(figsize=figsize)
         _, _, handles = metecho.plot.hammer(
-            ra_orb_ecliptic[plot_inds], 
-            dec_orb_ecliptic[plot_inds], 
-            slon[plot_inds], 
+            ra_orb_ecliptic[plot_inds],
+            dec_orb_ecliptic[plot_inds],
+            slon[plot_inds],
             vel_obs[plot_inds],
             size=1,
             ax=ax,
@@ -142,7 +144,7 @@ if __name__ == "__main__":
         fig.colorbar(handles[0])
         iau_data, _ = ms.iau.get_streams_data()
         metecho.plot.hammer_iau_streams(
-            ["GEM", "PER", "LEO", "ORI"], 
+            ["GEM", "PER", "LEO", "ORI"],
             ax=ax,
             mpl_kw=dict(alpha=1, edgecolors="red", facecolor=None),
         )
@@ -162,14 +164,14 @@ if __name__ == "__main__":
 
         # fig_enc = plt.figure(figsize=figsize)
         # ax_enc = fig_enc.add_subplot(111, projection="3d")
-        
+
         fig_3d = plt.figure(figsize=figsize)
         ax_3d = fig_3d.add_subplot(111, projection="3d")
-        
+
         alpha = 0.1
-        
-        massive_states = hf["long_term_massive_states"][()]/pyorb.AU
-        int_time = massive_states.shape[1]//10
+
+        massive_states = hf["long_term_massive_states"][()] / pyorb.AU
+        int_time = massive_states.shape[1] // 10
         for ind in range(massive_states.shape[2]):
             col = "c" if ind == 4 else "b"
             ax_3d.plot(
@@ -189,37 +191,37 @@ if __name__ == "__main__":
 
         for ind in tqdm(plot_inds):
             ev = hf["events"][f"{ind}"]
-            
+
             # ax_enc.plot(
-            #     ev["collision"][0, :], 
-            #     ev["collision"][1, :], 
-            #     ev["collision"][2, :], 
+            #     ev["collision"][0, :],
+            #     ev["collision"][1, :],
+            #     ev["collision"][2, :],
             #     "-r",
             #     alpha=alpha,
             # )
             # ax_enc.plot(
-            #     ev["collision"][0, -1], 
-            #     ev["collision"][1, -1], 
-            #     ev["collision"][2, -1], 
+            #     ev["collision"][0, -1],
+            #     ev["collision"][1, -1],
+            #     ev["collision"][2, -1],
             #     "or",
             #     alpha=alpha,
             # )
 
             ax_3d.plot(
-                ev["orbit"][0, :int_time]/pyorb.AU, 
-                ev["orbit"][1, :int_time]/pyorb.AU, 
-                ev["orbit"][2, :int_time]/pyorb.AU, 
+                ev["orbit"][0, :int_time] / pyorb.AU,
+                ev["orbit"][1, :int_time] / pyorb.AU,
+                ev["orbit"][2, :int_time] / pyorb.AU,
                 "-r",
                 alpha=alpha,
             )
             ax_3d.plot(
-                ev["orbit"][0, int_time]/pyorb.AU, 
-                ev["orbit"][1, int_time]/pyorb.AU, 
-                ev["orbit"][2, int_time]/pyorb.AU, 
+                ev["orbit"][0, int_time] / pyorb.AU,
+                ev["orbit"][1, int_time] / pyorb.AU,
+                ev["orbit"][2, int_time] / pyorb.AU,
                 "or",
                 alpha=alpha,
             )
-        
+
         # ax_enc.axis("equal")
         # ax_3d.axis("equal")
         max_range = 3
@@ -235,4 +237,3 @@ if __name__ == "__main__":
 
         if not args.save:
             plt.show()
-

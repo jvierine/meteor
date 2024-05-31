@@ -1,6 +1,6 @@
 """
 
-python orbit_det.py -p ~/data/jpl_eph/de430t.bsp ./results/ -- ./data/20221212_014611892_event.ud3.h5 
+python orbit_det.py -p ~/data/jpl_eph/de430t.bsp ./results/ -- ./data/20221212_014611892_event.ud3.h5
 
 """
 
@@ -49,6 +49,7 @@ def met_model_to_state(x):
 
 def generate_model_sample(mu, cov, num):
     return st.multivariate_normal.rvs(mean=mu, cov=cov, size=num).T
+
 
 if __name__ == "__main__":
 
@@ -135,7 +136,7 @@ if __name__ == "__main__":
             results.update(_results)
             del _results
             results["t"] = results["t"].sec
-        
+
         states_hat = met_model_to_state(model_mu)
 
         states_ecef_hat = states_hat.copy()
