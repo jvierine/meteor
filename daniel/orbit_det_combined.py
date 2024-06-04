@@ -6,7 +6,7 @@ mpirun -np 6 python orbit_det_combined.py \
 Runs orbit determination
 - Uses Rebound to propagate orbit backwards to
   - outside Earth's hill sphere
-  - even further back by 10 years
+  - and then even further back by 10 years
   - includes perturbations by all planets and the moon
   - No EM interactions (PR drag, radiation pressure etc)
 - Saves states, Kepler elements in specified frame, Radiant in specified frame
@@ -70,15 +70,16 @@ if __name__ == "__main__":
     kernel = pathlib.Path(args.kernel).resolve()
     data_file = pathlib.Path(args.meteor_file).resolve()
 
-    with h5py.File(data_file, "r") as h:
-        times = Time(h["t0"][()], scale="utc", format="unix")
-        states_hat = np.empty((6, len(times)), dtype=np.float64)
-        states_hat[0, :] = h["pos_e"][()]
-        states_hat[1, :] = h["pos_n"][()]
-        states_hat[2, :] = h["pos_u"][()]
-        states_hat[3, :] = h["vel_e"][()]
-        states_hat[4, :] = h["vel_n"][()]
-        states_hat[5, :] = h["vel_u"][()]
+    
+    h=h5py.File(data_file, "r")
+    times = Time(h["t0"][()], scale="utc", format="unix")
+    states_hat = np.empty((6, len(times)), dtype=np.float64)
+    states_hat[0, :] = h["pos_e"][()]
+    states_hat[1, :] = h["pos_n"][()]
+    states_hat[2, :] = h["pos_u"][()]
+    states_hat[3, :] = h["vel_e"][()]
+    states_hat[4, :] = h["vel_n"][()]
+    states_hat[5, :] = h["vel_u"][()]
 
     keep = np.full(times.value.shape, True, dtype=bool)
     inds = np.arange(len(times))
@@ -158,5 +159,19 @@ if __name__ == "__main__":
         results["epoch"] = epoch.unix
         results["kepler_out_frame"] = kepler_out_frame
 
+        # store other parameters inherited from
+        # the original detection under the fit directory
+        for key in h.keys():
+#            print(h[key][()][ind])
+            val=h[key][()][ind]
+            results[key]=np.copy(val)
+
+        kl=[]
+        for key in h.keys():
+            kl.append(str(key))
+        results["fit_keys"]=kl
+        
         # npz file
         np.savez(out_file, **results)
+        
+    h.close()

@@ -53,20 +53,32 @@ if __name__ == "__main__":
     events = {}
     pbar = tqdm(desc="loading files", total=len(results_files))
 
+    # initialize arrays
+    data = np.load(results_files[0])
+    arrays={}
+    for k in data["fit_keys"]:
+        arrays[k]=np.zeros(num)
+    
     for ind, results_file in enumerate(results_files):
         pbar.update(1)
         pbar.set_description(f"Loading {results_file.name}")
 
         data = np.load(results_file)
         epoch = Time(data["epoch"], scale="utc", format="unix")
-
+        
         e_st = data["massive_states_hat"][:3, -1, data["earth_ind"]]
         events[ind] = {
             "collision": data["states_hat"][:3, :, 0] - e_st[:, None],
             "orbit": data["long_term_states"],
         }
-        results["epoch"][ind] = epoch.unix
+        # copy inherited keys, so that we have an all in one database
+        for key in data["fit_keys"]:
+#            print(ind," ",key,"=",data[key])
+            arrays[key][ind]=np.copy(data[key])
 
+            
+        results["epoch"][ind] = epoch.unix
+        
         for frame in kepler_out_frame:
             results["kepler_" + frame][:, ind] = data["kepler_" + frame + "_hat"][:, -1, 0]
         for frame in radiant_out_frame:
@@ -100,11 +112,19 @@ if __name__ == "__main__":
 
         if ind == 0:
             lt_m_states = data["long_term_massive_states"]
-
+    print(arrays)
+    import matplotlib.pyplot as plt
     with h5py.File(output_file, "w") as hf:
         hf["long_term_massive_states"] = lt_m_states
         for key in results:
             hf[key] = results[key]
+
+        # copy all the inhered keys from the fits. useful for slicing the dataset
+        for key in arrays.keys():
+#            plt.plot(arrays[key],".")
+ #           plt.title(key)
+  #          plt.show()
+            hf[key]=arrays[key]
         grp = hf.create_group("events")
         for ind in events:
             ev = grp.create_group(f"{ind}")
