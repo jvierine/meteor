@@ -807,21 +807,34 @@ class msis_trajectory:
         if "msis_xhat" in h.keys():
             del h["msis_xhat"]
         h["msis_xhat"]=xhat
+        
         if "msis_cov" in h.keys():
             del h["msis_cov"]
         h["msis_cov"]=C
+        
         if "msis_timevec" in h.keys():
             del h["msis_timevec"]
         h["msis_timevec"]=time_vec
+        
         if "msis_resid_std" in h.keys():
             del h["msis_resid_std"]
         h["msis_resid_std"]=n.array([e_std,n_std,u_std,a_std])
 
         if "msis_rcs" in h.keys():
             del(h["msis_rcs"])
-            
         h["msis_rcs"]=rcs_est
+        
+        if "msis_pos_e" in h.keys():
+            del(h["msis_pos_e"])
+        h["msis_pos_e"]=model["pos_e"]
+        
+        if "msis_pos_n" in h.keys():
+            del(h["msis_pos_n"])
+        h["msis_pos_n"]=model["pos_n"]
 
+        if "msis_pos_u" in h.keys():
+            del(h["msis_pos_u"])
+        h["msis_pos_u"]=model["pos_u"]
         
         h.close()
 
