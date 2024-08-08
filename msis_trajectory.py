@@ -1,4 +1,11 @@
 from pymsis import msis
+import matplotlib
+import maarsy_config as mc
+if not mc.opts.interactive:
+    matplotlib.use('Agg')
+else:
+    print("interactive plots")
+    
 import matplotlib.pyplot as plt
 import numpy as n
 import h5py
@@ -6,16 +13,50 @@ import scipy.interpolate as interp
 import os
 import scipy.optimize as so
 import scipy.constants as c
+from sklearn.cluster import DBSCAN
 
 import fastecef2h
 import jcoord
 
-import maarsy_config as mc
+
 from mpi4py import MPI
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
 rank = comm.Get_rank()
+
+
+def snr_correct(rangev,snr,plot=False):
+    """
+    when sampling rate is matched to code bit length, there is a loss of snr due to 
+    fractional range gate missmatch with the code. The worst case scenario is that 6 dB is lost
+    """
+    if mc.sampling_rate == 500e3:
+#        print("correcting snr")
+        range_gate = rangev/mc.range_gate
+        rgf=n.minimum(n.ceil(range_gate)-range_gate,range_gate-n.floor(range_gate))
+        snr2 = snr/((1.0-rgf)**2.0)
+        if plot:
+            plt.figure()
+            plt.plot(1/((1-rgf)**2.0))
+            plt.plot(10.0*n.log10(snr))
+            plt.show()
+            plt.figure()
+            plt.plot(snr,range_gate)
+            plt.plot(snr2,range_gate)
+            plt.show()        
+
+            plt.figure()
+            plt.plot(snr,rangev)
+            plt.plot(snr2,rangev)
+            plt.show()
+            
+        return(snr2)        
+    else:
+        return(snr)
+
+def estimate_rcs(hex_l, hex_m, anemone_l, anemone_m):
+    pass
 
 def correlation_from_covariance(covariance):
     """
@@ -28,8 +69,77 @@ def correlation_from_covariance(covariance):
     return(correlation)
 
 
+def cluster(ea,no,up,t,snr,plot=True, n_min_meas=10, n_samples=10):
+    """
+    Come up with a reliable clustering algorithm that works
+    This one does something like this:
+    for n_samples iterations:
+       start with three random measurements
+       while more measurements to add:
+         fit measurements, ignore outliers
+         if more than 2 outliers, don't accept new measurement
+         adding one random measurement
 
-def initial_guess(ea,no,up,t,snr,plot=False):
+    """
+    if (len(ea) < n_min_meas):
+        print("not enough measurements")
+        return([],None,None)
+
+    idx=n.arange(len(ea),dtype=n.int64)
+
+    x0s=[]
+    v0s=[]
+    best_n=0
+    best_x0=n.array([0,0,0])
+    best_v0=n.array([0,0,0])
+    best_cluster_idx=n.array([],dtype=n.int64)
+    print("clustering measurements")
+    for i in range(n_samples):
+        random_idx=n.random.permutation(idx)
+        test_idx=random_idx[0:3]
+        cluster_idx=test_idx
+
+        for k in range(len(ea)-3):
+            x0,v0,bidx=initial_guess(ea[test_idx],no[test_idx],up[test_idx],t[test_idx],snr[test_idx],use_stds=True)
+#            print(bidx)
+            if len(bidx) < 2 and len(test_idx)-1 > 3:
+                cluster_idx = n.setdiff1d(test_idx,test_idx[bidx])
+            if len(bidx) < 2:
+                # if only a few outliers, let's add this.
+                cluster_idx=test_idx
+            # let's try adding a new measurement    
+            test_idx=n.concatenate((cluster_idx,[random_idx[k+3]]))
+
+        x0,v0,bidx=initial_guess(ea[cluster_idx],no[cluster_idx],up[cluster_idx],t[cluster_idx],snr[cluster_idx],use_stds=False)
+        if len(cluster_idx) > best_n:
+            best_cluster_idx=cluster_idx
+            best_x0=x0
+            best_v0=v0
+            best_n=len(cluster_idx)
+    best_cluster_idx=n.sort(best_cluster_idx)
+    if plot:
+        plt.subplot(221)
+        plt.plot(t,ea,".",label="all")
+        plt.plot(t,best_x0[0]+best_v0[0]*t)
+        plt.plot(t[best_cluster_idx],ea[best_cluster_idx],".",label="clustered")
+        plt.legend()
+        plt.subplot(222)
+        plt.plot(t,no,".")
+        plt.plot(t,best_x0[1]+best_v0[1]*t)
+        plt.plot(t[best_cluster_idx],no[best_cluster_idx],".")
+        plt.subplot(223)
+        plt.plot(t,up,".")
+        plt.plot(t,best_x0[2]+best_v0[2]*t)
+        plt.plot(t[best_cluster_idx],up[best_cluster_idx],".")
+        plt.show()
+    
+    if len(best_cluster_idx) >= n_min_meas:
+        return(best_cluster_idx,best_x0,best_v0)
+    else:
+        return([],None,None)
+        
+
+def initial_guess(ea,no,up,t,snr,plot=False,stds=[500,500,300],use_stds=False):
     """
     We fit a simple linear trajectory with constant velocity
     so that we can get a good initial estimate for
@@ -44,17 +154,21 @@ def initial_guess(ea,no,up,t,snr,plot=False):
 
     w=n.repeat(1,nmeas)
     A1=n.copy(A0)
+    bidx=n.array([],dtype=n.int64)
     for i in range(3):
-        xhat_ea=n.linalg.lstsq(A1,ea)[0]
-        xhat_no=n.linalg.lstsq(A1,no)[0]
-        xhat_up=n.linalg.lstsq(A1,up)[0]
+        xhat_ea=n.linalg.lstsq(A1,ea,rcond=None)[0]
+        xhat_no=n.linalg.lstsq(A1,no,rcond=None)[0]
+        xhat_up=n.linalg.lstsq(A1,up,rcond=None)[0]
         resid_ea=ea-n.dot(A1,xhat_ea)
         resid_no=no-n.dot(A1,xhat_no)
         resid_up=up-n.dot(A1,xhat_up)
         std_ea=1.4*n.median(n.abs(resid_ea))
         std_no=1.4*n.median(n.abs(resid_no))
         std_up=1.4*n.median(n.abs(resid_up))
-        bidx=n.where( (n.abs(resid_ea)>2.5*std_ea) | (n.abs(resid_no)>2.5*std_no) | (n.abs(resid_up)>2.5*std_up) )[0]
+        if use_stds:
+            bidx=n.where( (n.abs(resid_ea)>2.5*stds[0]) | (n.abs(resid_no)>2.5*stds[1]) | (n.abs(resid_up)>2.5*stds[2]) )[0]
+        else:
+            bidx=n.where( (n.abs(resid_ea)>2.5*std_ea) | (n.abs(resid_no)>2.5*std_no) | (n.abs(resid_up)>2.5*std_up) )[0]
         w[bidx]=0.0
 
         for j in range(nmeas):
@@ -62,7 +176,7 @@ def initial_guess(ea,no,up,t,snr,plot=False):
 
     x0_guess=n.array( [xhat_ea[0], xhat_no[0], xhat_up[0]] )
     v0_guess=n.array( [xhat_ea[1],xhat_no[1],xhat_up[1]] )
-    print(x0_guess)        
+#    print(x0_guess)        
     if plot:
         plt.subplot(221)
         plt.plot(t,ea,".")
@@ -77,7 +191,7 @@ def initial_guess(ea,no,up,t,snr,plot=False):
         plt.plot(t,n.dot(A0,xhat_up))
         plt.show()
 
-    return(x0_guess, v0_guess)
+    return(x0_guess, v0_guess, bidx)
 
 
 class msis_trajectory:
@@ -122,7 +236,7 @@ class msis_trajectory:
         hgt=n.linspace(0,200,num=200)
         # lon, lat, h
         data=msis.run(msis_dates, self.obs_lon, self.obs_lat, hgt, geomagnetic_activity=-1)
-        print(data.shape)    
+#        print(data.shape)    
         rho=data[0,0,0,:,0]
 
         # todo, make this position dependent
@@ -160,6 +274,13 @@ class msis_trajectory:
             h=0
         return(self.rhof(h/1e3))
 
+
+
+        
+    
+
+
+    
     def forward_model(self,
                       p0=[0,0,120e3],  # initial position  
                       v0=[0,0,-70e3],  # initial velocity
@@ -277,11 +398,18 @@ class msis_trajectory:
                        rho_m=1000,
                        ):
         h=h5py.File(fname,"r")
-        print(h.keys())
+#        print(h.keys())
         if "pos_e" not in h.keys():
             print("pos_e key not found. ignoring")
             h.close()
             return
+
+        ignore_analyzed=False
+        if ignore_analyzed:
+            if "msis_xhat" in h.keys():
+                print("%s already analyzed"%(fname))
+                h.close()
+                return
 
         mf=n.copy(h["anemone_mf"][()])
         gidx=n.copy(h["gidx"][()])
@@ -294,7 +422,6 @@ class msis_trajectory:
             print("too short or too many bad coherences. ignoring measurement")
             h.close()
             return
-        
         
         pos_e=h["pos_e"][()]
         pos_n=h["pos_n"][()]
@@ -310,6 +437,9 @@ class msis_trajectory:
         t_idx=h["t_idx"][gidx]
         snr=h["snr"][gidx]
 
+#        cx0,cv0=cluster(pos_e, pos_n, pos_u, t_idx*mc.ipp, snr)
+
+        
         snr_weight=n.copy(snr)
         # do not overweight extremely high snr, as they are not as good as linearized
         # error theory would indocate
@@ -329,19 +459,61 @@ class msis_trajectory:
         
         # use a linear least-squares fit to guess what the initial position and initial
         # velocity is
-        x0,v0=initial_guess(pos_e,
-                            pos_n,
-                            pos_u,
-                            time_vec,                        
-                            snr,
-                            plot=False)
+#        x0,v0,bidx=initial_guess(pos_e,
+ #                                pos_n,
+  #                               pos_u,
+   #                              time_vec,                        
+    #                             snr,
+     #                            plot=False)
+        idx,x0,v0=cluster(pos_e,
+                          pos_n,
+                          pos_u,
+                          time_vec,                        
+                          snr,
+                          plot=False)
+        if len(idx) == 0:
+            print("no clustering found")
+            h.close()
+            return()
 
+        print("fitting trajectory")
+        # original
+        pos_eo=n.copy(pos_e)
+        pos_no=n.copy(pos_n)
+        pos_uo=n.copy(pos_u)
+#        range_mo = n.sqrt(pos_eo**2.0 +  pos_no**2.0 + pos_uo**2.0)
+        
+        time_veco=n.copy(time_vec)
+        zppo=n.copy(zpp)
+        
+        pos_e=pos_e[idx]
+        pos_n=pos_n[idx]
+        pos_u=pos_u[idx]
+#        range_m = range_mo[idx]
+        time_vec=time_vec[idx]
+        snr=snr[idx]
+        zpp=zpp[:,idx]
+        snr_weight=snr_weight[idx]
+        # direction cosines from imaging
+        # original positions
+        anemone_lo=n.copy(h["anemone_l"][()])
+        anemone_mo=n.copy(h["anemone_m"][()])
+        hex_lo=n.copy(h["hex_l"][()])
+        hex_mo=n.copy(h["hex_m"][()])
+        m_range = h["rvec"][()][0]
+        # clustered subset of positions
+        anemone_l=anemone_lo[idx]
+        anemone_m=anemone_mo[idx]
+        hex_l=hex_lo[idx]
+        hex_m=hex_mo[idx]
+        
         u0=v0/n.linalg.norm(v0)
         vabs=n.linalg.norm(v0)
 
         min_alt=n.min(pos_u)-2e3
-#        global sprev
- #       sprev=1e99
+        #        global sprev
+        #       sprev=1e99
+        debug_ss=False
         def ss(x,est_std=False):
   #          global sprev
             pos0=x[0:3]
@@ -357,9 +529,24 @@ class msis_trajectory:
                      snr_weight*(model["pos_n"]-pos_n)**2.0 +
                      snr_weight*up_w*(model["pos_u"]-pos_u)**2.0)
 
-            # pulse to pulse doppler phase is about 200 times better in terms of
+            # pulse to pulse doppler phase is about 600 times better in terms of
             # measurement uncertainty std compared to e-w and n-s
-            s+=(200**2)*n.sum( snr_weight*n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))**2.0 )
+            sphase=(1000**2)*n.sum( snr_weight*n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))**2.0 )
+            if debug_ss:
+                print("sphase/s %1.2f"%(sphase/s))
+            s+=sphase
+
+            
+            # also fit for smoothness of snr, as mismatched range gates affect snr
+            if mc.sampling_rate == 500e3:
+                rcs_dist = n.sqrt(model["pos_e"]**2.0 + model["pos_n"]**2.0 + model["pos_u"]**2.0)
+                snrc=snr_correct(rcs_dist-m_range, snr)
+                sreg=1e6*n.sum(n.abs(n.diff(10.0*n.log10(snrc))))
+                #                print(s)
+                #               print(sreg)
+                if debug_ss:
+                    print("sreg/s %1.2f"%(sreg/s))
+                s+=sreg
 
 #            print(s)
             if est_std:
@@ -373,9 +560,16 @@ class msis_trajectory:
 
             return(s)
 
-        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])
-        xhat=so.fmin(ss,xhat)
-        print(xhat)
+#        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])
+#        xhat=so.fmin(ss,xhat)
+#        xhat,o1,o2=so.fmin_l_bfgs_b(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,10)],approx_grad=True)
+
+        ores=so.minimize(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,1)],method="Nelder-Mead")
+        xhat=ores.x
+        ores=so.minimize(ss,xhat,bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,1)],method="Nelder-Mead")
+        xhat=ores.x
+#        xhat=so.fmin(ss,xhat)
+#        print(xhat)
 
         # also updates std estimates!
         ss(xhat,est_std=True)
@@ -388,7 +582,7 @@ class msis_trajectory:
             J=n.zeros([n_meas,n_par])
 
             model=self.forward_model_maarsy(xhat[0:3],xhat[3:6],xhat[6],time_vec)            
-            dpar=[50,50,50, 50,50,50, 0.1*xhat[6]+1e-5]
+            dpar=[50,50,50, 50,50,50, 0.1*xhat[6]+1e-4]
 
             for i in range(len(xhat)):
                 x2=n.copy(xhat)
@@ -405,32 +599,50 @@ class msis_trajectory:
                 J[(n_t+n_t+n_t):(n_t+n_t+n_t+n_t),i]=n.angle( n.exp(1j*n.angle(model_dp["zpp"][0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))/dpar[i]/a_std
                 
             C=n.linalg.inv(n.dot(n.transpose(J),J))
-            plt.figure(figsize=(2*8,6.4))
-            plt.subplot(121)
-            plt.pcolormesh(C)
-            plt.title("Covariance matrix")
-            plt.xlabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
-            plt.ylabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
-            plt.colorbar()
+            plotcov=False
+            if plotcov:
+                plt.figure(figsize=(2*8,6.4))
+                plt.subplot(121)
+                plt.pcolormesh(C)
+                plt.title("Covariance matrix")
+                plt.xlabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
+                plt.ylabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
+                plt.colorbar()
             
             NC=correlation_from_covariance(C)
-            plt.subplot(122)
-            plt.pcolormesh(NC)
-            plt.title("Correlation matrix")
-            plt.xlabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
-            plt.ylabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
-            plt.colorbar()
-            plt.tight_layout()
-            plt.savefig("%sfit_cov.png"%(fname),dpi=150)
-            plt.close()
-            print("stdevs")
+            if plotcov:
+                plt.subplot(122)
+                plt.pcolormesh(NC)
+                plt.title("Correlation matrix")
+                plt.xlabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
+                plt.ylabel("$x_1$, $x_2$, $x_3$, $v_1$, $v_2$, $v_3$, $\\rho_m r$")
+                plt.colorbar()
+                plt.tight_layout()
+                plt.savefig("%sfit_cov.png"%(fname),dpi=150)
+                plt.close()
+                plt.clf()
+#            print("stdevs")
 
             par_stdevs=n.sqrt(n.diag(C))
-            print(par_stdevs)
+#            print(par_stdevs)
 
             vel_std=2*n.linalg.norm(par_stdevs[3:6])/1e3
 
-            if vel_std < 10:
+            # only pick parts of trajectory that are well within the main lobe of the TX gain pattern
+            rcs_idx=n.where( n.sqrt(anemone_l**2.0 + anemone_m**2.0) < 0.05 )[0]
+            rcs_dist = n.sqrt(model["pos_e"]**2.0 + model["pos_n"]**2.0 + model["pos_u"]**2.0)
+            snrc=snr_correct(rcs_dist-m_range, snr)
+            rcs_est=mc.estimate_rcs(anemone_l, anemone_m, rcs_dist, snrc)
+            
+            if len(rcs_idx) == 0:
+                max_rcs_est=n.nan
+            else:
+                max_rcs_est=n.max(rcs_est)
+            
+            plot_overview=True
+            if (vel_std < 10) and (plot_overview):
+
+                fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
 
                 n_models=95
                 models=[]
@@ -438,69 +650,74 @@ class msis_trajectory:
                     xhat2=n.copy(xhat)+n.random.multivariate_normal(n.zeros(7), C)
                     models.append(self.forward_model_maarsy(xhat2[0:3],xhat2[3:6],xhat2[6],time_vec))
 
-                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
-                plt.subplot(231)
-                plt.plot(time_vec, pos_e/1e3,".",color="red")            
+                    #                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
+                    #               plt.subplot(231)
+                # all measurements
+                ax11.plot(time_veco, pos_eo/1e3,".",color="blue")
+                # clustered measurements
+                ax11.plot(time_vec, pos_e/1e3,".",color="red")
+                
+                # best fit model plus uncertainty
                 for mi in range(n_models):
-                    plt.plot(time_vec, models[mi]["pos_e"]/1e3,alpha=0.5,color="gray")
+                    ax11.plot(time_vec, models[mi]["pos_e"]/1e3,alpha=0.5,color="gray")
+                # best fit model 
+                ax11.plot(time_vec, model["pos_e"]/1e3,color="black")
+                ax11.set_title("$\sigma_E=%1.0f$ (m)"%(e_std))
+                ax11.set_xlabel("Time (s)")
+                ax11.set_ylabel("East (km)")
 
-                plt.plot(time_vec, model["pos_e"]/1e3,color="black")
-
-
-                plt.title("$\sigma_E=%1.0f$ (m)"%(e_std))
-                plt.xlabel("Time (s)")
-                plt.ylabel("East (km)")
-
-                plt.subplot(232)
-                plt.plot(time_vec, pos_n/1e3,".",color="red")            
+                #                plt.subplot(232)
+                ax12.plot(time_veco, pos_no/1e3,".",color="blue")                            
+                ax12.plot(time_vec, pos_n/1e3,".",color="red")            
                 for mi in range(n_models):
-                    plt.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
+                    ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
 
-                plt.plot(time_vec, model["pos_n"]/1e3,color="black")            
+                ax12.plot(time_vec, model["pos_n"]/1e3,color="black")            
 
-                plt.title("$\sigma_N=%1.0f$ (m)"%(n_std))                
-                plt.xlabel("Time (s)")
-                plt.ylabel("North (km)")            
+                ax12.set_title("$\sigma_N=%1.0f$ (m)"%(n_std))                
+                ax12.set_xlabel("Time (s)")
+                ax12.set_ylabel("North (km)")            
 
-                plt.subplot(233)
-                plt.plot(time_vec, pos_u/1e3,".",color="red")            
+                #                plt.subplot(233)
+                ax13.plot(time_veco, pos_uo/1e3,".",color="blue")                                            
+                ax13.plot(time_vec, pos_u/1e3,".",color="red")            
                 for mi in range(n_models):
-                    plt.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+                    ax13.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
-                plt.plot(time_vec, model["pos_u"]/1e3,color="black")
-                plt.xlabel("Time (s)")
-                plt.ylabel("Up (km)")            
-                plt.title("$\sigma_U=%1.0f$ (m)"%(u_std))
+                ax13.plot(time_vec, model["pos_u"]/1e3,color="black")
+                ax13.set_xlabel("Time (s)")
+                ax13.set_ylabel("Up (km)")            
+                ax13.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
-                plt.subplot(234)
-
+                # plt.subplot(234)
+                ax21.plot(time_veco, n.angle(zppo[0,:]),".",color="blue")
                 for mi in range(n_models):
-                    plt.plot(time_vec, n.angle(models[mi]["zpp"][0,:]),alpha=0.5,color="gray")
+                    ax21.plot(time_vec, n.angle(models[mi]["zpp"][0,:]),alpha=0.5,color="gray")
 
 
-                plt.plot(time_vec, n.angle(zpp[0,:]),".",color="red")
-                plt.plot(time_vec, n.angle(model["zpp"][0,:]),color="black")                
+                ax21.plot(time_vec, n.angle(zpp[0,:]),".",color="red")
+                ax21.plot(time_vec, n.angle(model["zpp"][0,:]),color="black")                
 
-                plt.xlabel("Time (s)")
-                plt.ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
-                plt.title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                ax21.set_xlabel("Time (s)")
+                ax21.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
+                ax21.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
-                plt.subplot(235)
+                #plt.subplot(235)
                 for mi in range(n_models):
                     vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
-                    plt.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
+                    ax22.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
 
                 vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
                 vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
                 vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
-                plt.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
-                plt.xlabel("Time (s)")
-                plt.ylabel("Velocity (km/s)")            
-                plt.title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+                ax22.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
+                ax22.set_xlabel("Time (s)")
+                ax22.set_ylabel("Velocity (km/s)")            
+                ax22.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
-                plt.subplot(236)
+                #                plt.subplot(236)
 
                 for mi in range(n_models):
                     vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
@@ -509,7 +726,7 @@ class msis_trajectory:
                     acc_e=n.gradient(vel_e,1e-3)
                     acc_n=n.gradient(vel_n,1e-3)
                     acc_u=n.gradient(vel_u,1e-3)
-                    plt.plot(models[mi]["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="gray",alpha=0.5)
+                    ax23.plot(models[mi]["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="gray",alpha=0.5)
                 vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
                 vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
                 vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
@@ -517,15 +734,73 @@ class msis_trajectory:
                 acc_n=n.gradient(vel_n,1e-3)
                 acc_u=n.gradient(vel_u,1e-3)
 
-                plt.plot(model["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="black")
-                plt.xlabel("Time (s)")
-                plt.title("$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
-                plt.ylabel("Deceleration (km/s$^2$)")
-                plt.tight_layout()
-                plt.savefig("%sbest_fit.png"%(fname),dpi=150)
-                plt.close()
-    #            plt.show()
+                ax23.plot(model["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="black")
+                ax23.set_xlabel("Time (s)")
+                ax23.set_title("$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
+                ax23.set_ylabel("Deceleration (km/s$^2$)")
+
+
+                # null at 0.08
+                u_f, g_f=mc.get_beam_pattern_full()
+                ax31.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray",zorder=1)
+
+                ax31.plot(hex_lo,hex_mo,".",label="hex",color="blue",zorder=2)
+                ax31.plot(anemone_lo,anemone_mo,".",label="hex",color="blue",zorder=2)                                
+                ax31.plot(hex_l,hex_m,".",label="hex",color="orange",zorder=3)
+                ax31.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=4,s=4)                
+                ax31.set_aspect("equal")
+                om=n.linspace(0,2*n.pi,num=200)
+                ax31.set_xlabel("East-West (dcos)")
+                ax31.set_ylabel("North-South (dcos)")
+                # anemone aliasing
+                ax31.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")
+                # hexagon aliasing
+                ax31.plot(0.3*n.cos(om),0.31*n.sin(om),color="orange",label="hexagon unambiguous")
+                # tx main lobe
+                ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+                # L = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
+                # L*n.sin(elang)=n.arcsin(pos[0,2]/L)
+                #L0 = n.sqrt( vel_model[0,0]**2.0 + vel_model[0,1]**2.0 + vel_model[0,2]**2.0 )
+                #initial_elevation=180.0*n.arcsin(-vel_model[0,2]/L0)/n.pi
+                #ax31.set_title("el=%1.2f$^{\circ}$"%(initial_elevation))
+                ax31.set_xlim([-0.35,0.35])
+                ax31.set_ylim([-0.35,0.35])
+
+                ax32.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=2,s=4)
+                ax32.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray")
+                ax32.set_aspect("equal")
+                ax32.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")        
+                ax32.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+                ax32.plot(0.05*n.cos(om),0.05*n.sin(om),color="green",label="rcs region")                             
+                ax32.set_xlim([-0.11,0.11])
+                ax32.set_ylim([-0.11,0.11])
+                ax32.set_xlabel("East-West (dcos)")
+                ax32.set_ylabel("North-South (dcos)")                
+
+
+
+
+
+
+                ax33.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
+                ax33.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
+                ax33.set_xlabel("Time (s)")
+                ax33.set_ylabel("RCS (dBsm)")
+        
             
+                ax33.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
+                ax332 = ax33.twinx()
+                ax332.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
+                ax332.set_ylabel("SNR (dB)")
+                
+                plt.tight_layout()
+                if not mc.opts.interactive:
+                    plt.savefig("%sbest_fit.png"%(fname),dpi=150)
+                    plt.close()
+                    plt.clf()
+                else:
+                    plt.show()
+  
         h.close()
 
         h=h5py.File(fname,"a")
@@ -538,6 +813,16 @@ class msis_trajectory:
         if "msis_timevec" in h.keys():
             del h["msis_timevec"]
         h["msis_timevec"]=time_vec
+        if "msis_resid_std" in h.keys():
+            del h["msis_resid_std"]
+        h["msis_resid_std"]=n.array([e_std,n_std,u_std,a_std])
+
+        if "msis_rcs" in h.keys():
+            del(h["msis_rcs"])
+            
+        h["msis_rcs"]=rcs_est
+
+        
         h.close()
 
 if __name__ == "__main__":
@@ -545,13 +830,18 @@ if __name__ == "__main__":
     import glob
     import traceback
     test=False
+    if mc.opts.fname != None:
+        mt.fit_drag_model(fname=mc.opts.fname)
+        
     if test:
         fl=glob.glob("test_data/2*.h5")
         for fi in range(rank,len(fl),size):
             mt.fit_drag_model(fname=fl[fi])
     else:
         fl=glob.glob("%s/2*.h5"%(mc.data_path))
+        fl.sort()
         for fi in range(rank,len(fl),size):
+            print(fl[fi])
             try:
                 mt.fit_drag_model(fname=fl[fi])
             except:
