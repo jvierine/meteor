@@ -44,6 +44,16 @@ def od_file(fname="",n_samps=1):
         print("no fit found. ignoring %s"%(fname))
         h.close()
         return
+    if "do_orbit" not in h.keys():
+        print("no filtering info found, do filter_insteresting.py %s"%(fname))
+        h.close()
+        return
+    if h["do_orbit"][()] == False:
+        print("bad event, ignoring %s"%(fname))
+        h.close()
+        return
+        
+        
 
     kepler_out_frame = ["ICRS", "HeliocentricMeanEcliptic"]
     radiant_out_frame = ["GCRS", "GeocentricMeanEcliptic"]
