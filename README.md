@@ -24,8 +24,19 @@ simple_image.py -c config.ini
 msis_trajectory.py -c config.ini
 </code>
 
-### Determine orbital elements using Rebound
+### Collect fits to a file data_path/collect.h5
 
+<code>
+gather_results.py -c config.ini
+</code>
+
+### Based on data_path/collect.h5, determine good events with good fits
+
+<code>
+filter_interesting.py -c config.ini
+</code>
+
+### Determine orbital elements using Rebound
 <code>
 orbit_det.py -c config.ini
 </code>
