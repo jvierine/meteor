@@ -33,6 +33,7 @@ gidx = n.where( ((angles > angles_thresh[0]) & ( angles < angles_thresh[1])) &
                 (pl > pl_thresh) )[0]
 
 print(len(gidx))
+
 if True:
     plt.scatter(pl,rs[:,0],
                 c=vel)
