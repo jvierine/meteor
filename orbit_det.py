@@ -132,13 +132,18 @@ def od_file(fname="",n_samps=1):
         results_hat_dx["t"] = results_hat_dx["t"].sec    # astropy time delta, seconds since epoch
         keps_dx=results_hat_dx["kepler_HeliocentricMeanEcliptic"][:,-1,0]
         J[0:6,i]=(keps_dx-keps)/dx
+        
+    # x_kep = J x_obs
+    # pos, vel, ballistic coefficient
+    # J 6x7 (x,y,z,vx,vy,vz,bc)
+    # 
+    # x_obs \in R^{7x1}
+    # x_kep x_kep^T \in R^{6x6}
+    #
+    # \Sigma_kep = J \langle x_obs x_obs^T \rangle J^T = J \Sigma_obs J^T
     kep_cov=np.dot(np.dot(J,C),J.T)
 
-    # kep = J obs
-    # J 6x7
-    # obs 7x1
-    # kep kepT = 6x6
-    # J obs obsT JT
+
     
     print("kepcov")
     print(np.sqrt(np.diag(kep_cov)))
