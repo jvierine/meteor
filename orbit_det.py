@@ -13,6 +13,9 @@ Runs orbit determination
 
 - J2000 means heliocentric mean ecliptic for people working with meteors
 (even through it normally means ICRS)
+
+TBD, calculate linearized kepler covariance!!!
+
 """
 
 import argparse
@@ -23,6 +26,8 @@ import h5py
 from astropy.time import Time, TimeDelta
 import numpy as np
 import scipy.stats as st
+import glob
+import traceback
 
 import dasst
 import pyant
@@ -74,27 +79,46 @@ def od_file(fname="",n_samps=1):
     rot_mat = dasst.frames.enu_to_ecef(mc.coords["lat"], mc.coords["lon"], degrees=True)
     
     states=np.zeros([6,1])
-    n_samps=1
-    keps=np.zeros([6,n_samps])
-    for i in range(n_samps):
-        if n_samps == 1:
-            xhat2=np.copy(xhat)
-        else:
-            xhat2=np.copy(xhat)+np.random.multivariate_normal(np.zeros(7), C)
-            
-        states[:,0]=xhat2[0:6]
+    keps=np.zeros(6)
 
-        # rotate and translate to itrs (ecef)
-        states_ecef_hat = states[:,0].copy()
-        states_ecef_hat.shape = (6, 1)
+    states[:,0]=xhat[0:6]
+
+    # rotate and translate to itrs (ecef)
+    states_ecef_hat = states[:,0].copy()
+    states_ecef_hat.shape = (6, 1)
     
-        states_ecef_hat[:3, :] = rot_mat @ states[:3, :]
-        states_ecef_hat[:3, :] = states_ecef_hat[:3, :] + st_ecef[:, None]
-        states_ecef_hat[3:, :] = rot_mat @ states_ecef_hat[3:, :]
+    states_ecef_hat[:3, :] = rot_mat @ states[:3, :]
+    states_ecef_hat[:3, :] = states_ecef_hat[:3, :] + st_ecef[:, None]
+    states_ecef_hat[3:, :] = rot_mat @ states_ecef_hat[3:, :]
     
+    # orbit determination with rebound
+    results_hat = dasst.orbit_determination.rebound_od(
+        states_ecef_hat,
+        epoch,
+        kernel,  #
+        kepler_out_frame=kepler_out_frame,     # frame that you want orbit elements in
+        radiant_out_frame=radiant_out_frame,   # frame that you want orbit elements in
+        termination_check=True,                # do we stop propagation once at sun-earth hill sphere
+        dt=10.0,                               #
+        max_t=7 * 24 * 3600.0,                 #
+        settings=None,
+        progress_bar=False,
+    )
+    results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
+    print(results_hat["t"][-1])
+    print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
+    print("Kepler")
+    keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
+
+    # linearized error calculations
+    dx=100
+    J=np.zeros([6,7])
+    for i in range(6):
+        states_ecef_hat_dx=np.copy(states_ecef_hat)
+        states_ecef_hat_dx[i]+=dx
         # orbit determination with rebound
-        results_hat = dasst.orbit_determination.rebound_od(
-            states_ecef_hat,
+        results_hat_dx = dasst.orbit_determination.rebound_od(
+            states_ecef_hat_dx,
             epoch,
             kernel,  #
             kepler_out_frame=kepler_out_frame,     # frame that you want orbit elements in
@@ -105,25 +129,31 @@ def od_file(fname="",n_samps=1):
             settings=None,
             progress_bar=False,
         )
-        results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
-        print(results_hat["t"][-1])
-        print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
-        print("Kepler")
-        keps[0:6,i]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
-        
-        #    for key in results_hat:
- #       print(key)
+        results_hat_dx["t"] = results_hat_dx["t"].sec    # astropy time delta, seconds since epoch
+        keps_dx=results_hat_dx["kepler_HeliocentricMeanEcliptic"][:,-1,0]
+        J[0:6,i]=(keps_dx-keps)/dx
+    kep_cov=np.dot(np.dot(J,C),J.T)
 
- #df_chain = pd.DataFrame(kepler.T, columns=["a", "e", "inc", "omega", "Omega", "nu"])
+    # kep = J obs
+    # J 6x7
+    # obs 7x1
+    # kep kepT = 6x6
+    # J obs obsT JT
+    
+    print("kepcov")
+    print(np.sqrt(np.diag(kep_cov)))
+
     h.close()
     h=h5py.File(fname,"a")
     if "kepler" in h.keys():
         del h["kepler"]
     h["kepler"]=keps
+    if "kepler_cov" in h.keys():
+        del h["kepler_cov"]    
+    h["kepler_cov"]=kep_cov
     h.close()
 
 if __name__ == "__main__":
-    import glob
 
     fl=glob.glob("%s/2*.h5"%(mc.data_path))
     fl.sort()
