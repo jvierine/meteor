@@ -31,8 +31,8 @@ def plot_orbits(keps):
                    omega=keps[i,3],
                    Omega=keps[i,4],
                    anom=nu)
-        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.5)
-        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.5)
+        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.1)
+        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.1)
 #        ax11.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
  #       ax12.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
 
