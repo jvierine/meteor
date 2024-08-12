@@ -24,7 +24,7 @@ def get_results(dirname):
     for fi in range(len(fl)):
         f=fl[fi]
         h=h5py.File(f,"r")
-        if "msis_rcs" in h.keys():
+        if "msis_rcs" in h.keys() and "msis_pos_u" in h.keys():
             print(f)
             # best fit model
             pos_e=h["msis_pos_e"][()]
