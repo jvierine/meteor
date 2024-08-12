@@ -13,7 +13,7 @@ import scipy.interpolate as interp
 import os
 import scipy.optimize as so
 import scipy.constants as c
-from sklearn.cluster import DBSCAN
+
 
 import fastecef2h
 import jcoord
@@ -404,7 +404,7 @@ class msis_trajectory:
             h.close()
             return
 
-        ignore_analyzed=False
+        ignore_analyzed=True
         if ignore_analyzed:
             if "msis_xhat" in h.keys():
                 print("%s already analyzed"%(fname))
