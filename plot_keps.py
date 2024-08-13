@@ -8,6 +8,7 @@ import os
 import scipy.constants as c
 import sys
 
+import kep2cart
 import pyorb
 
 def plot_orbits(keps):
@@ -142,7 +143,8 @@ a=0.2
 
 
 plt.subplot(231)
-plt.scatter(q,keps[:,1],c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(q,keps[:,1],c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
+plt.title("Color=inclination")
 plt.colorbar()
 plt.ylabel("Eccentricity $e$")
 plt.xlabel("Perihelion $q$ (AU)")
@@ -153,7 +155,7 @@ plt.scatter([1.36*(1-0.8898)],[0.8898],color="blue",label="3200 Phaeton")
 # qphaeton=1.36*(1-0.8898)
 
 plt.subplot(232)
-plt.scatter(keps[:,1],keps[:,2],c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(keps[:,1],keps[:,2],c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
 plt.colorbar()
 plt.scatter([0.89],[23.7],color="red",label="IAU (photo)")
 plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")
@@ -161,7 +163,7 @@ plt.xlabel("Eccentricity $e$")
 plt.ylabel("Inclination $i$ (deg)")
 
 plt.subplot(233)
-plt.scatter(keps[:,1],keps[:,3],c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(keps[:,1],keps[:,3],c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
 plt.colorbar()
 plt.scatter([0.89],[324.4],color="red",label="IAU (photo)")
 plt.scatter([0.8898],[322.19],color="blue",label="3200 Phaeton")
@@ -171,7 +173,7 @@ plt.ylabel("Argument of perioapsis $\omega$ (deg)")
 #plt.ylabel("LoAN $\Omega$ (deg)")
 
 plt.subplot(234)
-plt.scatter(keps[:,2],q,c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(keps[:,2],q,c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
 plt.colorbar()
 plt.scatter([23.7],[1.36*(1-0.89)],color="red",label="IAU (photo)")
 plt.scatter([22.24],[1.36*(1-0.8898)],color="blue",label="3200 Phaeton")
@@ -182,26 +184,100 @@ plt.ylabel("Perihelion $q$ (AU)")
 plt.xlabel("Inclination $i$ (deg)")
 
 plt.subplot(235)
-plt.scatter(keps[:,5],q,c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(keps[:,5],q,c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
 plt.ylabel("Perihelion $q$ (AU)")
 plt.xlabel(r"True anomaly $\nu$ (deg)")
 plt.colorbar()
 plt.subplot(236)
-plt.scatter(keps[:,4],q,c=vels,s=0.1,cmap="turbo",alpha=a)
+plt.scatter(keps[:,4],q,c=keps[:,2],s=0.1,cmap="turbo",alpha=a)
 plt.ylabel("Perihelion $q$ (AU)")
 plt.xlabel("LoAN $\Omega$ (deg)")
 plt.colorbar()
 plt.tight_layout()
 
-
+def on_press(event):
+    print('press', event.key)
+    sys.stdout.flush()
+    if event.key == '1':
+        ecc=event.xdata
+        qc=event.ydata
+        idx=n.where( (n.abs(keps[:,1]-ecc) < 0.05) & (n.abs(q-qc)<0.05 ))[0]
+        kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '4':
+        ic=event.xdata
+        qc=event.ydata
+        print(ic,qc)
+        idx=n.where( (n.abs(keps[:,2]-ic) < 2) & (n.abs(q-qc)<0.05 ))[0]
+        kep2cart.plot_orbits(keps[idx,:])        
+    
+        
 def on_click(event):
     ecc=event.xdata
     inc=event.ydata
     print(ecc,inc)
     idx=n.where( (n.abs(keps[:,1]-ecc) < 0.05) & (n.abs(keps[:,2]-inc)<2 ))[0]
-    plot_orbits(keps[idx,:])
+    kep2cart.plot_orbits(keps[idx,:])
 plt.connect('button_press_event',on_click)
+plt.connect('key_press_event',on_press)
 
+plt.show()
+
+
+
+plt.subplot(231)
+plt.scatter(q,keps[:,1],c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.title("Color=LoAN")
+plt.colorbar()
+plt.ylabel("Eccentricity $e$")
+plt.xlabel("Perihelion $q$ (AU)")
+plt.scatter([1.36*(1-0.89)],[0.89],color="red",label="IAU (photo)")
+plt.scatter([1.36*(1-0.8898)],[0.8898],color="blue",label="3200 Phaeton")
+#q=keps[:,0]*(1-keps[:,1])/c.au                                                                                                                                                     
+# qiau=1.36*(1-0.89)                                                                                                                                                                
+# qphaeton=1.36*(1-0.8898)                                                                                                                                                          
+
+plt.subplot(232)
+plt.scatter(keps[:,1],keps[:,2],c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.colorbar()
+plt.scatter([0.89],[23.7],color="red",label="IAU (photo)")
+plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")
+plt.xlabel("Eccentricity $e$")
+plt.ylabel("Inclination $i$ (deg)")
+
+plt.subplot(233)
+plt.scatter(keps[:,1],keps[:,3],c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.colorbar()
+plt.scatter([0.89],[324.4],color="red",label="IAU (photo)")
+plt.scatter([0.8898],[322.19],color="blue",label="3200 Phaeton")
+
+plt.xlabel("Eccentricity $e$")
+plt.ylabel("Argument of perioapsis $\omega$ (deg)")
+#plt.ylabel("LoAN $\Omega$ (deg)")                                                                                                                                                  
+
+plt.subplot(234)
+plt.scatter(keps[:,2],q,c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.colorbar()
+plt.scatter([23.7],[1.36*(1-0.89)],color="red",label="IAU (photo)")
+plt.scatter([22.24],[1.36*(1-0.8898)],color="blue",label="3200 Phaeton")
+
+#plt.scatter([0.89],[23.7],color="red",label="IAU (photo)")                                                                                                                         
+#plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")                                                                                                                     
+plt.ylabel("Perihelion $q$ (AU)")
+plt.xlabel("Inclination $i$ (deg)")
+
+plt.subplot(235)
+plt.scatter(keps[:,5],q,c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.ylabel("Perihelion $q$ (AU)")
+plt.xlabel(r"True anomaly $\nu$ (deg)")
+plt.colorbar()
+plt.subplot(236)
+plt.scatter(keps[:,4],q,c=keps[:,4],s=0.1,cmap="turbo",alpha=a)
+plt.ylabel("Perihelion $q$ (AU)")
+plt.xlabel("LoAN $\Omega$ (deg)")
+plt.colorbar()
+plt.tight_layout()
+plt.connect('button_press_event',on_click)
+plt.connect('key_press_event',on_press)
 plt.show()
 
 
