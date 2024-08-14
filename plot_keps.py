@@ -2,7 +2,7 @@ import glob
 import matplotlib.pyplot as plt
 import h5py
 import numpy as n
-import radiant_calc as rc
+#import radiant_calc as rc
 import maarsy_config as mc
 import os
 import scipy.constants as c
@@ -59,7 +59,7 @@ def plot_orbits(keps):
     plt.show()
                
 
-from sklearn.cluster import DBSCAN
+#from sklearn.cluster import DBSCAN
 
 dirnames=sys.argv[1].split(",")
 if len(dirnames) == 0:
@@ -229,13 +229,15 @@ def inc():
     plt.show()
 
 
+plt.style.use('dark_background')
 
 plt.subplot(231)
-plt.scatter(q,keps[:,1],c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
-plt.title("Color=LoAN")
-#plt.colorbar()
-plt.ylabel("Eccentricity $e$")
-plt.xlabel("Perihelion $q$ (AU)")
+plt.scatter(keps[:,4],keps[:,2],c=q,s=0.1,vmin=0,vmax=1.1,cmap="turbo",alpha=a)
+#plt.title("Color=LoAN")
+cb=plt.colorbar()
+cb.set_label("Perihelion (AU)")
+plt.ylabel("Inclination $i$ (deg)")
+plt.xlabel("Longitude of Ascending Node $\Omega$ (deg)")
 plt.scatter([1.36*(1-0.89)],[0.89],color="red",label="IAU (photo)")
 plt.scatter([1.36*(1-0.8898)],[0.8898],color="blue",label="3200 Phaeton")
 #q=keps[:,0]*(1-keps[:,1])/c.au                                                                                                                                                     
@@ -244,15 +246,18 @@ plt.scatter([1.36*(1-0.8898)],[0.8898],color="blue",label="3200 Phaeton")
 
 plt.subplot(232)
 plt.scatter(keps[:,1],keps[:,2],c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
-#plt.colorbar()
+cb=plt.colorbar()
+cb.set_label("Node (deg)")
 plt.scatter([0.89],[23.7],color="red",label="IAU (photo)")
 plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")
 plt.xlabel("Eccentricity $e$")
+plt.xlim([0,1.1])
 plt.ylabel("Inclination $i$ (deg)")
 
 plt.subplot(233)
 plt.scatter(keps[:,1],keps[:,3],c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
 #plt.colorbar()
+plt.xlim([0,1.1])
 plt.scatter([0.89],[324.4],color="red",label="IAU (photo)")
 plt.scatter([0.8898],[322.19],color="blue",label="3200 Phaeton")
 
@@ -270,15 +275,17 @@ plt.scatter([22.24],[1.36*(1-0.8898)],color="blue",label="3200 Phaeton")
 #plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")                                                                                                                     
 plt.ylabel("Perihelion $q$ (AU)")
 plt.xlabel("Inclination $i$ (deg)")
+plt.ylim([0,1.1])
 
 plt.subplot(235)
-plt.scatter(keps[:,5],q,c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
-plt.ylabel("Perihelion $q$ (AU)")
+plt.scatter(keps[:,5],keps[:,2],c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
+plt.ylabel("Inclination (deg)")
 plt.xlabel(r"True anomaly $\nu$ (deg)")
 #plt.colorbar()
 plt.subplot(236)
 plt.scatter(keps[:,4],q,c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
 plt.ylabel("Perihelion $q$ (AU)")
+plt.ylim([0,1.1])
 plt.xlabel("LoAN $\Omega$ (deg)")
 #plt.colorbar()
 plt.tight_layout()
