@@ -1,5 +1,6 @@
 import glob
 import matplotlib.pyplot as plt
+plt.style.use('dark_background')
 import h5py
 import numpy as n
 #import radiant_calc as rc
