@@ -2,7 +2,7 @@ import glob
 import matplotlib.pyplot as plt
 import h5py
 import numpy as n
-import radiant_calc as rc
+
 
 import maarsy_config as mc
 import os
@@ -43,8 +43,9 @@ for fi in range(len(fl)):
                     kep_std.append(n.sqrt(n.diag(h["kepler_cov"][()])))
                 else:
                     kep_std.append(n.array([0,0,0,0,0,0]))
-
-                fn.append(f)
+                    
+                #            fns.append(n.bytes_(f))
+                fn.append(n.bytes_(f))
                 pos_e=h["msis_pos_e"][()]
                 pos_n=h["msis_pos_n"][()]
                 pos_u=h["msis_pos_u"][()]

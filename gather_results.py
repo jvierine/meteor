@@ -52,7 +52,7 @@ def get_results(dirname):
             vels.append(vel)
             vel_stds.append(vel_std)
             t0s.append(h["t0"][()])
-            fns.append(f)
+            fns.append(n.bytes_(f))
             path_lengths.append(path_length)
 #            dcoss.append(dcos)
         else:
@@ -67,6 +67,7 @@ def get_results(dirname):
     vels=n.array(vels)
     vel_stds=n.array(vel_stds)
     t0s=n.array(t0s)
+    fns=n.array(fns)
     
     ho=h5py.File("%s/collect.h5"%(dirname),"w")
     ho["t0"]=t0s
