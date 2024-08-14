@@ -39,12 +39,12 @@ def plot_orbits(keps):
     ax12.set_xlim([-6,6])
     ax12.set_ylim([-6,6])
 
-    sp=ax11.scatter([0,0,0],[0,0,0],c=[0,180,110],cmap="turbo")
+    sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
  #   cb=plt.colorbar(sp,ax=ax11)
   #  cb.set_label("Inclination (deg)")
-    sp=ax12.scatter([0,0,0],[0,0,0],c=[0,180,110],cmap="turbo")
+    sp=ax12.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
     cb=plt.colorbar(sp,ax=ax12)
-    cb.set_label("Inclination (deg)")    
+    cb.set_label("Longitude of Ascending Node (deg)")    
     
     for i in range(keps.shape[0]):
         cartesian=kep2cart(keps[i,:])
