@@ -1,5 +1,6 @@
 import glob
 import matplotlib.pyplot as plt
+plt.style.use('dark_background')
 import h5py
 import numpy as n
 import radiant_calc as rc
@@ -272,8 +273,8 @@ plt.ylabel("Perihelion $q$ (AU)")
 plt.xlabel("Inclination $i$ (deg)")
 
 plt.subplot(235)
-plt.scatter(keps[:,5],q,c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
-plt.ylabel("Perihelion $q$ (AU)")
+plt.scatter(keps[:,5],keps[:,2],c=keps[:,4],s=0.1,cmap="hsv",alpha=a)
+plt.ylabel("AoP $\omega$ (deg)")
 plt.xlabel(r"True anomaly $\nu$ (deg)")
 #plt.colorbar()
 plt.subplot(236)
