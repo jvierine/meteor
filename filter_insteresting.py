@@ -34,7 +34,7 @@ gidx = n.where( ((angles > angles_thresh[0]) & ( angles < angles_thresh[1])) &
 
 print(len(gidx))
 
-if True:
+if False:
     plt.scatter(pl,rs[:,0],
                 c=vel)
     plt.colorbar()
@@ -69,12 +69,15 @@ if True:
     plt.show()
 
 # show interstellar candidates
-if True:
+if False:
     idx=n.where( (pl[gidx] > 5e3) & (vel[gidx]>72) )[0]
     print(idx)
     for i in gidx[idx]:
-        os.system("feh -FdZ %sbest_fit.png"%(fn[i].decode("utf-8")))
-exit(0)
+        try:
+            os.system("feh -FdZ %sbest_fit.png"%(fn[i].decode("utf-8")))
+        except:
+            pass
+#exit(0)
 for i in range(len(fn)):
     fname=fn[i].decode("utf-8")
     ho=h5py.File(fname,"a")
@@ -87,13 +90,5 @@ for i in range(len(fn)):
         ho["do_orbit"]=False
         print("bad %s"%(fname))
     ho.close()
-exit(0)
-
-if False:
-    idx=n.where( (pl > 2e3) & (n.abs(angles)<0.2) )[0]
-    print(idx)
-    for i in idx:
-        os.system("feh -FdZ %sbest_fit.png"%(fn[i].decode("utf-8")))
-
 
 

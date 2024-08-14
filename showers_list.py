@@ -1,5 +1,67 @@
 import numpy as n
 
+class iau_showers:
+    def __init__(self):
+        f=open("streamestablisheddata.txt","r")
+        for i in range(73):
+            f.readline()
+        ls = f.readlines()
+        name = []
+        code = []        
+        a = []
+        q = []
+        e = []
+        om = []
+        Om = []
+        inc = []        
+        
+        for l in ls:
+            p=l.split("|")
+#            print(p[25])
+ #           print(p[25].find("Brown"))
+ 
+            if p[25].find("Brown") > 0 or p[25].find("Jenniskens") > 0:
+                print("%s %s a %s q %s e %s om %s Om %s inc %s"%(p[3],p[4],p[13],p[14],p[15],p[16],p[17],p[18]))
+                name.append(p[4])
+                code.append(p[3])
+                try:
+                    a.append(float(p[13].strip(r'"')))
+                except:
+                    a.append(n.nan)
+                try:
+                    q.append(float(p[14].strip(r'"')))
+                except:
+                    q.append(n.nan)
+                try:
+                    e.append(float(p[15].strip(r'"')))
+                except:
+                    e.append(n.nan)
+                try:
+                    om.append(float(p[16].strip(r'"')))
+                except:
+                    om.append(n.nan)
+                try:
+                    Om.append(float(p[17].strip(r'"')))
+                except:
+                    Om.append(n.nan)
+                try:
+                    inc.append(float(p[18].strip(r'"')))
+                except:
+                    inc.append(n.nan)
+        a=n.array(a)
+        q=n.array(q)
+        e=n.array(e)
+        om=n.array(om)
+        Om=n.array(Om)
+        inc=n.array(inc)
+        idx=n.argsort(Om)
+        for i in idx:
+            print("%s %s a %1.2f e %1.2f q %1.2f i %1.1f om %1.1f Om %1.1f"%(code[i],name[i],a[i],e[i],q[i],inc[i],om[i],Om[i]))
+
+
+
+        f.close()
+
 
 showers=[
     {"short_name":"NOO",
@@ -47,6 +109,9 @@ showers=[
      }
 ]
 
+
+if __name__ == "__main__":
+    s=iau_showers()
 
 #ax1.axvline(261.0,label="Brown et.al., 2010",color="C2") # Brown et.al., 2010
  #   ax1.axvline(262.0,label="Jenniskens et.al., 2016",color="C3") # Jenniskens 2016

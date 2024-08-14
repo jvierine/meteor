@@ -1,0 +1,168 @@
+import matplotlib.pyplot as plt
+#plt.style.use('dark_background')
+import pyorb
+import numpy as n
+from matplotlib.patches import Rectangle
+from matplotlib.collections import PatchCollection
+
+import matplotlib.animation as animation
+import stuffr
+
+orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
+orb.allocate(200)
+nu=n.linspace(0,360,num=200)
+
+def kep2cart(kep):
+    orb.update(a=kep[0],
+               e=kep[1],
+               i=kep[2],
+               omega=kep[3],
+               Omega=kep[4],
+               anom=nu)
+    return(orb.cartesian)
+    
+def plot_orbits(keps):
+    # JPL Approximate positions of planets
+    planets=[
+        {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
+        {"name":"Venus","kep":[0.72*pyorb.AU, 0.007, 3.4, 131.6, 76.68, 0]},
+        {"name":"Earth","kep":[1.0*pyorb.AU, 0.0167, 0, 102.94, 0, 0]},
+        {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
+        {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
+        ]
+
+    cm=plt.colormaps["turbo"]
+    
+    fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
+    ax11.set_xlim([-6,6])
+    ax11.set_ylim([-6,6])
+    ax12.set_xlim([-6,6])
+    ax12.set_ylim([-6,6])
+    
+    for i in range(keps.shape[0]):
+        cartesian=kep2cart(keps[i,:])
+        color=cm(keps[i,4]/360.0)
+        ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=0.1)
+        ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color=color,alpha=0.1)
+
+    for i in range(len(planets)):
+        pkeps=planets[i]["kep"]
+        orb.update(a=pkeps[0],
+                   e=pkeps[1],
+                   i=pkeps[2],
+                   omega=pkeps[3],
+                   Omega=pkeps[4],
+                   anom=nu)
+        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.4)
+        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.4)
+        
+
+    ax11.set_aspect("equal")
+    ax11.set_xlabel("x (AU)")
+    ax11.set_ylabel("y (AU)")    
+    ax12.set_aspect("equal")
+    ax12.set_xlabel("x (AU)")
+    ax12.set_ylabel("z (AU)")    
+    
+    plt.show()
+
+
+
+def animate_orbits(keps,t0):
+    tidx = n.argsort(t0)
+    
+    # JPL Approximate positions of planets
+    planets=[
+        {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
+        {"name":"Venus","kep":[0.72*pyorb.AU, 0.007, 3.4, 131.6, 76.68, 0]},
+        {"name":"Earth","kep":[1.0*pyorb.AU, 0.0167, 0, 102.94, 0, 0]},
+        {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
+        {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
+        ]
+
+    #    cartesian=kep2cart(keps[tidx[0],:])
+    #plt.style.use('dark_background')
+    fig,ax11=plt.subplots(1,1,figsize=(9,9))
+    fig.patch.set_visible(False)
+    #ax11.set_facecolor("black")
+    #fig.patch.set_facecolor("black")
+    #    for i in range(keps.shape[0]):
+
+    # Loop over data points; create box from errors at each point
+    #bb = [Rectangle(([-10], [-10]), [20], [20])]
+    #pc = PatchCollection(bb, facecolor="black",edgecolor=None)
+
+    # Add collection to Axes
+    #ax11.add_collection(pc)
+    
+#    ax11.set_title("MAARSY Meteor Head Orbits")
+    ax11.set_title("MAARSY Meteor Head\n%s"%(stuffr.unix2datestr(t0[0])))
+    cm = plt.colormaps["turbo"]
+    n_hist = 20
+    n_frames=len(tidx)-n_hist
+#    n_frames=100#len(tidx)-n_hist
+    alphas=n.linspace(0,1,num=n_hist)
+    l0s=[]
+ #   l1s=[]
+    for i in range(n_hist):
+        cartesian=kep2cart(keps[tidx[i],:])
+        l0s.append(ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=cm(keps[tidx[i],2]/180.0),alpha=alphas[i])[0])
+#        l1s.append(ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color="black",alpha=alphas[i])[0])
+
+    for i in range(len(planets)):
+        pkeps=planets[i]["kep"]
+        orb.update(a=pkeps[0],
+                   e=pkeps[1],
+                   i=pkeps[2],
+                   omega=pkeps[3],
+                   Omega=pkeps[4],
+                   anom=nu)
+        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.4)
+  #      ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="red",alpha=1.0)
+
+    ax11.set_aspect("equal")
+    ax11.set_xlabel("x (AU)")
+    ax11.set_ylabel("y (AU)")
+    ax11.set_xlim([-6,6])
+    ax11.set_axis_off()
+    ax11.set_ylim([-6,6])
+    fig.tight_layout()
+  #  ax12.set_aspect("equal")
+   # ax12.set_xlabel("x (AU)")
+  #  ax12.set_ylabel("z (AU)")
+   # ax12.set_xlim([-6,6])
+   # ax12.set_ylim([-6,6])        
+
+    def update(frame):
+        for i in range(n_hist):
+            cartesian=kep2cart(keps[tidx[frame+i],:])
+            #            l0s.append(ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color="black",alpha=alphas[i])[0])
+            #       l1s.append(ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color="black",alpha=alphas[i])[0])
+            
+            #      cartesian=kep2cart(keps[tidx[frame],:])
+            l0s[i].set_xdata(cartesian[0,:]/pyorb.AU)
+            l0s[i].set_ydata(cartesian[1,:]/pyorb.AU)
+            ax11.set_title("MAARSY Meteor Head\n%s"%(stuffr.unix2datestr(t0[frame+i])))
+            #            if keps[tidx[frame+i],2] > 90:
+            l0s[i].set_color(cm(keps[tidx[frame+i],2]/180.0))
+ #           else:
+  #              l0s[i].set_color("blue")                
+    #        l1s[i].set_xdata(cartesian[0,:]/pyorb.AU)
+     #       l1s[i].set_ydata(cartesian[2,:]/pyorb.AU)
+        return(l0s)#,l1s)
+    
+#    for k in range(10):
+ #       print(k)
+  #      plt.show()
+   #     update(i)
+    
+    ani=animation.FuncAnimation(fig=fig, func=update, frames=n_frames, interval=10)
+#    ani.save(
+ #       "circle_anim.mov",
+  #      codec="png",
+   #     dpi=100,
+    #    bitrate=-1,
+     #   savefig_kwargs={"transparent": True, "facecolor": "black"},
+    #)
+    plt.show()
+    
