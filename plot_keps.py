@@ -12,55 +12,7 @@ import sys
 import kep2cart
 import pyorb
 
-def plot_orbits(keps):
-    # JPL Approximate positions of planets
-    planets=[
-        {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
-        {"name":"Venus","kep":[0.72*pyorb.AU, 0.007, 3.4, 131.6, 76.68, 0]},
-        {"name":"Earth","kep":[1.0*pyorb.AU, 0.0167, 0, 102.94, 0, 0]},
-        {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
-        {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
-        ]
-    
-    orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
-    orb.allocate(200)
-    nu=n.linspace(0,360,num=200)
-    fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
-    for i in range(keps.shape[0]):
-        orb.update(a=keps[i,0],
-                   e=keps[i,1],
-                   i=keps[i,2],
-                   omega=keps[i,3],
-                   Omega=keps[i,4],
-                   anom=nu)
-        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.1)
-        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.1)
-#        ax11.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
- #       ax12.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
 
-    for i in range(len(planets)):
-        pkeps=planets[i]["kep"]
-        orb.update(a=pkeps[0],
-                   e=pkeps[1],
-                   i=pkeps[2],
-                   omega=pkeps[3],
-                   Omega=pkeps[4],
-                   anom=nu)
-        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="red",alpha=1.0)
-        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="red",alpha=1.0)
-        
-
-    ax11.set_aspect("equal")
-    ax11.set_xlabel("x (AU)")
-    ax11.set_ylabel("y (AU)")    
-    ax12.set_aspect("equal")
-    ax12.set_xlabel("x (AU)")
-    ax12.set_ylabel("z (AU)")    
-    
-    plt.show()
-               
-
-#from sklearn.cluster import DBSCAN
 
 dirnames=sys.argv[1].split(",")
 if len(dirnames) == 0:
@@ -111,7 +63,6 @@ path_length=path_length[gidx]
 q=q[gidx]
 
 
-#plot_orbits(keps[0:10,:])
 
 if False:
     # vel, h0, inclination!!!
@@ -146,15 +97,20 @@ def on_press(event):
     print('press', event.key)
     sys.stdout.flush()
     if event.key == '1':
-        ecc=event.xdata
-        qc=event.ydata
-        idx=n.where( (n.abs(keps[:,1]-ecc) < 0.05) & (n.abs(q-qc)<0.05 ))[0]
+        node=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
         kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '7':
+        node=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
+        kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)        
     if event.key == '4':
         ic=event.xdata
         qc=event.ydata
         print(ic,qc)
-        idx=n.where( (n.abs(keps[:,2]-ic) < 2) & (n.abs(q-qc)<0.05 ))[0]
+        idx=n.where( (n.abs(keps[:,2]-ic) < 2) & (n.abs(q-qc)<0.1 ))[0]
         kep2cart.plot_orbits(keps[idx,:])
     if event.key == '3':
         ec=event.xdata
@@ -167,7 +123,7 @@ def on_click(event):
     ecc=event.xdata
     inc=event.ydata
     print(ecc,inc)
-    idx=n.where( (n.abs(keps[:,1]-ecc) < 0.05) & (n.abs(keps[:,2]-inc)<2 ))[0]
+    idx=n.where( (n.abs(keps[:,1]-ecc) < 0.1) & (n.abs(keps[:,2]-inc)<2 ))[0]
     kep2cart.plot_orbits(keps[idx,:])
 
 def inc():
@@ -231,7 +187,7 @@ def inc():
 
 
 plt.style.use('dark_background')
-
+plt.figure(figsize=(13,10))
 plt.subplot(231)
 plt.scatter(keps[:,4],keps[:,2],c=q,s=0.1,vmin=0,vmax=1.1,cmap="turbo",alpha=a)
 #plt.title("Color=LoAN")
