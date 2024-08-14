@@ -31,7 +31,7 @@ def plot_orbits(keps):
         {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
         ]
 
-    cm=plt.colormaps["turbo"]
+    cm=plt.colormaps["hsv"]
     
     fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
     ax11.set_xlim([-6,6])
