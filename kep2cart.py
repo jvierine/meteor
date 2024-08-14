@@ -81,11 +81,11 @@ def animate_orbits(keps,t0):
         ]
 
     #    cartesian=kep2cart(keps[tidx[0],:])
-    #plt.style.use('dark_background')
-    fig,ax11=plt.subplots(1,1,figsize=(9,9))
-    fig.patch.set_visible(False)
-    #ax11.set_facecolor("black")
-    #fig.patch.set_facecolor("black")
+    plt.style.use('dark_background')
+    fig,ax11=plt.subplots(1,1,figsize=(10,9))
+#    fig.patch.set_visible(False)
+    ax11.set_facecolor("black")
+    fig.patch.set_facecolor("black")
     #    for i in range(keps.shape[0]):
 
     # Loop over data points; create box from errors at each point
@@ -94,9 +94,11 @@ def animate_orbits(keps,t0):
 
     # Add collection to Axes
     #ax11.add_collection(pc)
-    
+    sp=ax11.scatter([0,0,0],[0,0,0],c=[0,180,110],cmap="turbo")
+    cb=plt.colorbar(sp,ax=ax11)
+    cb.set_label("Inclination (deg)")
 #    ax11.set_title("MAARSY Meteor Head Orbits")
-    ax11.set_title("MAARSY Meteor Head\n%s"%(stuffr.unix2datestr(t0[0])))
+    ax11.set_title("MAARSY Meteor Head Orbits\n%s"%(stuffr.unix2datestr(t0[0])))
     cm = plt.colormaps["turbo"]
     n_hist = 20
     n_frames=len(tidx)-n_hist
@@ -117,7 +119,7 @@ def animate_orbits(keps,t0):
                    omega=pkeps[3],
                    Omega=pkeps[4],
                    anom=nu)
-        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.4)
+        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="white",alpha=0.4)
   #      ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="red",alpha=1.0)
 
     ax11.set_aspect("equal")
@@ -142,7 +144,7 @@ def animate_orbits(keps,t0):
             #      cartesian=kep2cart(keps[tidx[frame],:])
             l0s[i].set_xdata(cartesian[0,:]/pyorb.AU)
             l0s[i].set_ydata(cartesian[1,:]/pyorb.AU)
-            ax11.set_title("MAARSY Meteor Head\n%s"%(stuffr.unix2datestr(t0[frame+i])))
+            ax11.set_title("MAARSY Meteor Head Orbits\n%s"%(stuffr.unix2datestr(t0[frame+i])))
             #            if keps[tidx[frame+i],2] > 90:
             l0s[i].set_color(cm(keps[tidx[frame+i],2]/180.0))
  #           else:
@@ -156,13 +158,77 @@ def animate_orbits(keps,t0):
   #      plt.show()
    #     update(i)
     
-    ani=animation.FuncAnimation(fig=fig, func=update, frames=n_frames, interval=10)
-#    ani.save(
- #       "circle_anim.mov",
-  #      codec="png",
-   #     dpi=100,
-    #    bitrate=-1,
-     #   savefig_kwargs={"transparent": True, "facecolor": "black"},
-    #)
+    ani=animation.FuncAnimation(fig=fig, func=update, frames=n_frames, interval=20)
+    ani.save(
+        "circle_anim.mov",
+        codec="png",
+        dpi=100,
+        bitrate=-1
+#        savefig_kwargs={"transparent": True, "facecolor": "black"},
+    )
     plt.show()
+
+
+def animate_orbits2(keps,t0):
+    tidx = n.argsort(t0)
+    n_hist=20
+    
+    # JPL Approximate positions of planets
+    planets=[
+        {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
+        {"name":"Venus","kep":[0.72*pyorb.AU, 0.007, 3.4, 131.6, 76.68, 0]},
+        {"name":"Earth","kep":[1.0*pyorb.AU, 0.0167, 0, 102.94, 0, 0]},
+        {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
+        {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
+        ]
+
+    #    cartesian=kep2cart(keps[tidx[0],:])
+    plt.style.use('dark_background')
+
+    n_frames=len(tidx)-n_hist
+    for frame in range(n_frames):
+        
+        fig,ax11=plt.subplots(1,1,figsize=(9,9))
+#        fig.patch.set_visible(False)
+        ax11.set_facecolor("black")
+        fig.patch.set_facecolor("black")
+        #    for i in range(keps.shape[0]):
+        
+        # Loop over data points; create box from errors at each point
+        #bb = [Rectangle(([-10], [-10]), [20], [20])]
+        #pc = PatchCollection(bb, facecolor="black",edgecolor=None)
+        
+        # Add collection to Axes
+        #ax11.add_collection(pc)
+        
+        #    ax11.set_title("MAARSY Meteor Head Orbits")
+        ax11.set_title("MAARSY Meteor Head Orbits\n%s"%(stuffr.unix2datestr(t0[frame+n_hist])))
+        cm = plt.colormaps["turbo"]
+
+        #    n_frames=100#len(tidx)-n_hist
+        alphas=n.linspace(0,1,num=n_hist)
+        l0s=[]
+        #   l1s=[]
+        for i in range(n_hist):
+            cartesian=kep2cart(keps[tidx[frame+i],:])
+            l0s.append(ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=cm(keps[tidx[frame+i],2]/180.0),alpha=alphas[i])[0])
+
+        for i in range(len(planets)):
+            pkeps=planets[i]["kep"]
+            orb.update(a=pkeps[0],
+                       e=pkeps[1],
+                       i=pkeps[2],
+                       omega=pkeps[3],
+                       Omega=pkeps[4],
+                       anom=nu)
+            ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="white",alpha=0.4)
+            
+        ax11.set_aspect("equal")
+        ax11.set_xlabel("x (AU)")
+        ax11.set_ylabel("y (AU)")
+        ax11.set_xlim([-6,6])
+        ax11.set_axis_off()
+        ax11.set_ylim([-6,6])
+        fig.tight_layout()
+        plt.show()
     
