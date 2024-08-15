@@ -2,11 +2,12 @@ import glob
 import matplotlib.pyplot as plt
 import h5py
 import numpy as n
-import radiant_calc as rc
+
 import maarsy_config as mc
 import os
 import scipy.constants as c
 import sys
+import kep2cart
 
 from sklearn.manifold import TSNE
 
@@ -63,74 +64,81 @@ eno=n.copy(keps[:,1])
 ino=n.copy(keps[:,2]) ; ino=ino/180.0
 omno=n.copy(keps[:,3]) ; omno=omno/360.0
 Omno=n.copy(keps[:,4]) ; Omno=Omno/360.0
-velno=n.copy(vels) ; velno=velno/72e3
+velno=n.copy(vels) ; velno=velno/72
 bcno=n.copy(bc) ; bcno=bcno/2.0
 rcsno=n.copy(rcs) ; rcsno=rcsno/20.0
 h0no=n.copy(h0) ; h0no=(h0no-100e3)/20e3
 plno=n.copy(path_length) ; plno=plno/20.0
 
 nm=len(qno)
-pars = n.zeros([nm,7])
+pars = n.zeros([nm,6])
 pars[:,0]=qno
 pars[:,1]=eno
 pars[:,2]=ino
 pars[:,3]=omno
-pars[:,4]=bcno
+pars[:,4]=Omno
 pars[:,5]=velno
-pars[:,6]=rcsno
+#pars[:,6]=rcsno
 #pars[:,3]=Omno
 
+if False:
+    plt.subplot(331)
+    plt.plot(pars[:,0],pars[:,1],".")
+    plt.subplot(332)
+    plt.plot(pars[:,0],pars[:,2],".")
+    plt.subplot(333)
+    plt.plot(pars[:,0],pars[:,3],".")
+    plt.subplot(334)
+    plt.plot(pars[:,0],pars[:,4],".")
+    plt.subplot(335)
+    plt.plot(pars[:,0],pars[:,5],".")
+    plt.subplot(336)
+    plt.plot(pars[:,0],pars[:,6],".")
+    plt.subplot(337)
+    plt.plot(pars[:,1],pars[:,2],".")
+    plt.subplot(338)
+    plt.plot(pars[:,1],pars[:,3],".")
+    plt.subplot(339)
+    plt.plot(pars[:,1],pars[:,4],".")
+    plt.show()
+    
 
 #pars[:,7]=h0no
 #pars[:,8]=plno
 
-clus=TSNE(n_components=2,learning_rate="auto",perplexity=50,verbose=1).fit_transform(pars)
-plt.scatter(clus[:,0],clus[:,1],c=keps[:,2])
-plt.colorbar()
-plt.show()
-#nc=n.unique(clus.labels_)
-a=1.0
-print(nc)
-fig,((ax11,ax12,ax13),(ax21,ax22,ax23))=plt.subplots(2,3,figsize=(12,9))
-for ci in nc:
-    print(ci)
-    cidx=n.where(clus.labels_ == ci)[0]
-    #    plt.subplot(231)
-    maxc=n.max(ci)
-    if ci != -1:
-        ax11.plot(q[cidx],keps[cidx,1],".",color="C%d"%(ci))
-        #    plt.ylabel("Eccentricity $e$")
-        #   plt.xlabel("Perihelion $q$ (AU)")
-        #  plt.colorbar()
-        # plt.subplot(232)
-        ax12.plot(keps[cidx,1],keps[cidx,2],".",color="C%d"%(ci))
-        #    plt.xlabel("Eccentricity $e$")
-        #   plt.ylabel("Inclination $i$ (deg)")
-        #  plt.colorbar()
-        # plt.subplot(233)
-        ax13.plot(keps[cidx,1],keps[cidx,3],".",color="C%d"%(ci))
-        #    plt.xlabel("Eccentricity $e$")
-        #   plt.ylabel("Argument of perioapsis $\omega$ (deg)")#plt.ylabel("LoAN $\Omega$ (deg)")
-        #  plt.colorbar()
-        # plt.subplot(234)
-        ax21.plot(keps[cidx,2],q[cidx],".",color="C%d"%(ci))
-        #    plt.ylabel("Perihelion $q$ (AU)")
-        #   plt.xlabel("Inclination $i$ (deg)")
-        #  plt.colorbar()
-        # plt.subplot(235)
-        ax22.plot(keps[cidx,5],q[cidx],".",color="C%d"%(ci))
-        #plt.ylabel("Perihelion $q$ (AU)")
-        #plt.xlabel(r"True anomaly $\nu$ (deg)")
-        #plt.colorbar()
-        #plt.subplot(236)
-        ax23.plot(keps[cidx,4],q[cidx],".",color="C%d"%(ci))
-        #    plt.ylabel("Perihelion $q$ (AU)")
-        #   plt.xlabel("LoAN $\Omega$ (deg)")
-        #  plt.colorbar()
-plt.tight_layout()
-plt.show()
+clus=TSNE(n_components=2,learning_rate="auto",perplexity=60,verbose=1).fit_transform(pars)
+
+
+def on_press(event):
+    print('press', event.key)
+    sys.stdout.flush()
+    if event.key == '1':
+        x=event.xdata
+        y=event.ydata
+        print("1")        
+        idx=n.where( (n.abs(clus[:,0]-x) < 10) & (n.abs(clus[:,1]-y)<10 ))[0]
+        print(idx)
+        kep2cart.plot_orbits(keps[idx,:])
+        
+    if event.key == '2':
+        x=event.xdata
+        y=event.ydata
+        idx=n.where( (n.abs(clus[:,0]-x) < 20) & (n.abs(clus[:,1]-y)<20))[0]
+        print("2")
+        print(idx)        
+        kep2cart.plot_orbits(keps[idx,:])
     
-
-
-
-
+plt.style.use('dark_background')
+plt.subplot(221)
+plt.scatter(clus[:,0],clus[:,1],c=keps[:,4],s=0.5,cmap="turbo",alpha=0.2)
+plt.colorbar()
+plt.subplot(222)
+plt.scatter(clus[:,0],clus[:,1],c=keps[:,2],s=0.5,cmap="turbo",alpha=0.2)
+plt.colorbar()
+plt.subplot(223)
+plt.scatter(clus[:,0],clus[:,1],c=q,s=0.5,cmap="turbo",alpha=0.2)
+plt.subplot(224)
+plt.scatter(clus[:,0],clus[:,1],c=vels,s=0.5,cmap="turbo",alpha=0.2)
+plt.colorbar()
+plt.connect('key_press_event',on_press)
+plt.show()        
