@@ -21,7 +21,7 @@ def kep2cart(kep):
                anom=nu)
     return(orb.cartesian)
     
-def plot_orbits(keps):
+def plot_orbits(keps,bcs=None,use_bcs=False):
     # JPL Approximate positions of planets
     planets=[
         {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
@@ -31,7 +31,7 @@ def plot_orbits(keps):
         {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
         ]
 
-    cm=plt.colormaps["hsv"]
+    
     
     fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
     ax11.set_xlim([-6,6])
@@ -39,16 +39,31 @@ def plot_orbits(keps):
     ax12.set_xlim([-6,6])
     ax12.set_ylim([-6,6])
 
-    sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
- #   cb=plt.colorbar(sp,ax=ax11)
-  #  cb.set_label("Inclination (deg)")
-    sp=ax12.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
-    cb=plt.colorbar(sp,ax=ax12)
-    cb.set_label("Longitude of Ascending Node (deg)")    
+    if use_bcs:
+        cm=plt.colormaps["turbo"]
+        sp=ax11.scatter([0,0,0],[0,0,0],c=[-2,0,-0.5],cmap="turbo")
+        sp=ax12.scatter([0,0,0],[0,0,0],c=[-2,0,-0.5],cmap="turbo")
+        cb=plt.colorbar(sp,ax=ax12)
+        cb.set_label("Ballistic coefficient (log10)")
+    else:
+        cm=plt.colormaps["hsv"]
+        sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
+        sp=ax12.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
+        cb=plt.colorbar(sp,ax=ax12)
+        cb.set_label("Longitude of Ascending Node (deg)")        
     
     for i in range(keps.shape[0]):
         cartesian=kep2cart(keps[i,:])
-        color=cm(keps[i,4]/360.0)
+        if use_bcs:
+            bcs_this=bcs[i]
+            if bcs_this < -2:
+                bcs_this=-2
+            if bcs_this > 0:
+                bcs_this=0
+            bcs_this=(bcs_this+2)/2
+            color=cm(bcs_this)
+        else:
+            color=cm(keps[i,4]/360.0)
         ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=0.1)
         ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color=color,alpha=0.1)
 
@@ -60,8 +75,8 @@ def plot_orbits(keps):
                    omega=pkeps[3],
                    Omega=pkeps[4],
                    anom=nu)
-        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.4)
-        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.4)
+        ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="white",alpha=0.4)
+        ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="white",alpha=0.4)
         
 
     ax11.set_aspect("equal")
