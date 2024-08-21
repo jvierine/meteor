@@ -97,6 +97,21 @@ q=keps[:,0]*(1-keps[:,1])/c.au
 
 #gidx=n.arange(len(t0s))
 gidx=n.where(kep_std[:,1]<0.1)[0]
+s=2
+a=1
+
+gidx = n.where( (keps[:,2]>15) &
+                (keps[:,2]<32) &
+                (keps[:,1]>0.7) & 
+                (keps[:,1]<0.9) &
+                (keps[:,3]>300) &
+                (keps[:,3]<350) &
+                (keps[:,5]>190) &
+                (keps[:,5]<240) &
+                (q>0.09) &
+                (q<0.2)  
+                )[0]
+
 print(len(gidx))
 
 t0s=t0s[gidx]
@@ -140,25 +155,57 @@ if False:
 
 
 
-a=0.2
 def on_press(event):
     print('press', event.key)
     sys.stdout.flush()
     if event.key == '1':
         node=event.xdata
         inc=event.ydata
+        print(node,inc)
         idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
         kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '2':
+        inc=event.xdata
+        ecc=event.ydata
+        print(ecc,inc)
+
+        idx=n.where( (n.abs(keps[:,1]-ecc) < 0.1) & (n.abs(keps[:,2]-inc)<5 ))[0]
+        kep2cart.plot_orbits(keps[idx,:])
+
+
     if event.key == '7':
         node=event.xdata
         inc=event.ydata
         idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
-        kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)        
+        kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True,alpha=0.1)      
+    if event.key == 'u':
+        node=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
+        kep2cart.plot_orbits(keps[idx,:],rcs=rcs[idx],use_rcs=True,alpha=0.1)      
+
     if event.key == '4':
         aop=event.xdata
         inc=event.ydata
         idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
         kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '8':
+        aop=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
+        kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)        
+#        kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '5':
+        nup=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,5]-nup)<5))[0]
+        kep2cart.plot_orbits(keps[idx,:])
+    if event.key == '6':
+        aop=event.xdata
+        qp=event.ydata
+        idx=n.where( (n.abs(q-qp) < 0.1) & (n.abs(keps[:,4]-aop)<5))[0]
+        kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)
+
     if event.key == '3':
         omc=event.xdata
         ec=event.ydata
@@ -235,13 +282,12 @@ def inc():
 
 
 plt.style.use('dark_background')
-s=0.5
 plt.figure(figsize=(21,13))
 plt.subplot(231)
 plt.scatter(keps[:,4],keps[:,2],c=q,s=s,vmin=0,vmax=1.1,cmap="turbo",alpha=a)
 #plt.title("Color=LoAN")
-cb=plt.colorbar()
-cb.set_label("Perihelion (AU)")
+#cb=plt.colorbar()
+#cb.set_label("Perihelion (AU)")
 plt.ylabel("Inclination $i$ (deg)")
 plt.xlabel("Longitude of Ascending Node $\Omega$ (deg)")
 #plt.scatter([1.36*(1-0.89)],[0.89],color="red",label="IAU (photo)")
@@ -252,8 +298,8 @@ plt.xlabel("Longitude of Ascending Node $\Omega$ (deg)")
 
 plt.subplot(232)
 plt.scatter(keps[:,2],keps[:,1],c=keps[:,4],s=s,cmap="hsv",alpha=a)
-cb=plt.colorbar()
-cb.set_label("Node (deg)")
+#cb=plt.colorbar()
+#cb.set_label("Node (deg)")
 #plt.scatter([0.89],[23.7],color="red",label="IAU (photo)")
 #plt.scatter([0.8898],[22.24],color="blue",label="IAU (photo)")
 plt.ylabel("Eccentricity $e$")
@@ -298,7 +344,7 @@ plt.tight_layout()
 #plt.connect('button_press_event',on_click)
 plt.connect('key_press_event',on_press)
 plt.show()
-
+exit(0)
 
 plt.subplot(231)
 plt.scatter(q,keps[:,1],c=path_length,s=0.1,cmap="turbo",alpha=a)

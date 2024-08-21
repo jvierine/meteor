@@ -21,7 +21,7 @@ def kep2cart(kep):
                anom=nu)
     return(orb.cartesian)
     
-def plot_orbits(keps,bcs=None,use_bcs=False):
+def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
     # JPL Approximate positions of planets
     planets=[
         {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
@@ -45,6 +45,12 @@ def plot_orbits(keps,bcs=None,use_bcs=False):
         sp=ax12.scatter([0,0,0],[0,0,0],c=[-2,0,-0.5],cmap="turbo")
         cb=plt.colorbar(sp,ax=ax12)
         cb.set_label("Ballistic coefficient (log10)")
+    elif use_rcs:
+        cm=plt.colormaps["turbo"]
+        sp=ax11.scatter([0,0,0],[0,0,0],c=[-30,0,10],cmap="turbo")
+        sp=ax12.scatter([0,0,0],[0,0,0],c=[-30,0,10],cmap="turbo")
+        cb=plt.colorbar(sp,ax=ax12)
+        cb.set_label("Radar cross-section (dBsm)")
     else:
         cm=plt.colormaps["hsv"]
         sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
@@ -62,10 +68,18 @@ def plot_orbits(keps,bcs=None,use_bcs=False):
                 bcs_this=0
             bcs_this=(bcs_this+2)/2
             color=cm(bcs_this)
+        elif use_rcs:
+            rcs_this=rcs[i]
+            if rcs_this < -30:
+                rcs_this=-30
+            if rcs_this > 10:
+                rcs_this=10
+            rcs_this=(rcs_this+30)/40
+            color=cm(rcs_this)
         else:
             color=cm(keps[i,4]/360.0)
-        ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=0.1)
-        ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color=color,alpha=0.1)
+        ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=alpha)
+        ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color=color,alpha=alpha)
 
     for i in range(len(planets)):
         pkeps=planets[i]["kep"]
