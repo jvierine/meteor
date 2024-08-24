@@ -404,9 +404,15 @@ class msis_trajectory:
             h.close()
             return
 
+        reso=300
+        if "rvec" in h.keys():
+            rv=h["rvec"][()]
+            reso=rv[1]-rv[0]
+        
         ignore_analyzed=True
         if ignore_analyzed:
-            if "msis_xhat" in h.keys():
+            # tbd, reanalyze high res
+            if "msis_xhat" in h.keys() and reso > 290:
                 print("%s already analyzed"%(fname))
                 h.close()
                 return
@@ -538,7 +544,7 @@ class msis_trajectory:
 
             
             # also fit for smoothness of snr, as mismatched range gates affect snr
-            if mc.sampling_rate == 500e3:
+            if reso > 290:#mc.sampling_rate == 500e3:
                 rcs_dist = n.sqrt(model["pos_e"]**2.0 + model["pos_n"]**2.0 + model["pos_u"]**2.0)
                 snrc=snr_correct(rcs_dist-m_range, snr)
                 sreg=1e6*n.sum(n.abs(n.diff(10.0*n.log10(snrc))))
@@ -631,7 +637,13 @@ class msis_trajectory:
             # only pick parts of trajectory that are well within the main lobe of the TX gain pattern
             rcs_idx=n.where( n.sqrt(anemone_l**2.0 + anemone_m**2.0) < 0.05 )[0]
             rcs_dist = n.sqrt(model["pos_e"]**2.0 + model["pos_n"]**2.0 + model["pos_u"]**2.0)
-            snrc=snr_correct(rcs_dist-m_range, snr)
+            
+            # only correct if critically sampled
+            if reso>290:
+                snrc=snr_correct(rcs_dist-m_range, snr)
+            else:
+                snrc=snr
+                
             rcs_est=mc.estimate_rcs(anemone_l, anemone_m, rcs_dist, snrc)
             
             if len(rcs_idx) == 0:
