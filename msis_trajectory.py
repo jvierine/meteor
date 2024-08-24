@@ -18,7 +18,6 @@ import scipy.constants as c
 import fastecef2h
 import jcoord
 
-
 from mpi4py import MPI
 
 comm = MPI.COMM_WORLD
@@ -408,6 +407,8 @@ class msis_trajectory:
         if "rvec" in h.keys():
             rv=h["rvec"][()]
             reso=rv[1]-rv[0]
+            
+        print("resolution %1.2f"%(reso))
         
         ignore_analyzed=True
         if ignore_analyzed:
