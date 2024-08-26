@@ -14,7 +14,6 @@ Runs orbit determination
 - J2000 means heliocentric mean ecliptic for people working with meteors
 (even through it normally means ICRS)
 
-TBD, calculate linearized kepler covariance!!!
 
 """
 
