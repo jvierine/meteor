@@ -13,54 +13,6 @@ import showers_list as sl
 import kep2cart
 import pyorb
 sh=sl.iau_showers()
-if False:
-    def plot_orbits(keps):
-        # JPL Approximate positions of planets
-        planets=[
-            {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
-            {"name":"Venus","kep":[0.72*pyorb.AU, 0.007, 3.4, 131.6, 76.68, 0]},
-            {"name":"Earth","kep":[1.0*pyorb.AU, 0.0167, 0, 102.94, 0, 0]},
-            {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
-            {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
-            ]
-        
-        orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
-        orb.allocate(200)
-        nu=n.linspace(0,360,num=200)
-        fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
-        for i in range(keps.shape[0]):
-            orb.update(a=keps[i,0],
-                    e=keps[i,1],
-                    i=keps[i,2],
-                    omega=keps[i,3],
-                    Omega=keps[i,4],
-                    anom=nu)
-            ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="black",alpha=0.1)
-            ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="black",alpha=0.1)
-    #        ax11.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
-    #       ax12.scatter(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,c=color,vmin=0,vmax=72,alpha=0.5,s=1)
-
-        for i in range(len(planets)):
-            pkeps=planets[i]["kep"]
-            orb.update(a=pkeps[0],
-                    e=pkeps[1],
-                    i=pkeps[2],
-                    omega=pkeps[3],
-                    Omega=pkeps[4],
-                    anom=nu)
-            ax11.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[1,:]/pyorb.AU,color="red",alpha=1.0)
-            ax12.plot(orb.cartesian[0,:]/pyorb.AU,orb.cartesian[2,:]/pyorb.AU,color="red",alpha=1.0)
-            
-
-        ax11.set_aspect("equal")
-        ax11.set_xlabel("x (AU)")
-        ax11.set_ylabel("y (AU)")    
-        ax12.set_aspect("equal")
-        ax12.set_xlabel("x (AU)")
-        ax12.set_ylabel("z (AU)")    
-        
-        plt.show()
-
 
 def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0.5):
 
@@ -260,6 +212,143 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
 
 #from sklearn.cluster import DBSCAN
 
+def shower_search(keps):
+    Oms=n.linspace(0,360,num=2*36)
+    incs=n.linspace(0,180,num=2*18)
+    es=n.linspace(0,1,num=2*10)
+    oms=n.linspace(0,360,num=2*36)
+    nus=n.linspace(0,360,num=2*36)
+    qs=n.linspace(0,1,num=2*10)
+
+    nOm=len(Oms)
+    nincs=len(incs)
+    nes=len(es)
+    noms=len(oms)
+    nnus=len(nus)
+    nqs=len(qs)
+ 
+
+    #C = n.zeros([nOm,nincs,nes,noms,nnus,nqs],dtype=n.float32)
+    C=[]
+    Omi=[]
+    inci=[]
+    esi=[]
+    omi=[]
+    nui=[]
+    qi=[]
+    for i in range(nOm):
+        i1=n.where( n.abs(n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*n.pi*Oms[i]/180))) < n.pi*5/180 )[0]
+        print(len(i1))
+        if len(i1) == 0:
+            continue
+        keps1 = keps[i1,:]
+        for j in range(nincs):
+
+            i2 = n.where( n.abs(n.angle(n.exp(1j*n.pi*keps1[:,2]/180)*n.exp(-1j*n.pi*incs[j]/180))) < n.pi*5/180 )[0]
+            print(len(i1),len(i2))
+
+            if len(i2) == 0:
+                continue
+            keps2 = keps1[i2,:]
+
+            for k in range(nes):
+
+                i3 = n.where( n.abs(keps2[:,1]-es[k]) < 0.1)[0]
+
+                if len(i3) == 0:
+                    continue
+                keps3 = keps2[i3,:]
+
+                for l in range(noms):
+
+                    i4 = n.where( n.abs(n.angle(n.exp(1j*n.pi*keps3[:,3]/180)*n.exp(-1j*n.pi*oms[l]/180))) < n.pi*5/180 )[0]
+
+                    if len(i4) == 0:
+                        continue
+
+                    keps4 = keps3[i4,:]
+                    for m in range(nnus):
+
+                        i5 = n.where( n.abs(n.angle(n.exp(1j*n.pi*keps4[:,5]/180)*n.exp(-1j*n.pi*nus[m]/180))) < n.pi*5/180.0 )[0]
+                        if len(i5) == 0:
+                            continue
+                        keps5=keps4[i5,:]
+                        for oi in range(nqs):
+                            i6 = n.where( n.abs(keps5[:,0]-qs[oi]) < 0.1 )[0]
+                            print("%d %d %d %d %d %d"%(len(i1),len(i2),len(i3),len(i4),len(i5),len(i6)))
+                            
+                            if len(i6) == 0:
+                                continue
+                            if len(i6) > 15:
+                                C.append(len(i6))
+                                Omi.append(i)
+                                inci.append(j)
+                                esi.append(k)
+                                omi.append(l)
+                                nui.append(m)
+                                qi.append(oi)
+                                #[i,j,k,l,m,oi]=len(i6)
+    ho=h5py.File("counts.h5","w")
+    ho["C"]=C
+    ho["Omi"]=Omi
+    ho["inci"]=inci
+    ho["esi"]=esi
+    ho["omi"]=omi
+    ho["nui"]=nui
+    ho["qi"]=qi
+
+    ho["Oms"]=Oms
+    ho["incs"]=incs
+    ho["es"]=es
+    ho["oms"]=oms
+    ho["nus"]=nus
+    ho["qs"]=qs
+
+    ho.close()
+
+
+def plot_autoshowers(keps,q,bc,rcs,threshold=40):
+
+    h=h5py.File("counts.h5","r")
+    C=h["C"][()]
+    Oms=h["Oms"][()]
+    incs=h["incs"][()]
+    es=h["es"][()]
+    oms=h["oms"][()]
+    nus=h["nus"][()]
+    qs=h["qs"][()]
+    Omi=h["Omi"][()]
+    inci=h["inci"][()]
+    esi=h["esi"][()]
+    omi=h["omi"][()]
+    nui=h["nui"][()]
+    qi=h["qi"][()]
+
+    idx=n.where(C>25)[0]
+    nidx=len(idx)
+    print(nidx)
+    sidx=n.array([],dtype=n.int64)
+    for i in range(nidx):
+        print(C[idx[i]])
+        ii=idx[i]
+        gidx = n.where( (n.abs(q-qs[qi[ii]])<0.1) &
+                        (n.abs(n.angle(n.exp(1j*n.pi*keps[:,5]/180)*n.exp(-1j*n.pi*nus[nui[ii]]/180))) < n.pi*5/180.0) &
+                        (n.abs(n.angle(n.exp(1j*n.pi*keps[:,3]/180)*n.exp(-1j*n.pi*oms[omi[ii]]/180))) < n.pi*5/180.0) &
+                        (n.abs(keps[:,1]-es[esi[ii]])<0.1) &
+                        (n.abs(n.angle(n.exp(1j*n.pi*keps[:,2]/180)*n.exp(-1j*n.pi*incs[inci[ii]]/180))) < n.pi*5/180.0) &
+                        (n.abs(n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*n.pi*Oms[Omi[ii]]/180))) < n.pi*5/180.0) )[0]
+        mk=n.mean(keps[gidx,:],axis=0)
+        mq=n.mean(q[gidx])
+        shi=sh.find(mq,mk[1],mk[2],mk[3],mk[4])
+        if n.abs(sh.Om[shi]-mk[4]) > 10:
+            print("potentially a new shower. does not fit any established shower.")
+        print("best %s q %1.2f %1.2f e %1.2f %1.2f i %1.2f %1.2f om %1.2f %1.2f Om %1.2f %1.2f"%(sh.code[shi],sh.q[shi],mq,mk[1],sh.e[shi],mk[2],sh.inc[shi],mk[3],sh.om[shi],mk[4],sh.Om[shi]))
+        sidx=n.unique(n.concatenate((sidx,gidx)))
+    pltkeps(keps[sidx,:],q[sidx],bc[sidx],rcs[sidx],show=True,a=0.1,s=0.5)
+    kep2cart.plot_orbits(keps[sidx,:])
+
+    h.close()
+
 dirnames=sys.argv[1].split(",")
 if len(dirnames) == 0:
     exit("provide dir")
@@ -292,6 +381,10 @@ for di in range(1,len(dirnames)):
     
 q=keps[:,0]*(1-keps[:,1])/c.au
 
+#keps[:,0]=q
+#shower_search(keps)
+
+plot_autoshowers(keps,q,bc,rcs,threshold=40)
 
 
 #gidx=n.arange(len(t0s))
