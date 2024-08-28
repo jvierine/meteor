@@ -107,14 +107,13 @@ def on_press(event):
         idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
         kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)        
     if event.key == '4':
-        ic=event.xdata
-        qc=event.ydata
-        print(ic,qc)
-        idx=n.where( (n.abs(keps[:,2]-ic) < 2) & (n.abs(q-qc)<0.1 ))[0]
+        aop=event.xdata
+        inc=event.ydata
+        idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
         kep2cart.plot_orbits(keps[idx,:])
     if event.key == '3':
-        ec=event.xdata
-        omc=event.ydata
+        omc=event.xdata
+        ec=event.ydata
         idx=n.where( (n.abs(keps[:,1]-ec) < 0.1) & (n.abs(omc-keps[:,3])<2 ))[0]
         kep2cart.plot_orbits(keps[idx,:])                
     
@@ -180,7 +179,7 @@ def inc():
     plt.colorbar()
     plt.tight_layout()
 
-    plt.connect('button_press_event',on_click)
+    #plt.connect('button_press_event',on_click)
     plt.connect('key_press_event',on_press)
 
     plt.show()
@@ -246,7 +245,7 @@ plt.ylim([0,1.1])
 plt.xlabel("LoAN $\Omega$ (deg)")
 #plt.colorbar()
 plt.tight_layout()
-plt.connect('button_press_event',on_click)
+#plt.connect('button_press_event',on_click)
 plt.connect('key_press_event',on_press)
 plt.show()
 

@@ -1,5 +1,7 @@
 # MAARSY Meteor Head Echo Processing Chain
 
+<img width="606" alt="Screenshot 2024-08-27 at 09 32 51" src="https://github.com/user-attachments/assets/c3d400d7-80b1-4517-82dd-9df48cce12c0">
+
 (c) Juha Vierinen, Daniel Kastinen, and numerous colleagues at IAP Kuhlungsborn
 
 ## Programs

@@ -12,7 +12,10 @@ orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
 orb.allocate(200)
 nu=n.linspace(0,360,num=200)
 
-def kep2cart(kep):
+def kep2cart(kep,randomize=True):
+#    if randomize:
+ #       nu0=n.random.rand(1)[0]*360
+  #      nu=n.mod(n.linspace(nu0,nu0+45,num=200),360)
     orb.update(a=kep[0],
                e=kep[1],
                i=kep[2],
@@ -21,7 +24,7 @@ def kep2cart(kep):
                anom=nu)
     return(orb.cartesian)
     
-def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
+def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None,alpha=0.05, savefig=False, fname="tmp.png"):
     # JPL Approximate positions of planets
     planets=[
         {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
@@ -51,6 +54,12 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
         sp=ax12.scatter([0,0,0],[0,0,0],c=[-30,0,10],cmap="turbo")
         cb=plt.colorbar(sp,ax=ax12)
         cb.set_label("Radar cross-section (dBsm)")
+    elif use_inc:
+        cm=plt.colormaps["turbo"]
+        sp=ax11.scatter([0,0,0],[0,0,0],c=[0,100,180],cmap="turbo")
+        sp=ax12.scatter([0,0,0],[0,0,0],c=[0,100,180],cmap="turbo")
+        cb=plt.colorbar(sp,ax=ax12)
+        cb.set_label("Inclination (deg)")
     else:
         cm=plt.colormaps["hsv"]
         sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
@@ -58,7 +67,10 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
         cb=plt.colorbar(sp,ax=ax12)
         cb.set_label("Longitude of Ascending Node (deg)")        
     
-    for i in range(keps.shape[0]):
+    # random order for better plotting
+    ridx=n.random.permutation(n.arange(keps.shape[0]))
+    for ti in range(keps.shape[0]):
+        i=ridx[ti]
         cartesian=kep2cart(keps[i,:])
         if use_bcs:
             bcs_this=bcs[i]
@@ -76,6 +88,8 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
                 rcs_this=10
             rcs_this=(rcs_this+30)/40
             color=cm(rcs_this)
+        elif use_inc:
+            color=cm(keps[i,2]/180.0)
         else:
             color=cm(keps[i,4]/360.0)
         ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=alpha)
@@ -98,9 +112,14 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_rcs=False,rcs=None,alpha=0.1):
     ax11.set_ylabel("y (AU)")    
     ax12.set_aspect("equal")
     ax12.set_xlabel("x (AU)")
-    ax12.set_ylabel("z (AU)")    
-    
-    plt.show()
+    ax12.set_ylabel("z (AU)")
+    Om=n.min(keps[:,4])
+    ax11.set_title(r"$\Omega=%1.0f^{\circ}$"%(Om))    
+    if savefig:
+        plt.savefig(fname,dpi=150)
+        plt.close()
+    else:
+        plt.show()
 
 
 
