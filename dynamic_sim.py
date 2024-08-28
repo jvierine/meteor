@@ -16,56 +16,37 @@ sh=sl.iau_showers()
 
 def shower_search(keps):
     nsamp=4
-    orb1=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
-    orb1.allocate(nsamp)
-    orb2=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
-    orb2.allocate(nsamp)
-
+    orbs=[]
     nu=n.linspace(0,360,num=nsamp)
+    for i in range(nsamp):
+        orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
+        orb.allocate(keps.shape[0])
+        orb.update(a=keps[:,0],e=keps[:,1],i=keps[:,2],omega=keps[:,3],Omega=keps[:,4],anom=nu[i])
+        orbs.append(orb)
 
-#    orb = pyorb.Orbit(M0 = pyorb.M_sol, num=0)
- #   orb.add(num=2,
-  #          a=keps[0:100001,0],
-   #         e=keps[0:100001,1],
-    #        i=keps[0:100001,2],
-     #       omega=keps[0:100001,3],
-      #      Omega=keps[0:100001,4],
-       #     anom=n.repeat(0,100001))
-    
-
-    
-
-    def delta_E(orb1,orb2):
+    def delta_E(orbs,i):
         """ 
-           How much orbital averaged kinetic energy is need to align velocities. normalized to kinetic energy of object1  
+           How much orbital averaged relative kinetic energy is need to align velocities. normalized to kinetic energy of object1  
         """
-        return(n.sum((orb1.vx-orb2.vx)**2.0/orb1.vx**2.0 + (orb1.vy-orb2.vy)**2.0/orb1.vy**2.0 + (orb1.vz-orb2.vz)**2.0/orb1.vz**2.0))
+        dE=n.zeros(keps.shape[0],dtype=n.float32)
+        for j in range(nsamp):
+            dE += (orbs[j].vx[i]-orbs[j].vx)**2.0/orbs[j].vx[i]**2.0 + (orbs[j].vy[i]-orbs[j].vy)**2.0/orbs[j].vy[i]**2.0 + (orbs[j].vz[i]-orbs[j].vz)**2.0/orbs[j].vz[i]**2.0     
+                
+        return(dE)
 
     nmet=keps.shape[0]
-
-    for i in range(nmet):
-        besti=[0,0]
-        best=1e99
-
-        orb1.update(a=keps[i,0],e=keps[i,1],i=keps[i,2],omega=keps[i,3],Omega=keps[i,4],anom=nu)
-        for j in range(nmet):
-            if i != j:
-                #print(j)
-                orb2.update(a=keps[j,0],e=keps[j,1],i=keps[j,2],omega=keps[j,3],Omega=keps[j,4],anom=nu)
-                dE=delta_E(orb1,orb2)
-                if n.log10(dE) < best:
-                    best=n.log10(dE)
-                    besti=[i,j]
-                    print(keps[i,:])
-                    print(keps[j,:])
-                    print(n.log10(dE))
-        idx=n.array([besti[0],besti[1]],dtype=int)
-        kep2cart.plot_orbits(keps[idx,:],alpha=1)
-#    plt.scatter(orb.x[0:10000],orb.y[0:10000],c=n.log10(n.abs(dE)),cmap="turbo")
- #   plt.plot(orb.x[10000],orb.y[10000],"x",color="white")
-  #  plt.colorbar()
-   # plt.show()
-
+    dEs=[]
+    for i in range(2000):
+        dE=delta_E(orbs,i)
+        dE[i]=n.nan
+        bi=n.nanargmin(dE)
+        dEs.append(dE[bi])
+        print(dE[bi])
+        #idx=n.array([i,bi],dtype=int)
+        #kep2cart.plot_orbits(keps[idx,:],alpha=1)
+    plt.hist(n.log10(dEs),bins=100)
+    plt.xlabel(r"$\langle \Delta E_k / E_k \rangle$")
+    plt.show()
 
 
 dirnames=sys.argv[1].split(",")
