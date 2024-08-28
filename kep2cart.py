@@ -24,7 +24,7 @@ def kep2cart(kep,randomize=True):
                anom=nu)
     return(orb.cartesian)
     
-def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None,alpha=0.05, savefig=False, fname="tmp.png"):
+def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None,alpha=0.1, savefig=False, fname="tmp.png"):
     # JPL Approximate positions of planets
     planets=[
         {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},

@@ -14,7 +14,7 @@ import kep2cart
 import pyorb
 sh=sl.iau_showers()
 
-def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0.5):
+def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0.5):
 
     def on_press(event):
         print('press', event.key)
@@ -31,7 +31,7 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
             print(ecc,inc)
 
             idx=n.where( (n.abs(keps[:,1]-ecc) < 0.1) & (n.abs(keps[:,2]-inc)<5 ))[0]
-            kep2cart.plot_orbits(keps[idx,:])
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
 
 
         if event.key == '7':
@@ -160,7 +160,10 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
     #plt.ylabel("LoAN $\Omega$ (deg)")                                                                                                                                                  
 
     plt.subplot(234)
-    plt.scatter(keps[:,3],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
+    if show_cn:
+        plt.scatter(keps[:,3],keps[:,2],c=cn,s=s,cmap="prism",alpha=1)
+    else:
+        plt.scatter(keps[:,3],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
     if show_showers:
         sidx=n.where(n.abs(sh.Om - Om0)<10)[0]
         for si in sidx:
@@ -188,7 +191,10 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
     plt.xlabel(r"True anomaly $\nu$ (deg)")
     #plt.colorbar()
     plt.subplot(236)
-    plt.scatter(keps[:,4],q,c=keps[:,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
+    if show_cn:
+        plt.scatter(keps[:,4],q,c=cn,s=s,cmap="prism",alpha=1)
+    else:
+        plt.scatter(keps[:,4],q,c=keps[:,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
     plt.ylabel("Perihelion $q$ (AU)")
     plt.ylim([0,1.1])
     if show_showers:
