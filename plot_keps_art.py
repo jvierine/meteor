@@ -49,11 +49,11 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
             aop=event.xdata
             inc=event.ydata
             idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
-            kep2cart.plot_orbits(keps[idx,:])
+            kep2cart.plot_orbits(keps[idx,:],bc[idx],use_bcs=True,alpha=0.1)
         if event.key == '8':
-            aop=event.xdata
-            inc=event.ydata
-            idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
+            inc=event.xdata
+            ecc=event.ydata
+            idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,1]-ecc)<0.1))[0]
             kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)        
     #        kep2cart.plot_orbits(keps[idx,:])
         if event.key == '5':
@@ -121,6 +121,7 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
     plt.xlabel("Longitude of Ascending Node $\Omega$ (deg)")
     #plt.scatter([1.36*(1-0.89)],[0.89],color="red",label="IAU (photo)")
     #plt.scatter([1.36*(1-0.8898)],[0.8898],color="blue",label="3200 Phaeton")
+
     #q=keps[:,0]*(1-keps[:,1])/c.au                                                                                                                                                     
     # qiau=1.36*(1-0.89)                                                                                                                                                                
     # qphaeton=1.36*(1-0.8898)                                                                                                                                                          
@@ -212,7 +213,9 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
 
 #from sklearn.cluster import DBSCAN
 
-def shower_search(keps):
+def shower_search(keps0,q0):
+    keps=n.copy(keps0)
+    keps[:,0]=q0
     Oms=n.linspace(0,360,num=2*36)
     incs=n.linspace(0,180,num=2*18)
     es=n.linspace(0,1,num=2*10)
@@ -324,7 +327,7 @@ def plot_autoshowers(keps,q,bc,rcs,threshold=40):
     nui=h["nui"][()]
     qi=h["qi"][()]
 
-    idx=n.where(C>25)[0]
+    idx=n.where(C>threshold)[0]
     nidx=len(idx)
     print(nidx)
     sidx=n.array([],dtype=n.int64)
@@ -344,51 +347,10 @@ def plot_autoshowers(keps,q,bc,rcs,threshold=40):
             print("potentially a new shower. does not fit any established shower.")
         print("best %s q %1.2f %1.2f e %1.2f %1.2f i %1.2f %1.2f om %1.2f %1.2f Om %1.2f %1.2f"%(sh.code[shi],sh.q[shi],mq,mk[1],sh.e[shi],mk[2],sh.inc[shi],mk[3],sh.om[shi],mk[4],sh.Om[shi]))
         sidx=n.unique(n.concatenate((sidx,gidx)))
-    pltkeps(keps[sidx,:],q[sidx],bc[sidx],rcs[sidx],show=True,a=0.1,s=0.5)
+    pltkeps(keps[sidx,:],q[sidx],bc[sidx],rcs[sidx],show=True,a=0.5,s=0.5)
     kep2cart.plot_orbits(keps[sidx,:])
 
     h.close()
-
-dirnames=sys.argv[1].split(",")
-if len(dirnames) == 0:
-    exit("provide dir")
-ho=h5py.File("%s/kep_collect.h5"%(dirnames[0]),"r")
-t0s=ho["t0"][()]
-keps=ho["kepler"][()]
-kep_std=ho["kepler_std"][()]
-bc=n.log10(ho["bc"][()])
-rcs=10.0*n.log10(ho["rcs"][()])
-vels=ho["vels"][()]
-h0=ho["h0"][()]
-fn=ho["fn"][()]
-path_length=ho["path_length"][()]/1e3
-ho.close()
-
-for di in range(1,len(dirnames)):
-    ho=h5py.File("%s/kep_collect.h5"%(dirnames[di]),"r")
-    t0s=n.concatenate((t0s,ho["t0"][()]))
-
-    keps=n.vstack((keps,ho["kepler"][()]))
-    kep_std=n.vstack((kep_std,ho["kepler_std"][()]))
-    
-    bc=n.concatenate((bc,n.log10(ho["bc"][()])))
-    rcs=n.concatenate((rcs,10.0*n.log10(ho["rcs"][()])))
-    vels=n.concatenate((vels,ho["vels"][()]))
-    h0=n.concatenate((h0,ho["h0"][()]))
-    fn=n.concatenate((fn,ho["fn"][()]))
-    path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))    
-    ho.close()
-    
-q=keps[:,0]*(1-keps[:,1])/c.au
-
-#keps[:,0]=q
-#shower_search(keps)
-
-plot_autoshowers(keps,q,bc,rcs,threshold=40)
-
-
-#gidx=n.arange(len(t0s))
-#gidx=n.where(kep_std[:,1]<0.1)[0]
 
 def plot_iau_showers():
     s=0.5
@@ -418,7 +380,8 @@ def custom_shower():
     global keps, q, bc, rcs
     a=0.1
     s=0.5
-    shower="GEM"
+    shower=None
+    gidx=n.arange(keps.shape[0])
     if shower=="GEM":
         print("Geminids")
         # geminids
@@ -430,6 +393,8 @@ def custom_shower():
                         (keps[:,3]<350) &
                         (keps[:,5]>150) &
                         (keps[:,5]<250) &
+                        (keps[:,4]>224) &
+                        (keps[:,4]<274) &
                         (q>0.05) &
                         (q<0.3)  
                         )[0]
@@ -545,7 +510,7 @@ def custom_shower():
                         (q>0)
                         )[0]
 
-
+    print("number of meteors %d"%(len(gidx)))
     pltkeps(keps[gidx,:],q[gidx],bc[gidx],rcs[gidx],show=True,show_showers=False,a=a,s=s)
 
 
@@ -566,9 +531,54 @@ def animation_frames():
             kep2cart.plot_orbits(keps[tidx,:],use_inc=True,savefig=True,fname="orb%04d.png"%(i*10+j),alpha=0.05)  
             fr+=1
 
+if __name__ == "__main__":
+    dirnames=sys.argv[1].split(",")
+    if len(dirnames) == 0:
+        exit("provide dir")
+    ho=h5py.File("%s/kep_collect.h5"%(dirnames[0]),"r")
+    t0s=ho["t0"][()]
+    keps=ho["kepler"][()]
+    kep_std=ho["kepler_std"][()]
+    bc=n.log10(ho["bc"][()])
+    rcs=10.0*n.log10(ho["rcs"][()])
+    vels=ho["vels"][()]
+    h0=ho["h0"][()]
+    fn=ho["fn"][()]
+    path_length=ho["path_length"][()]/1e3
+    ho.close()
 
-#plot_iau_showers()
-custom_shower()
-#exit(0)
+    for di in range(1,len(dirnames)):
+        ho=h5py.File("%s/kep_collect.h5"%(dirnames[di]),"r")
+        t0s=n.concatenate((t0s,ho["t0"][()]))
 
-exit(0)
+        keps=n.vstack((keps,ho["kepler"][()]))
+        kep_std=n.vstack((kep_std,ho["kepler_std"][()]))
+
+        bc=n.concatenate((bc,n.log10(ho["bc"][()])))
+        rcs=n.concatenate((rcs,10.0*n.log10(ho["rcs"][()])))
+        vels=n.concatenate((vels,ho["vels"][()]))
+        h0=n.concatenate((h0,ho["h0"][()]))
+        fn=n.concatenate((fn,ho["fn"][()]))
+        path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))    
+        ho.close()
+
+    q=keps[:,0]*(1-keps[:,1])/c.au
+
+
+
+
+
+    #plot_iau_showers()
+    custom_shower()
+
+    #shower_search(keps,q)
+
+    #plot_autoshowers(keps,q,bc,rcs,threshold=50)
+
+
+    #gidx=n.arange(len(t0s))
+    #gidx=n.where(kep_std[:,1]<0.1)[0]
+
+    #exit(0)
+
+    exit(0)

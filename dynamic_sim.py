@@ -18,34 +18,83 @@ def shower_search(keps):
     nsamp=4
     orbs=[]
     nu=n.linspace(0,360,num=nsamp)
+
     for i in range(nsamp):
-        orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
+        orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True ,type="true")
         orb.allocate(keps.shape[0])
-        orb.update(a=keps[:,0],e=keps[:,1],i=keps[:,2],omega=keps[:,3],Omega=keps[:,4],anom=nu[i])
+        orb.update(a=keps[:,0],e=keps[:,1],i=keps[:,2],omega=keps[:,3],Omega=keps[:,4],anom=n.repeat(nu[i],keps.shape[0]))
         orbs.append(orb)
 
-    def delta_E(orbs,i):
+    def delta_E(orbs,i,idx):
         """ 
            How much orbital averaged relative kinetic energy is need to align velocities. normalized to kinetic energy of object1  
         """
-        dE=n.zeros(keps.shape[0],dtype=n.float32)
+        dE=n.zeros(len(idx),dtype=n.float32)
         for j in range(nsamp):
-            dE += (orbs[j].vx[i]-orbs[j].vx)**2.0/orbs[j].vx[i]**2.0 + (orbs[j].vy[i]-orbs[j].vy)**2.0/orbs[j].vy[i]**2.0 + (orbs[j].vz[i]-orbs[j].vz)**2.0/orbs[j].vz[i]**2.0     
+            dE += ((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + (orbs[j].vz[i]-orbs[j].vz[idx])**2.0/orbs[j].vz[i]**2.0)/nsamp
                 
         return(dE)
 
     nmet=keps.shape[0]
     dEs=[]
-    for i in range(2000):
-        dE=delta_E(orbs,i)
-        dE[i]=n.nan
+
+#    all_idx = n.arange(keps.shape[0])
+    all_idx = n.arange(keps.shape[0])
+    clusters = {}
+    for i in all_idx:
+        clusters[i]=[]
+
+    iter_num=0
+    while len(all_idx)>1:
+        print(len(all_idx))
+        i=all_idx[0]
+        dE=delta_E(orbs,i,all_idx)
+        dE[0]=n.nan
         bi=n.nanargmin(dE)
         dEs.append(dE[bi])
-        print(dE[bi])
-        #idx=n.array([i,bi],dtype=int)
+        
+        idx=n.array([i,all_idx[bi]],dtype=int)
+
+        if dE[bi] < 0.1:
+            print("cluster %d len %d"%(i,len(clusters[i])))
+            clusters[i].append(all_idx[bi])
+            #print(clusters[i])
+            all_idx=n.setdiff1d(all_idx,all_idx[bi])
+        else:
+            # the pair doesn't fit anything. two weirdos most likely. ignore both...
+            # tbd, we could test the other, just in case it fits better with something else.
+            all_idx=n.setdiff1d(all_idx,all_idx[bi])
+            all_idx=n.setdiff1d(all_idx,i)
+        iter_num+=1
         #kep2cart.plot_orbits(keps[idx,:],alpha=1)
+
+        if iter_num%1000 == 0:
+            klens=[]
+            kk=list(clusters.keys())
+            for k in kk:
+                klens.append(len(clusters[k]))
+            kidx=n.argsort(klens)[::-1]
+
+            ho=h5py.File("dynamic_clusters.h5","w")
+            ho["keps"]=keps
+
+            allk=[]
+            for ki in range(len(kk)):
+                k=kk[kidx[ki]]
+        #        print(len(clusters[k]))
+                if len(clusters[k]) > 10:
+                    idx=n.array(clusters[k],dtype=n.int64)
+                    #kep2cart.plot_orbits(keps[idx,:],alpha=1)
+                    ho["%d"%(k)]=idx
+                    allk.append(k)
+            ho["keys"]=allk
+            ho["klens"]=klens
+            ho.close()
+            
+            
+    
     plt.hist(n.log10(dEs),bins=100)
-    plt.xlabel(r"$\langle \Delta E_k / E_k \rangle$")
+    plt.xlabel(r"$\log_{10}\left(\langle \Delta E_k / E_k \rangle\right)$")
     plt.show()
 
 
