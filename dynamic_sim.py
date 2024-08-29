@@ -25,7 +25,7 @@ def shower_search(keps,vels,t0s):
         orb.update(a=keps[:,0],e=keps[:,1],i=keps[:,2],omega=keps[:,3],Omega=keps[:,4],anom=n.repeat(nu[i],keps.shape[0]))
         orbs.append(orb)
 
-    def delta_E(orbs,i,idx):
+    def delta_E(orbs,i,idx,nsamp=nsamp):
         """ 
            How much normalized orbit-averaged energy is need to align two orbits. 
            Normalized by orbit i, compared with all other orbits. 
@@ -41,6 +41,9 @@ def shower_search(keps,vels,t0s):
             dE += 0.5*((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + 
                        (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + 
                        (orbs[j].vz[i]-orbs[j].vz[idx])**2.0/orbs[j].vz[i]**2.0)/nsamp
+
+
+            
         return(dE)
 
     nmet=keps.shape[0]
@@ -48,6 +51,7 @@ def shower_search(keps,vels,t0s):
 
 #    all_idx = n.arange(keps.shape[0])
     all_idx = n.arange(keps.shape[0])
+    print(all_idx[0:100])
     clusters = {}
     for i in all_idx:
         clusters[i]=[i]
@@ -59,11 +63,12 @@ def shower_search(keps,vels,t0s):
         Go through meteors one by one. Look for meteors that match dynamically to meteor i.
         Keep adding until no more are found. Then move on to the next one.
         """
-        print(len(all_idx))
-        i=all_idx[0]
+        i=all_idx[int(n.floor(n.random.rand(1)*len(all_idx)))]
+        #i=all_idx[0]
         all_idx=n.setdiff1d(all_idx,i)
-
+        print("%d %d"%(i,len(all_idx)))
         dE=delta_E(orbs,i,all_idx)
+
         this_idx=all_idx[n.where(dE < 0.2)[0]]
         
         if len(this_idx) > 5:
@@ -90,6 +95,7 @@ def shower_search(keps,vels,t0s):
             ho["keps"]=keps
             ho["bc"]=bc
             ho["sporadic"]=sporadic
+            ho["t0"]=t0s
 
             allk=[]
             for ki in range(len(kk)):
@@ -126,6 +132,7 @@ def shower_search(keps,vels,t0s):
             allk.append(k)
     ho["keys"]=allk
     ho["klens"]=klens
+    ho["t0"]=t0s
     ho.close()
     
 #    plt.hist(n.log10(dEs),bins=100)

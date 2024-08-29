@@ -21,6 +21,7 @@ keps=ho["keps"][()]
 keys=ho["keys"][()]
 bc=ho["bc"][()]
 spi=ho["sporadic"][()]
+t0=ho["t0"][()]
 
 klens=ho["klens"][()]
 idxs=[]
@@ -53,14 +54,14 @@ for i in range(len(idxs)):
         print("%d nmet %d best %s q %1.2f  e %1.2f i %1.2f om %1.2f Om %1.2f\n                      q %1.2f  e %1.2f i %1.2f om %1.2f Om %1.2f"%(ci,len(gidx),sh.code[shi],sh.q[shi],sh.e[shi],sh.inc[shi],sh.om[shi],sh.Om[shi],mq,mk[1],mk[2],mk[3],mk[4]))
         ci+=1
 
-        if False:
+        if True:
 #            ka.pltkeps(keps[gidx],q[gidx],n.repeat(1,len(q[gidx])),n.repeat(1,len(q[idxa])),show=True,show_showers=False,a=1.0,s=0.5)
-            kep2cart.plot_orbits(keps[gidx,:],alpha=0.2)
+            kep2cart.plot_orbits(keps[gidx,:],alpha=0.2,savefig=True,fname="clusters/cluster%06d.png"%(keys[i]))
 print("all %d strongly clustered %d weakly clustered %d sporadic %d"%(keps.shape[0],len(idxa),keps.shape[0]-len(idxa)-len(spi),len(spi)))
-print(len(spi))
+#print(len(spi))
 ka.pltkeps(keps[spi],q[spi],bc[spi],n.repeat(0,len(q[spi])),show=True,show_showers=False,a=0.3,s=0.5)
-print(len(idxa))
+#print(len(idxa))
 
-ka.pltkeps(keps[idxa],q[idxa],bc[idxa],n.repeat(0,len(q[idxa])),cn=cn,show_cn=False,show=True,show_showers=False,a=0.3,s=0.5)
+ka.pltkeps(keps[idxa],q[idxa],bc[idxa],n.repeat(0,len(q[idxa])),cn=cn,show_cn=False,show=True,t0=t0[idxa],show_t0=False,show_showers=False,a=0.3,s=0.5)
 #kep2cart.plot_orbits(keps[idxa,:],alpha=0.2)
 

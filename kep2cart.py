@@ -6,7 +6,9 @@ from matplotlib.patches import Rectangle
 from matplotlib.collections import PatchCollection
 
 import matplotlib.animation as animation
+import showers_list as sl
 import stuffr
+sh=sl.iau_showers()
 
 orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True)
 orb.allocate(200)
@@ -113,8 +115,17 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None
     ax12.set_aspect("equal")
     ax12.set_xlabel("x (AU)")
     ax12.set_ylabel("z (AU)")
-    Om=n.min(keps[:,4])
-    ax11.set_title(r"$\Omega=%1.0f^{\circ}$"%(Om))    
+    mk=n.median(keps,axis=0)
+    shi,dE=sh.find2(mk[0],mk[1],mk[2],mk[3],mk[4])
+    ax11.set_title(r"a=%1.1f e=%1.2f i=%1.0f$^{\circ}$ $\omega=%1.0f^{\circ}$ $\Omega=%1.0f^{\circ}$"%(mk[0]/pyorb.AU,mk[1],mk[2],mk[3],mk[4]))   
+    if dE < 1.0:
+        ax12.set_title(r"best match %s $\Delta E/E=%1.2f$"%(sh.code[shi],dE)) 
+        cartesian=kep2cart(n.array([sh.a[shi]*pyorb.AU,sh.e[shi],sh.inc[shi],sh.om[shi],sh.Om[shi],0]))
+        ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color="red",alpha=1)
+        ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color="red",alpha=1)
+    else:
+        ax12.set_title(r"no match (%s $\Delta E/E=%1.2f$)"%(sh.code[shi],dE))   
+
     if savefig:
         plt.savefig(fname,dpi=150)
         plt.close()

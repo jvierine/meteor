@@ -1,12 +1,42 @@
 import numpy as n
+import pyorb
 
 class iau_showers:
     def find(self,q0,e0,inc0,om0,Om0):
         dist = n.sqrt(100*(self.q-q0)**2.0 + 100*(self.e-e0)**2.0 + (self.inc-inc0)**2.0 + (self.om-om0)**2.0 + (self.Om-Om0)**2.0)
         best_idx=n.nanargmin(dist)
         return(best_idx)
+    
+    def find2(self,a,e,inc,o,O):
+        """ 
+        How much normalized orbit-averaged energy is need to align two orbits. 
+        Normalized by orbit i, compared with all other orbits. 
+        Orbit average done with nsamp samples over 0..2\pi
+        """
+        torbs=[]
+        for i in range(self.nsamp):
+            orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True ,type="true")
+            orb.allocate(1)
+            orb.update(a=a,e=e,i=inc,omega=o,Omega=O,anom=self.nu[i])
+            torbs.append(orb)
+        
+        dE=n.zeros(len(self.a),dtype=n.float32)
+        for i in range(self.nsamp):
+            r = n.sqrt(self.orbs[i].x**2.0 + self.orbs[i].y**2.0 + self.orbs[i].z**2.0)
+            r0 = n.sqrt(torbs[i].x**2.0 + torbs[i].y**2.0 + torbs[i].z**2.0)
+            # potential energy difference (relative to r0)
+            dE += n.abs(r0/r - 1)/self.nsamp
+            # kinetic energy difference 
+            dE += ((self.orbs[i].vx-torbs[i].vx)**2.0/torbs[i].vx**2.0 + 
+                   (self.orbs[i].vy-torbs[i].vy)**2.0/torbs[i].vy**2.0 + 
+                   (self.orbs[i].vz-torbs[i].vz)**2.0/torbs[i].vz**2.0)/self.nsamp
+
+        bi=n.nanargmin(dE)
+        return(bi,dE[bi])   
+
 
     def __init__(self,verbose=False):
+
         f=open("streamestablisheddata.txt","r")
         for i in range(73):
             f.readline()
@@ -28,8 +58,8 @@ class iau_showers:
             if p[25].find("Brown") > 0:# or p[25].find("Jenniskens") > 0:
  #               print("%s %s a %s q %s e %s om %s Om %s inc %s"%(p[3],p[4],p[13],p[14],p[15],p[16],p[17],p[18]))
                 if p[4] not in name:
-                    name.append(p[4])
-                    code.append(p[3])
+                    name.append(p[4].strip("\""))
+                    code.append(p[3].strip("\""))
                     try:
                         a.append(float(p[13].strip(r'"')))
                     except:
@@ -66,6 +96,19 @@ class iau_showers:
         idx=n.argsort(self.Om)
         self.code=code
         self.name=name
+
+
+        self.nsamp=4
+        self.orbs=[]
+        self.nu=n.linspace(0,360,num=self.nsamp)
+
+        for i in range(self.nsamp):
+            orb=pyorb.Orbit(M0=pyorb.M_sol, degrees=True ,type="true")
+            orb.allocate(len(self.a))
+            orb.update(a=self.a*pyorb.AU,e=self.e,i=self.inc,omega=self.om,Omega=self.Om,anom=n.repeat(self.nu[i],len(self.a)))
+            self.orbs.append(orb)
+
+
 
         if verbose:
             for i in idx:
