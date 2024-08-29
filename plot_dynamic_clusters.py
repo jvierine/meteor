@@ -56,8 +56,10 @@ for i in range(len(idxs)):
         if False:
 #            ka.pltkeps(keps[gidx],q[gidx],n.repeat(1,len(q[gidx])),n.repeat(1,len(q[idxa])),show=True,show_showers=False,a=1.0,s=0.5)
             kep2cart.plot_orbits(keps[gidx,:],alpha=0.2)
-
+print("all %d strongly clustered %d weakly clustered %d sporadic %d"%(keps.shape[0],len(idxa),keps.shape[0]-len(idxa)-len(spi),len(spi)))
+print(len(spi))
 ka.pltkeps(keps[spi],q[spi],bc[spi],n.repeat(0,len(q[spi])),show=True,show_showers=False,a=0.3,s=0.5)
+print(len(idxa))
 
 ka.pltkeps(keps[idxa],q[idxa],bc[idxa],n.repeat(0,len(q[idxa])),cn=cn,show_cn=False,show=True,show_showers=False,a=0.3,s=0.5)
 #kep2cart.plot_orbits(keps[idxa,:],alpha=0.2)

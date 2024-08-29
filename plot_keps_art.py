@@ -141,15 +141,26 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_s
     plt.xlabel("Inclination $i$ (deg)")
 
     plt.subplot(233)
-    plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+#    plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+    # doubled
+    doubled=False
+    if doubled:
+        plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+        plt.scatter(keps[:,3]+360,keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+        plt.xlim([0,720])
+        plt.ylim([0,1.1])
+
+    else:
+        plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+        #plt.colorbar()
+        plt.xlim([0,360])
+        plt.ylim([0,1.1])
+
     if show_showers:
         sidx=n.where(n.abs(sh.Om - Om0)<10)[0]
         for si in sidx:
             plt.text(sh.om[si],sh.e[si],r"%s"%(sh.code[si]))
 
-    #plt.colorbar()
-    plt.xlim([0,360])
-    plt.ylim([0,1.1])
 
     #plt.ylim([0,1.1])
     #plt.scatter([0.89],[324.4],color="red",label="IAU (photo)")
@@ -194,7 +205,11 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_s
     if show_cn:
         plt.scatter(keps[:,4],q,c=cn,s=s,cmap="prism",alpha=1)
     else:
-        plt.scatter(keps[:,4],q,c=keps[:,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
+        ri=n.arange(keps.shape[0])
+        show_spooky_feature=False
+        if show_spooky_feature:
+            ri=n.where(keps[:,2]>140)[0]
+        plt.scatter(keps[ri,4],q[ri],c=keps[ri,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
     plt.ylabel("Perihelion $q$ (AU)")
     plt.ylim([0,1.1])
     if show_showers:
@@ -215,6 +230,20 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_s
         plt.savefig(fname,dpi=150)
         plt.close()
         plt.clf()
+
+    plot720=False
+    if plot720:
+        plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+        plt.scatter([-2,-2],[-1,-1],c=[0,180],vmin=0,vmax=180,s=s,cmap="turbo",alpha=1)
+        cb=plt.colorbar()
+        cb.set_label("Inclination (deg)")
+        plt.scatter(keps[:,3]+360,keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
+        plt.ylabel("Eccentricity $e$")
+        plt.xlabel("Argument of perioapsis $\omega$ (deg)")
+        plt.xlim([0,720])
+        plt.ylim([0,1.1])
+        plt.show()
+
                
 
 #from sklearn.cluster import DBSCAN
