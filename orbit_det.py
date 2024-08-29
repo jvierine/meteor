@@ -155,6 +155,7 @@ def od_file(fname="",n_samps=1):
     if "kepler_cov" in h.keys():
         del h["kepler_cov"]    
     h["kepler_cov"]=kep_cov
+    h["kepler_epoch_unix"]=h["t0"][()]+results_hat["t"][-1]
     h.close()
 
 if __name__ == "__main__":
