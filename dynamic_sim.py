@@ -27,19 +27,20 @@ def shower_search(keps,vels,t0s):
 
     def delta_E(orbs,i,idx):
         """ 
-           How much orbital averaged relative kinetic energy is need to align velocities. normalized to kinetic energy of object1  
+           How much normalized orbit-averaged energy is need to align two orbits. 
+           Normalized by orbit i, compared with all other orbits. 
+           Orbit average done with nsamp samples over 0..2\pi
         """
         dE=n.zeros(len(idx),dtype=n.float32)
         for j in range(nsamp):
-            #dE += ((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + (orbs[j].vz[i]-orbs[j].vz[idx])**2.0/orbs[j].vz[i]**2.0)/nsamp
             r = n.sqrt(orbs[j].x[idx]**2.0 + orbs[j].y[idx]**2.0 + orbs[j].z[idx]**2.0)
             r0 = n.sqrt(orbs[j].x[i]**2.0 + orbs[j].y[i]**2.0 + orbs[j].z[i]**2.0)
             # potential energy difference (relative to r0)
             dE += n.abs(r0/r - 1)/nsamp
             # kinetic energy difference 
-            dE += 0.5*((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + (orbs[j].vz[i]-orbs[j].vz[idx])**2.0/orbs[j].vz[i]**2.0)/nsamp
-        #plt.plot(dE,".")
-        #plt.show()
+            dE += 0.5*((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + 
+                       (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + 
+                       (orbs[j].vz[i]-orbs[j].vz[idx])**2.0/orbs[j].vz[i]**2.0)/nsamp
         return(dE)
 
     nmet=keps.shape[0]
