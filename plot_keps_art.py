@@ -231,7 +231,7 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_s
         plt.close()
         plt.clf()
 
-    plot720=False
+    plot720=True
     if plot720:
         plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
         plt.scatter([-2,-2],[-1,-1],c=[0,180],vmin=0,vmax=180,s=s,cmap="turbo",alpha=1)
@@ -242,6 +242,18 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",show_s
         plt.xlabel("Argument of perioapsis $\omega$ (deg)")
         plt.xlim([0,720])
         plt.ylim([0,1.1])
+        plt.show()
+
+    plot_om_i=False
+    if plot_om_i:
+        plt.scatter(keps[:,3],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
+        plt.scatter([-1,-1],[-1,-1],c=[0,1],vmin=0,vmax=1,cmap="turbo",alpha=1)
+        cb=plt.colorbar()
+        cb.set_label("Eccentricity")
+        plt.xlim([0,360])
+        plt.ylim([0,180])
+        plt.xlabel("Argument of periapsis $\omega$ (deg)")
+        plt.ylabel("Inclination $i$ (deg)") 
         plt.show()
 
                
