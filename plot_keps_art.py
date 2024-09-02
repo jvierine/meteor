@@ -237,11 +237,11 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     if show_cn:
         plt.scatter(keps[:,4],q,c=cn,s=s,cmap="prism",alpha=1)
     else:
-        ri=n.arange(keps.shape[0])
-        show_spooky_feature=False
-        if show_spooky_feature:
-            ri=n.where(keps[:,2]>140)[0]
-        plt.scatter(keps[ri,4],q[ri],c=keps[ri,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
+        #ri=n.arange(keps.shape[0])
+        #show_spooky_feature=False
+        #if show_spooky_feature:
+        #    ri=n.where(keps[:,2]>140)[0]
+        plt.scatter(keps[:,4],q,c=keps[:,2],s=s,vmin=0,vmax=180,cmap="turbo",alpha=a)
     plt.ylabel("Perihelion $q$ (AU)")
     plt.ylim([0,1.1])
     if show_showers:

@@ -1,6 +1,6 @@
 import glob
 import matplotlib.pyplot as plt
-plt.style.use('dark_background')
+#plt.style.use('dark_background')
 import h5py
 import numpy as n
 #import radiant_calc as rc
@@ -69,6 +69,13 @@ def shower_search(keps,vels,t0s):
         print("%d %d"%(i,len(all_idx)))
         dE=delta_E(orbs,i,all_idx)
 
+        plt.hist(n.log10(dE),bins=n.linspace(-2,3,num=50),cumulative=True,log=True)
+        plt.axvline(n.log10(0.2),color="red")
+        plt.axhline(25,color="red")
+        plt.xlabel(r"Normalized energy distance $> \log_{10} d_{i,j}$")
+        plt.ylabel("Cumulative count")
+        plt.show()
+
         this_idx=all_idx[n.where(dE < 0.2)[0]]
         
         if len(this_idx) > 5:
@@ -90,25 +97,25 @@ def shower_search(keps,vels,t0s):
             for k in kk:
                 klens.append(len(clusters[k]))
             kidx=n.argsort(klens)[::-1]
+            if False:
+                ho=h5py.File("dynamic_clusters.h5","w")
+                ho["keps"]=keps
+                ho["bc"]=bc
+                ho["sporadic"]=sporadic
+                ho["t0"]=t0s
 
-            ho=h5py.File("dynamic_clusters.h5","w")
-            ho["keps"]=keps
-            ho["bc"]=bc
-            ho["sporadic"]=sporadic
-            ho["t0"]=t0s
-
-            allk=[]
-            for ki in range(len(kk)):
-                k=kk[kidx[ki]]
-        #        print(len(clusters[k]))
-                if len(clusters[k]) > 5:
-                    idx=n.array(clusters[k],dtype=n.int64)
-                    #kep2cart.plot_orbits(keps[idx,:],alpha=1)
-                    ho["%d"%(k)]=idx
-                    allk.append(k)
-            ho["keys"]=allk
-            ho["klens"]=klens
-            ho.close()
+                allk=[]
+                for ki in range(len(kk)):
+                    k=kk[kidx[ki]]
+            #        print(len(clusters[k]))
+                    if len(clusters[k]) > 5:
+                        idx=n.array(clusters[k],dtype=n.int64)
+                        #kep2cart.plot_orbits(keps[idx,:],alpha=1)
+                        ho["%d"%(k)]=idx
+                        allk.append(k)
+                ho["keys"]=allk
+                ho["klens"]=klens
+                ho.close()
             
     klens=[]
     kk=list(clusters.keys())

@@ -123,11 +123,13 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None
         cartesian=kep2cart(n.array([sh.a[shi]*pyorb.AU,sh.e[shi],sh.inc[shi],sh.om[shi],sh.Om[shi],0]))
         ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color="red",alpha=1)
         ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color="red",alpha=1)
+        
     else:
         ax12.set_title(r"no match (%s $\Delta E/E=%1.2f$)"%(sh.code[shi],dE))   
 
     if savefig:
-        plt.savefig(fname,dpi=150)
+        if dE < 0.5:
+            plt.savefig(fname,dpi=150)
         plt.close()
     else:
         plt.show()
