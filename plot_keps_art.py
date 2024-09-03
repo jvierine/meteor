@@ -24,7 +24,7 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
             inc=event.ydata
             print(node,inc)
             idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
-            kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True,alpha=0.1)
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
         if event.key == '2':
             inc=event.xdata
             ecc=event.ydata
@@ -49,7 +49,8 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
             aop=event.xdata
             inc=event.ydata
             idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
-            kep2cart.plot_orbits(keps[idx,:],bc[idx],use_bcs=True,alpha=0.1)
+            #kep2cart.plot_orbits(keps[idx,:],bc[idx],use_bcs=True,alpha=0.1)
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
         if event.key == '8':
             inc=event.xdata
             ecc=event.ydata
@@ -65,7 +66,7 @@ def pltkeps(keps,q,bc,rcs,show=True,fname="tmp.png",show_showers=False,a=0.1,s=0
             aop=event.xdata
             qp=event.ydata
             idx=n.where( (n.abs(q-qp) < 0.1) & (n.abs(keps[:,4]-aop)<5))[0]
-            kep2cart.plot_orbits(keps[idx,:],bcs=bc[idx],use_bcs=True)
+            kep2cart.plot_orbits(keps[idx,:])
 
         if event.key == '3':
             omc=event.xdata
