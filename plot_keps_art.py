@@ -289,6 +289,76 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
         plt.ylabel("Inclination $i$ (deg)") 
         plt.show()
 
+
+
+def pltkeps2(keps,col,vmin,vmax,a=0.1,s=0.5):
+    q=keps[:,0]*(1-keps[:,1])/c.au
+    plt.style.use('dark_background')
+
+    plt.figure(figsize=(21,13))
+    plt.subplot(231)
+
+    plt.scatter(keps[:,4],keps[:,2],c=col,s=s,vmin=vmin,vmax=vmax,cmap="turbo",alpha=a)
+    plt.xlim([0,360])
+    plt.ylim([0,180])
+
+    plt.ylabel("Inclination $i$ (deg)")
+    plt.xlabel("Longitude of Ascending Node $\Omega$ (deg)")
+    
+    plt.subplot(232)
+    plt.scatter(keps[:,2],keps[:,1],c=col,vmin=vmin,vmax=vmax,s=s,cmap="turbo",alpha=a)
+    plt.xlim([0,180])
+    plt.ylim([0,1.1])
+    plt.ylabel("Eccentricity $e$")
+    plt.xlabel("Inclination $i$ (deg)")
+
+    plt.subplot(233)
+    plt.scatter(keps[:,3],keps[:,1],c=col,vmin=vmin,vmax=vmax,s=s,cmap="turbo",alpha=a)
+    plt.xlim([0,360])
+    plt.ylim([0,1.1])
+    plt.ylabel("Eccentricity $e$")
+    plt.xlabel("Argument of perioapsis $\omega$ (deg)")
+
+    plt.subplot(234)
+    plt.scatter(keps[:,3],keps[:,2],c=col,vmin=vmin,vmax=vmax,s=s,cmap="turbo",alpha=a)
+    plt.xlim([0,360])
+    plt.ylim([0,180])
+    plt.xlabel("Argument of periapsis $\omega$ (deg)")
+    plt.ylabel("Inclination $i$ (deg)")
+
+
+    plt.subplot(235)
+    plt.scatter(keps[:,5],keps[:,2],c=col,vmin=vmin,vmax=vmax,s=s,cmap="turbo",alpha=a)
+    plt.xlim([0,360])
+    plt.ylim([0,180])
+    plt.ylabel("Inclination (deg)")
+    plt.xlabel(r"True anomaly $\nu$ (deg)")
+
+    plt.subplot(236)
+    plt.scatter(keps[:,4],q,c=col,s=s,vmin=vmin,vmax=vmax,cmap="turbo",alpha=a)
+    plt.ylabel("Perihelion $q$ (AU)")
+    plt.ylim([0,1.1])
+    plt.xlim([0,360])
+    plt.xlabel("LoAN $\Omega$ (deg)")
+    plt.tight_layout()
+    plt.show()
+
+
+def pltkeps3(keps,col,vmin,vmax,a=0.1,s=0.5,name="Jupiter"):
+    q=keps[:,0]*(1-keps[:,1])/c.au
+    plt.style.use('dark_background')
+
+    plt.figure()
+    plt.scatter(keps[:,3],keps[:,1],c=col,vmin=vmin,vmax=vmax,s=s,cmap="turbo",alpha=a)
+    cb=plt.colorbar()
+    cb.set_label("%s close encounter distance (Hill spheres)"%(name))
+    plt.xlim([0,360])
+    plt.ylim([0,1.1])
+    plt.ylabel("Eccentricity $e$")
+    plt.xlabel("Argument of perioapsis $\omega$ (deg)")
+    plt.tight_layout()
+    plt.show()
+    
                
 
 #from sklearn.cluster import DBSCAN
