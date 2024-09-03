@@ -109,6 +109,12 @@ def od_file(fname="",n_samps=1):
     print("Kepler")
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
 
+    # I need to store these keys too...
+    #ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
+    #dec_orb_ecliptic = hf["radiant_orbit_dec_GeocentricMeanEcliptic"][()]
+    #slon = hf["radiant_sun_GCRS"][()]
+    print(results_hat.keys())
+
     # linearized error calculations
     dx=100
     J=np.zeros([6,7])
@@ -141,8 +147,6 @@ def od_file(fname="",n_samps=1):
     #
     # \Sigma_kep = J \langle x_obs x_obs^T \rangle J^T = J \Sigma_obs J^T
     kep_cov=np.dot(np.dot(J,C),J.T)
-
-
     
     print("kepcov")
     print(np.sqrt(np.diag(kep_cov)))
@@ -155,6 +159,7 @@ def od_file(fname="",n_samps=1):
     if "kepler_cov" in h.keys():
         del h["kepler_cov"]    
     h["kepler_cov"]=kep_cov
+    h["kepler_epoch_unix"]=h["t0"][()]+results_hat["t"][-1]
     h.close()
 
 if __name__ == "__main__":
