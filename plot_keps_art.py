@@ -14,7 +14,13 @@ import kep2cart
 import pyorb
 sh=sl.iau_showers()
 
-def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=None,show_t0=False,
+def pltkeps(keps,q,
+            bc=None,
+            rcs=None,
+            cn=None,
+            N=None,
+            dE=None,show_dE=False,show_N=False,
+            show_cn=False,show=True,fname="tmp.png",t0=None,show_t0=False,
             show_showers=False,a=0.1,s=0.5):
 
     def on_press(event):
@@ -127,6 +133,12 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     if show_t0:
         plt.scatter(t0,keps[:,2],c=q,vmin=0,vmax=1.1,s=s,cmap="turbo",alpha=a)
         plt.xlim([n.min(t0),n.max(t0)])
+    elif show_N:
+        plt.scatter(keps[:,4],keps[:,2],c=n.log10(N),vmin=0,vmax=2,s=s,cmap="turbo",alpha=a)
+        plt.xlim([0,360])
+    elif show_dE:
+        plt.scatter(keps[:,4],keps[:,2],c=n.log10(dE),vmin=-3,vmax=0,s=s,cmap="turbo",alpha=a)
+        plt.xlim([0,360])
     else:
         plt.scatter(keps[:,4],keps[:,2],c=q,s=s,vmin=0,vmax=1.1,cmap="turbo",alpha=a)
         plt.xlim([0,360])
@@ -156,7 +168,12 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     # qphaeton=1.36*(1-0.8898)                                                                                                                                                          
 
     plt.subplot(232)
-    plt.scatter(keps[:,2],keps[:,1],c=keps[:,5],vmin=0,vmax=360,s=s,cmap="hsv",alpha=a)
+    if show_N:
+        plt.scatter(keps[:,2],keps[:,1],c=n.log10(N),vmin=0,vmax=2,s=s,cmap="turbo",alpha=a)
+    elif show_dE:
+        plt.scatter(keps[:,2],keps[:,1],c=n.log10(dE),vmin=-3,vmax=0,s=s,cmap="turbo",alpha=a)
+    else:
+        plt.scatter(keps[:,2],keps[:,1],c=keps[:,5],vmin=0,vmax=360,s=s,cmap="hsv",alpha=a)
 
     if show_showers:
         sidx=n.where(n.abs(sh.Om - Om0)<10)[0]
@@ -178,7 +195,14 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
         plt.scatter(keps[:,3]+360,keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
         plt.xlim([0,720])
         plt.ylim([0,1.1])
-
+    elif show_N:
+        plt.scatter(keps[:,3],keps[:,1],c=n.log10(N),vmin=0,vmax=2,s=s,cmap="turbo",alpha=a)
+        plt.ylim([0,1.1])
+        plt.xlim([0,360])
+    elif show_dE:
+        plt.scatter(keps[:,3],keps[:,1],c=n.log10(dE),vmin=-3,vmax=0,s=s,cmap="turbo",alpha=a)
+        plt.ylim([0,1.1])
+        plt.xlim([0,360])
     else:
         plt.scatter(keps[:,3],keps[:,1],c=keps[:,2],vmin=0,vmax=180,s=s,cmap="turbo",alpha=a)
         #plt.colorbar()
@@ -203,7 +227,10 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     if show_cn:
         plt.scatter(keps[:,3],keps[:,2],c=cn,s=s,cmap="prism",alpha=1)
         plt.xlim([0,360])
-
+    elif show_N:
+        plt.scatter(keps[:,3],keps[:,2],c=n.log10(N),vmin=0,vmax=2,s=s,cmap="turbo",alpha=a)
+    elif show_dE:
+        plt.scatter(keps[:,3],keps[:,2],c=n.log10(dE),vmin=-3,vmax=0,s=s,cmap="turbo",alpha=a)
     else:
         #plt.scatter(keps[:,3],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
         plt.scatter(keps[:,3],keps[:,2],c=c.au/keps[:,0],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
@@ -227,7 +254,13 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     #plt.ylim([0,1.1])
 
     plt.subplot(235)
-    plt.scatter(keps[:,5],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
+    if show_N:     
+        plt.scatter(keps[:,5],keps[:,2],c=n.log10(N),vmin=0,vmax=2,s=s,cmap="turbo",alpha=a)
+    elif show_dE:
+        plt.scatter(keps[:,5],keps[:,2],c=n.log10(dE),vmin=-3,vmax=0,s=s,cmap="turbo",alpha=a)
+    else:
+        plt.scatter(keps[:,5],keps[:,2],c=keps[:,1],vmin=0,vmax=1,s=s,cmap="turbo",alpha=a)
+
     plt.xlim([0,360])
     plt.ylim([0,180])
 
@@ -237,6 +270,12 @@ def pltkeps(keps,q,bc,rcs,cn=None,show_cn=False,show=True,fname="tmp.png",t0=Non
     plt.subplot(236)
     if show_cn:
         plt.scatter(keps[:,4],q,c=cn,s=s,cmap="prism",alpha=1)
+    elif show_N:
+        plt.scatter(keps[:,4],q,c=n.log10(N),s=s,vmin=0,vmax=2,cmap="turbo",alpha=a)
+
+    elif show_dE:
+        plt.scatter(keps[:,4],q,c=n.log10(dE),s=s,vmin=-3,vmax=0,cmap="turbo",alpha=a)
+
     else:
         #ri=n.arange(keps.shape[0])
         #show_spooky_feature=False
