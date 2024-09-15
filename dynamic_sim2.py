@@ -15,7 +15,7 @@ import pyorb
 sh=sl.iau_showers()
 
 def shower_search(keps,vels,t0s):
-    nsamp=7
+    nsamp=6
     orbs=[]
     nu=n.linspace(0,360,num=nsamp)
 
@@ -33,10 +33,10 @@ def shower_search(keps,vels,t0s):
         """
         dE=n.zeros(len(idx),dtype=n.float32)
         for j in range(nsamp):
-            r = n.sqrt(orbs[j].x[idx]**2.0 + orbs[j].y[idx]**2.0 + orbs[j].z[idx]**2.0)
-            r0 = n.sqrt(orbs[j].x[i]**2.0 + orbs[j].y[i]**2.0 + orbs[j].z[i]**2.0)
+            #r = n.sqrt(orbs[j].x[idx]**2.0 + orbs[j].y[idx]**2.0 + orbs[j].z[idx]**2.0)
+            #r0 = n.sqrt(orbs[j].x[i]**2.0 + orbs[j].y[i]**2.0 + orbs[j].z[i]**2.0)
             # potential energy difference (relative to r0)
-            dE += n.abs(r0/r - 1)/nsamp
+            #dE += n.abs(r0/r - 1)/nsamp
             # kinetic energy difference 
             dE += 0.5*((orbs[j].vx[i]-orbs[j].vx[idx])**2.0/orbs[j].vx[i]**2.0 + 
                        (orbs[j].vy[i]-orbs[j].vy[idx])**2.0/orbs[j].vy[i]**2.0 + 
