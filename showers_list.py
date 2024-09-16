@@ -34,10 +34,10 @@ class iau_showers:
         bi=n.nanargmin(dE)
         return(bi,dE[bi])   
 
-
     def __init__(self,verbose=False):
 
         f=open("streamestablisheddata.txt","r")
+        # ignore header with 73 lines
         for i in range(73):
             f.readline()
         ls = f.readlines()
@@ -97,6 +97,10 @@ class iau_showers:
         self.code=code
         self.name=name
 
+        self.showers={}
+        for ci in range(len(self.code)):
+            ct=code[ci]
+            self.showers[ct]={"keps":[self.a[ci]*pyorb.AU, self.e[ci], self.inc[ci], self.om[ci], self.Om[ci], 0 ]}
 
         self.nsamp=4
         self.orbs=[]

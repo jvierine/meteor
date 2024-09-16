@@ -65,10 +65,10 @@ def merge_keps(fnames=[]):
 
 if __name__ == "__main__":
     r=merge_keps()
-    idx=n.where(r["gem_dist"]<0.05)[0]
+    idx=n.where(r["gem_dist"] < 0.1)[0]
     print(len(idx))
-    plt.hist(r["rcs"][idx],bins=100)
-    plt.show()
+#    plt.hist(n.log10(r["gem_dist"]),bins=100)
+ #   plt.show()
     ka.pltkeps2(r["keps"][idx,:],col=r["rcs"][idx],vmin=-50,vmax=0,a=1,cmap="plasma")
     kep2cart.plot_orbits(r["keps"][idx],bcs=r["bc"][idx],use_bcs=True,alpha=0.05, savefig=False, fname="tmp.png")
 
