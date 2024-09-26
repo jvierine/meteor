@@ -11,13 +11,13 @@ import showers_list as sl
 import dynamic_dist as dd
 import kep2cart
 
-def merge_keps(fnames=[]):
+def merge_keps(fnames=[],data_dir="./data"):
     s=sl.iau_showers(verbose=True)
     print(s.showers["GEM"]["keps"])
 
     if len(fnames) == 0:
         print("list of kep_collect.h5 files. trying default")
-        fnames=glob.glob("data/2*/*/kep_collect.h5")
+        fnames=glob.glob("%s/2*/*/kep_collect.h5"%(data_dir))
     ho=h5py.File(fnames[0],"r")
     t0s=ho["t0"][()]
     keps=ho["kepler"][()]
@@ -43,8 +43,8 @@ def merge_keps(fnames=[]):
         path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))    
         ho.close()
 
-    dm=dd.energy_dist(keps)
-    dE=dm.delta_E(s.showers["GEM"]["keps"])
+#    dm=dd.energy_dist(keps)
+ #   dE=dm.delta_E(s.showers["GEM"]["keps"])
 
     q=keps[:,0]*(1-keps[:,1])/c.au
     print("found %d orbits"%(keps.shape[0]))
@@ -58,18 +58,12 @@ def merge_keps(fnames=[]):
         "path_length":path_length,
         "keps_std":kep_std,
         "t0":t0s,
-        "vg":vels,
-        "gem_dist":dE
+        "vg":vels
     })
 
 
 if __name__ == "__main__":
     r=merge_keps()
-    idx=n.where(r["gem_dist"] < 0.1)[0]
-    print(len(idx))
-#    plt.hist(n.log10(r["gem_dist"]),bins=100)
- #   plt.show()
-    ka.pltkeps2(r["keps"][idx,:],col=r["rcs"][idx],vmin=-50,vmax=0,a=1,cmap="plasma")
-    kep2cart.plot_orbits(r["keps"][idx],bcs=r["bc"][idx],use_bcs=True,alpha=0.05, savefig=False, fname="tmp.png")
 
-    ka.pltkeps2(r["keps"][idx,:],col=r["bc"][idx],vmin=-1,vmax=0,a=1,cmap="plasma")
+    print("found %d meteor orbits in catalogue"%(r["keps"].shape[0]))
+    
