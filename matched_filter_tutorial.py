@@ -23,7 +23,7 @@ import re
 import traceback
 # run as follows:
 #
-# python3 explore_raw.py -d /mnt/data/juha/maarsy/2020/12/
+# python3 matched_filter_tutorial.py -d /mnt/data/juha/maarsy/2020/12/
 #
 # All the MAARSY data is under /mnt/data/juha/maarsy/YYYY/MM
 # where YYYY is year and MM is month
