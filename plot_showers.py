@@ -36,6 +36,6 @@ for si in range(ns):
                  ((n.angle(n.exp(1j*n.pi*keps[:,3]/180)*n.exp(-1j*n.pi*s.om[si]/180))**2.0 < (n.pi*30/180)**2.0)) &
                  ((n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*n.pi*s.Om[si]/180))**2.0 < (n.pi*30/180)**2.0)))[0]
     print(len(idx))
-    ka.pltkeps2(keps[idx,:],col=r["bc"][idx],vmin=-2,vmax=-0.5,a=a,cmap="turbo")
-#    ka.pltkeps2(keps[idx,:],col=n.log10(keps[idx,0]/c.au),vmin=-0.2,vmax=1.5,a=a,cmap="turbo")
+#    ka.pltkeps2(keps[idx,:],col=r["bc"][idx],vmin=-2,vmax=-0.5,a=a,cmap="turbo")
+    ka.pltkeps2(keps[idx,:],col=n.log10(keps[idx,0]/c.au),vmin=-0.2,vmax=1.5,a=a,cmap="turbo")
 
