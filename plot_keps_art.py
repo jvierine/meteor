@@ -352,10 +352,10 @@ def pltkeps2(keps,col,vmin,vmax,a=0.1,s=0.5,cmap="turbo"):
     plt.xlabel("Inclination $i$ (deg)")
 
     plt.subplot(233)
-    plt.scatter(keps[:,1],c.au/keps[:,0],c=col,vmin=vmin,vmax=vmax,s=s,cmap=cmap,alpha=a)
+    plt.scatter(keps[:,2],n.log10(c.au/keps[:,0]),c=col,vmin=vmin,vmax=vmax,s=s,cmap=cmap,alpha=a)
     plt.xlim([0,180])
-    plt.ylim([0,3])
-    plt.ylabel("Inverse semi-major axis $1/a$")
+    plt.ylim([-3,2])
+    plt.ylabel(r"Inverse semi-major axis $\log_{10}(1/a)$")
     plt.xlabel("Inclination (deg)")
 
     plt.subplot(234)

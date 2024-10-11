@@ -30,9 +30,9 @@ for si in range(ns):
     print(s.e[si])
     print(s.inc[si])
 
-    idx=n.where( ((keps[:,0]-c.au*n.abs(s.a[si]))**2.0 < (0.2*n.abs(s.a[si])*c.au)**2.0) &
+    idx=n.where( ((keps[:,0]-c.au*n.abs(s.a[si]))**2.0 < (2*n.abs(s.a[si])*c.au)**2.0) &
                  ((keps[:,1]-s.e[si])**2.0 < 0.2**2.0) &
-                 ((n.angle(n.exp(1j*n.pi*keps[:,2]/180)*n.exp(-1j*n.pi*s.inc[si]/180)))**2.0 < (n.pi*10/180)**2.0) &
+                 ((n.angle(n.exp(1j*n.pi*keps[:,2]/180)*n.exp(-1j*n.pi*s.inc[si]/180)))**2.0 < (n.pi*15/180)**2.0) &
                  ((n.angle(n.exp(1j*n.pi*keps[:,3]/180)*n.exp(-1j*n.pi*s.om[si]/180))**2.0 < (n.pi*30/180)**2.0)) &
                  ((n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*n.pi*s.Om[si]/180))**2.0 < (n.pi*30/180)**2.0)))[0]
     print(len(idx))
