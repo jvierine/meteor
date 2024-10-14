@@ -14,7 +14,7 @@ keplim = [
     [0,360],
     [0,360]
 ]
-N = [30, 31, 32, 33, 54]
+N = [50, 31, 32, 33, 54]
 #N = [10, 11, 12, 13, 14]
 
 pars = []
@@ -78,27 +78,27 @@ for qi in range(N[0]):
 plt.subplot(221)
 MFm=n.max(MF,axis=(0,1,3))
 #MFi=n.argmax(MF,axis=(0,1,3))
-plt.pcolormesh(pars[4],pars[2],MFm)
+plt.pcolormesh(pars[4],pars[2],n.log10(MFm+1))
 plt.xlabel("Node")
 plt.ylabel("i")
 plt.colorbar()
 plt.subplot(222)
 MFm=n.max(MF,axis=(1,2,3))
-plt.pcolormesh(pars[4],pars[0],MFm)
+plt.pcolormesh(pars[4],pars[0],n.log10(MFm+1))
 plt.xlabel("Node")
 plt.ylabel("q")
 plt.colorbar()
 
 plt.subplot(223)
 MFm=n.max(MF,axis=(0,3,4))
-plt.pcolormesh(pars[2],pars[1],MFm)
+plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1))
 plt.xlabel("i")
 plt.ylabel("e")
 plt.colorbar()
 
 plt.subplot(224)
 MFm=n.max(MF,axis=(0,1,4))
-plt.pcolormesh(pars[3],pars[2],MFm)
+plt.pcolormesh(pars[3],pars[2],n.log10(MFm+1))
 plt.xlabel("aop")
 plt.ylabel("i")
 plt.colorbar()
