@@ -331,6 +331,47 @@ def pltkeps(keps,q,
 
 
 def pltkeps2(keps,col,vmin,vmax,a=0.1,s=0.5,cmap="turbo"):
+
+
+    def on_press(event):
+        print('press', event.key)
+        sys.stdout.flush()
+        if event.key == '1':
+            node=event.xdata
+            inc=event.ydata
+            print(node,inc)
+            idx=n.where( (n.abs(keps[:,4]-node) < 5) & (n.abs(keps[:,2]-inc)<5 ))[0]
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
+        if event.key == '2':
+            inc=event.xdata
+            ecc=event.ydata
+            print(ecc,inc)
+
+            idx=n.where( (n.abs(keps[:,1]-ecc) < 0.1) & (n.abs(keps[:,2]-inc)<5 ))[0]
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
+
+        if event.key == '4':
+            aop=event.xdata
+            inc=event.ydata
+            idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,3]-aop)<5))[0]
+            kep2cart.plot_orbits(keps[idx,:],alpha=0.1)
+        if event.key == '5':
+            nup=event.xdata
+            inc=event.ydata
+            idx=n.where( (n.abs(keps[:,2]-inc) < 5) & (n.abs(keps[:,5]-nup)<5))[0]
+            kep2cart.plot_orbits(keps[idx,:])
+        if event.key == '6':
+            aop=event.xdata
+            qp=event.ydata
+            idx=n.where( (n.abs(q-qp) < 0.1) & (n.abs(keps[:,4]-aop)<5))[0]
+            kep2cart.plot_orbits(keps[idx,:])
+        if event.key == '3':
+            omc=event.xdata
+            ec=event.ydata
+            idx=n.where( (n.abs(keps[:,1]-ec) < 0.1) & (n.abs(omc-keps[:,3])<2 ))[0]
+            kep2cart.plot_orbits(keps[idx,:])                
+
+    
     q=keps[:,0]*(1-keps[:,1])/c.au
     plt.style.use('dark_background')
 
@@ -380,6 +421,7 @@ def pltkeps2(keps,col,vmin,vmax,a=0.1,s=0.5,cmap="turbo"):
     plt.xlim([0,360])
     plt.xlabel("LoAN $\Omega$ (deg)")
     plt.tight_layout()
+    plt.connect('key_press_event',on_press)    
     plt.show()
 
 
