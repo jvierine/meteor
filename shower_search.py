@@ -8,20 +8,21 @@ import scipy.constants as c
 
 # q e i om Om 
 keplim = [
-    [0,1.1],
-    [0,1.1],
+    [0,1.2],
+    [0,1.2],
     [0,180],
     [0,360],
     [0,360]
 ]
-N = [25, 30, 90, 90, 90]
-#N = [10, 11, 12, 13, 180]
+#N = [20, 20, 90, 90, 180]
+N = [30, 30, 40, 90, 90]
 
 pars = []
 dkep=[]
 for ki,kl in enumerate(keplim):
     # histogram limits!
     pars.append(n.linspace(kl[0],kl[1],num=N[ki]+1))
+    # parameter can deviate by this much from histogram bin center
     dkep.append( (kl[1]-kl[0])/N[ki] )
 
 
@@ -38,13 +39,15 @@ t0=time.time()
 for Oi in range(N[4]):
     t1=time.time()
 
-    angdiff=n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*n.pi*pars[4][Oi]/180))
-    idx=n.where( (angdiff > 0) & (angdiff <= n.pi*dkep[4]/180) )[0]
+    center_Om = 0.5*n.pi*(pars[4][Oi]+pars[4][Oi+1])/180
+    angdiff=n.angle(n.exp(1j*n.pi*keps[:,4]/180)*n.exp(-1j*center_Om))
+    idx=n.where( n.abs(angdiff) < (n.pi*dkep[4]/180) )[0]
     keps2=keps[idx,:]
 
     for oi in range(N[3]):
-        angdiff=n.angle(n.exp(1j*n.pi*keps2[:,3]/180)*n.exp(-1j*n.pi*pars[3][oi]/180))
-        idx=n.where( (angdiff > 0) & (angdiff <= n.pi*dkep[3]/180) )[0]
+        center_om = 0.5*n.pi*(pars[3][oi]+pars[3][oi+1])/180
+        angdiff=n.angle(n.exp(1j*n.pi*keps2[:,3]/180)*n.exp(-1j*center_om))
+        idx=n.where( n.abs(angdiff) < n.pi*dkep[3]/180 )[0]
 
         if len(idx) == 0:
             continue
@@ -52,8 +55,9 @@ for Oi in range(N[4]):
         keps3=keps2[idx,:]
 
         for ii in range(N[2]):
-            angdiff=n.angle(n.exp(1j*n.pi*keps3[:,2]/180)*n.exp(-1j*n.pi*pars[2][ii]/180))
-            idx=n.where( (angdiff > 0) & (angdiff <= n.pi*dkep[2]/180) )[0]
+            center_i=0.5*n.pi*(pars[2][ii]+pars[2][ii+1])/180
+            angdiff=n.angle(n.exp(1j*n.pi*keps3[:,2]/180)*n.exp(-1j*center_i))
+            idx=n.where( n.abs(angdiff) < n.pi*dkep[2]/180 )[0]
 
             if len(idx) == 0:
                 continue
@@ -63,14 +67,17 @@ for Oi in range(N[4]):
             for qi in range(N[0]):
                 q2=keps4[:,0]*(1-keps4[:,1])/c.au
 
-                idx=n.where( (q2 > pars[0][qi]) & (q2 <= pars[0][qi+1]) )[0]
+                center_q = 0.5*(pars[0][qi]+pars[0][qi+1])
+                idx=n.where( n.abs(q2 - center_q) < dkep[0] )[0]
+
                 if len(idx) == 0:
                     continue
 
                 keps5=keps4[idx,:]
 
                 for ei in range(N[1]):
-                    idx=n.where( (keps5[:,1] > pars[1][ei]) & (keps5[:,1] <= pars[1][ei+1]) )[0]
+                    center_e = 0.5*(pars[1][ei]+pars[1][ei+1])
+                    idx=n.where( n.abs(keps5[:,1]-center_e) < dkep[1] )[0]
 
                     if len(idx) == 0:
                         continue
