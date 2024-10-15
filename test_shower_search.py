@@ -1,0 +1,58 @@
+import level2_keps as l2k
+import numpy as n
+import matplotlib.pyplot as plt
+import h5py
+import plot_keps_art as ka
+import kep2cart as k2c
+import scipy.constants as c
+import showers_list as sl
+
+s=sl.iau_showers()
+
+ho=h5py.File("meteor_search_mf.h5","r")
+MF=ho["MF"][()]
+pars=[]
+for i in range(5):
+    pars.append(ho["pars_%d"%(i)][()])
+ho.close()
+
+print(MF.shape)
+shower_peaks=[]
+for i in range(len(pars[0])-1):
+    for j in range(len(pars[1])-1):
+        for k in range(len(pars[3])-1):
+            #            MFm=n.max(MF,axis=(0,1,3))
+            peak_mf=n.max(MF[i,j,:,k,:])
+            mfi=n.argmax(MF[i,j,:,k,:])
+            ii,Omi=n.unravel_index(mfi,(MF.shape[2],MF.shape[4]))
+            peak_inc=0.5*(pars[2][ii]+pars[2][ii+1])
+            peak_Om=0.5*(pars[4][Omi]+pars[4][Omi+1])
+
+            print(peak_mf)
+            if peak_mf > 20:
+                this_q=0.5*(pars[0][i]+pars[0][i+1])
+                this_e=0.5*(pars[1][j]+pars[1][j+1])
+                this_om=0.5*(pars[3][k]+pars[3][k+1])
+
+                shower_peaks.append([this_q,this_e,peak_inc,this_om,peak_Om])
+                if True:
+
+                    idx=n.where( (n.abs(n.angle(n.exp(1j*n.pi*this_om/180)*n.exp(-1j*n.pi*s.om/180)))<n.pi*20/180) &
+                                 (n.abs(this_q - s.q)<0.2) &
+                                 (n.abs(this_e - s.e)<0.2))[0]
+
+                    plt.pcolormesh(pars[4],pars[2],n.log10(MF[i,j,:,k,:]+1))
+                    plt.title("q=%1.2f e=%1.2f om=%1.2f"%( this_q, this_e, this_om))
+                    plt.plot(peak_Om,peak_inc,".",color="red")
+                    for si in idx:
+                        plt.plot(s.Om[si],s.inc[si],".")
+                        plt.text(s.Om[si],s.inc[si],s.code[si])
+
+                    plt.xlabel("Node")
+                    plt.ylabel("i")
+                    plt.colorbar()
+                    plt.show()
+shower_peaks=n.array(shower_peaks)
+plt.scatter(shower_peaks[:,4],shower_peaks[:,2],c=shower_peaks[:,3],cmap="turbo")
+plt.colorbar()
+plt.show()
