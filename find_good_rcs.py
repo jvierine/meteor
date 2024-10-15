@@ -13,6 +13,8 @@ import numpy as n
 #   - make sure that meteor is close enough to the gain pattern peak. note that only measurements too close to the
 #     edge of the antenna gain pattern need to be removed
 #     see line 639 of msis_tracjectory.py
+#   - Exclude head echoes that are too low  velocity (< 10 km/s) as there can be some turbulent echoes (PMSE, meteor dust)
+#     that are misclassified as meteor head echoes. 
 #
 # - Dynamic range considerations
 #   - We need 10-30 dB of dynamic range in RCS measurements in order to resolve the pyrolysis bump (Bones et.al., 2022)
@@ -30,7 +32,7 @@ fl.sort()
 
 for f in fl:
     h=h5py.File(f,"r")
-    print(h.keys())
+#    print(h.keys())
     # plot the snr keys
     if False:
         if "snr_array" in h.keys():
@@ -52,14 +54,14 @@ for f in fl:
         if n.max(snr) < 15:
             print("too low snr. ignoring")
         
-        sample_spacing = rvec[1]-rvec[0]
-        # if sample_spacing == 300 meters, then the sample-rate was 500 kHz
-        # if sample_spacing == 150 meters, then the sample-rate was 1 MHz
-        if sample_spacing < 151:
-            print("Found 1 MHz file %s"%(f))
-            print(sample_spacing)
-        else:
-            print("too low sample rate, problematic snr -> rcs mapping. ignoring")
+            sample_spacing = rvec[1]-rvec[0]
+            # if sample_spacing == 300 meters, then the sample-rate was 500 kHz
+            # if sample_spacing == 150 meters, then the sample-rate was 1 MHz
+            if sample_spacing < 151:
+                print("Found 1 MHz file %s"%(f))
+                print(sample_spacing)
+            else:
+                print("too low sample rate, problematic snr -> rcs mapping. ignoring")
             
 
     h.close()
