@@ -115,13 +115,14 @@ for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
 
-plt.subplot(231)
 MFm=n.max(MF,axis=(0,1,3))
 
-bg,peaks=lpf_img(MFm)
-plt.figure(figsize=(16,9))
+#bg,peaks=lpf_img(MFm)
 
-plt.pcolormesh(pars[4],pars[2],n.log10(peaks+1))
+plt.figure(figsize=(16,9))
+plt.subplot(231)
+
+plt.pcolormesh(pars[4],pars[2],n.log10(MFm+1))
 plt.xlabel("Node")
 plt.ylabel("i")
 #plt.colorbar()
