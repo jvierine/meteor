@@ -7,6 +7,105 @@ import kep2cart as k2c
 import scipy.constants as c
 import showers_list as sl
 
+from scipy.sparse import coo_matrix
+import scipy.sparse.linalg as sll
+import scipy.io as sio
+
+
+
+# theory matrix with individual weights for each pixel
+def create_theory_matrix(I,sigma,alpha_x=0.1,alpha_y=0.1):
+    n_x=I.shape[0]
+    n_y=I.shape[1]
+    n_pa=n_x*n_y
+    row_idx=0
+
+    rows = []
+    cols = []
+    data = []
+    d = []
+    
+    # measurements
+    for i in range(n_x):
+        for j in range(n_x):
+            rows.append(row_idx)
+            cols.append(i*n_y + j)
+            data.append(1.0/sigma[i,j])
+            d.append(I[i,j]/sigma[i,j])
+            row_idx+=1
+            
+    # laplacian regularization
+    for i in range(1,n_x-1):
+        for j in range(1,n_y-1):
+            rows.append(row_idx)
+            cols.append(i*n_y + j-1)
+            data.append(alpha_x)
+            
+            rows.append(row_idx)
+            cols.append(i*n_y + j)
+            data.append(-2.0*alpha_x)
+            
+            rows.append(row_idx)
+            cols.append(i*n_y + j+1)
+            data.append(alpha_x)
+            d.append(0.0)
+            row_idx += 1
+
+            rows.append(row_idx)
+            cols.append((i-1)*n_y + j)
+            data.append(alpha_y)
+            
+            rows.append(row_idx)
+            cols.append(i*n_y + j)
+            data.append(-2.0*alpha_y)
+            
+            rows.append(row_idx)
+            cols.append((i+1)*n_y + j)
+            data.append(alpha_y)
+            d.append(0.0)
+            row_idx += 1
+
+    n_row=row_idx
+    n_col=n_x*n_y
+    # create a sparse theory matrix
+    G=coo_matrix((data, (rows, cols)), shape=(n_row, n_col), dtype=n.float32)
+    # return matrix and measurement
+    return(G,d)
+
+def lpf_img(I):
+
+    n_x=I.shape[0]
+    n_y=I.shape[1]
+    sigma=n.zeros([n_x,n_y])
+
+    # iterative renormalized least-squares
+    sigma[:,:]=1.0
+    for i in range(10):
+        G,d=create_theory_matrix(I,sigma,alpha_x=100.0,alpha_y=100.0)
+        i0=sll.lsqr(G,d)[0]
+        i0.shape=(n_x,n_y)
+        plt.subplot(121)
+        plt.pcolormesh(n.log10(n.abs(i0)+1),vmin=0,vmax=3)
+        plt.subplot(122)
+        plt.pcolormesh(n.log10(n.abs(I)+1),vmin=0,vmax=3)
+        plt.show()
+        # iteratively increase sigma for outliers
+        sigma=(n.abs(I-i0)+1.0)*0.05
+
+    # star-field is the residuals
+    stars=(I-i0)
+    stars[stars<0]=0
+    bg=i0
+    
+    # estimate background (smooth in x and y)
+#    sigma=n.zeros([n_x,n_y])
+ #   sigma[:,:]=1.0
+  #  G,d=create_theory_matrix(i0,sigma,alpha_x=40.0,alpha_y=40.0)
+   # i0bg=sll.lsqr(G,d)[0]
+    #i0bg.shape=(n_x,n_y)
+    return(i0,stars)
+
+
 s=sl.iau_showers()
 
 ho=h5py.File("meteor_search_mf.h5","r")
@@ -15,6 +114,55 @@ pars=[]
 for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
+
+plt.subplot(231)
+MFm=n.max(MF,axis=(0,1,3))
+
+bg,peaks=lpf_img(MFm)
+plt.figure(figsize=(16,9))
+
+plt.pcolormesh(pars[4],pars[2],n.log10(peaks+1))
+plt.xlabel("Node")
+plt.ylabel("i")
+#plt.colorbar()
+plt.subplot(232)
+MFm=n.max(MF,axis=(1,2,3))
+plt.pcolormesh(pars[4],pars[0],n.log10(MFm+1))
+plt.xlabel("Node")
+plt.ylabel("q")
+#plt.colorbar()
+
+plt.subplot(233)
+MFm=n.max(MF,axis=(0,3,4))
+plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1))
+plt.xlabel("i")
+plt.ylabel("e")
+#plt.colorbar()
+
+plt.subplot(234)
+MFm=n.max(MF,axis=(0,1,4))
+plt.pcolormesh(pars[3],pars[2],n.log10(MFm+1))
+plt.xlabel("aop")
+plt.ylabel("i")
+#plt.colorbar()
+
+plt.subplot(235)
+MFm=n.max(MF,axis=(0,1,2))
+plt.pcolormesh(pars[4],pars[3],n.log10(MFm+1))
+plt.xlabel("node")
+plt.ylabel("aop")
+
+plt.subplot(236)
+MFm=n.max(MF,axis=(1,3,4))
+plt.pcolormesh(pars[2],pars[0],n.log10(MFm+1))
+plt.xlabel("i")
+plt.ylabel("q")
+
+#plt.colorbar()
+plt.tight_layout()
+plt.show()
+exit(0)
+#MFm=n.max(MF,axis=(0,1,3))
 
 print(MF.shape)
 shower_peaks=[]
@@ -35,18 +183,18 @@ for i in range(len(pars[0])-1):
                 this_om=0.5*(pars[3][k]+pars[3][k+1])
 
                 shower_peaks.append([this_q,this_e,peak_inc,this_om,peak_Om])
-                if True:
+                if False:
 
                     idx=n.where( (n.abs(n.angle(n.exp(1j*n.pi*this_om/180)*n.exp(-1j*n.pi*s.om/180)))<n.pi*20/180) &
                                  (n.abs(this_q - s.q)<0.2) &
                                  (n.abs(this_e - s.e)<0.2))[0]
 
-                    plt.pcolormesh(pars[4],pars[2],n.log10(MF[i,j,:,k,:]+1))
+                    plt.pcolormesh(pars[4],pars[2],n.log10(MF[i,j,:,k,:]+1),cmap="plasma")
                     plt.title("q=%1.2f e=%1.2f om=%1.2f"%( this_q, this_e, this_om))
                     plt.plot(peak_Om,peak_inc,".",color="red")
                     for si in idx:
                         plt.plot(s.Om[si],s.inc[si],".")
-                        plt.text(s.Om[si],s.inc[si],s.code[si])
+                        plt.text(s.Om[si],s.inc[si],s.code[si],alpha=0.2)
 
                     plt.xlabel("Node")
                     plt.ylabel("i")
@@ -56,3 +204,8 @@ shower_peaks=n.array(shower_peaks)
 plt.scatter(shower_peaks[:,4],shower_peaks[:,2],c=shower_peaks[:,3],cmap="turbo")
 plt.colorbar()
 plt.show()
+
+#MF2=n.copy(MF)
+
+
+
