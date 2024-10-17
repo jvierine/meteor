@@ -41,6 +41,7 @@ def fit_model(h):
         plt.show()
     print(hue,sat,value)
     return(hue,sat,value)
+
     
 
 def rgb_image(MFm,
@@ -54,16 +55,17 @@ def rgb_image(MFm,
     # color 2
 #    MFm=n.max(MF,axis=marginalize)
 #    print(MFm.shape)
+    import matplotlib.colors as mc
     I=n.zeros([MFm.shape[0],MFm.shape[1],3],dtype=n.float32)
     for i in range(MFm.shape[0]):
         for j in range(MFm.shape[1]):
             dist=MFm[i,j,:]
             hv,sv,vv=fit_model(dist)
-            I[i,j,:]=[hv,sv,vv]
+            I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
 
     I[:,:,2]=n.log10(I[:,:,2]+1)
     I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
-    import matplotlib.colors as mc
+    
     Irgb=mc.hsv_to_rgb(I)
     plt.imshow(Irgb[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
     plt.xlabel(ax0label)
@@ -78,7 +80,46 @@ def rgb_image(MFm,
 #            plt.plot(dist)
  #           plt.show()
 
+def rgb_image2(MFm,
+               ax0=[0,1],
+               ax0label="",
+               ax1=[0,1],
+               ax1label="",              
+               cax=[0,1],
+               cblabel="par 3"):
+    # x,y 0,1
+    # color 2
+#    MFm=n.max(MF,axis=marginalize)
+#    print(MFm.shape)
+    import matplotlib.colors as mc
+    I=n.zeros([MFm.shape[0],MFm.shape[1],3],dtype=n.float32)
+    maxv=n.max(MFm)
+    for i in range(MFm.shape[0]):
+        for j in range(MFm.shape[1]):
+            dist=MFm[i,j,:]
+            hv=n.arange(dist)/len(dist)
+            sv=n.repeat(1,len(dist))
+            vv=dist/maxv
+            I[i,j,:]=n.sum(mc.hsv_to_rgb([hv,sv,vv]),axis=0)
+            #I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
 
+    I=I/n.max(I)
+#    I[:,:,2]=n.log10(I[:,:,2]+1)
+ #   I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
+    
+  #  Irgb=mc.hsv_to_rgb(I)
+    plt.imshow(I[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
+    plt.xlabel(ax0label)
+    plt.ylabel(ax1label)    
+    plt.scatter([-1,-1],[-1,-1],c=[cax[0],cax[1]],cmap="hsv")
+    cb=plt.colorbar()
+    cb.set_label(cblabel)
+    plt.xlim(ax0)
+    plt.ylim(ax1)
+#    plt.tight_layout()
+ #   plt.show()
+#            plt.plot(dist)
+ #           plt.show()
 
 # theory matrix with individual weights for each pixel
 def create_theory_matrix(I,sigma,alpha_x=0.1,alpha_y=0.1):
@@ -183,7 +224,19 @@ for i in range(5):
 ho.close()
 
 
+MFm=n.max(MF,axis=(0,1))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
+MFm2=n.moveaxis(MFm2,[0,1],[1,0])
 
+rgb_image2(MFm2,
+           ax0=[n.min(pars[4]),n.max(pars[4])],
+           ax0label="Longitude of the ascending node (deg)",
+           ax1=[n.min(pars[3]),n.max(pars[3])],
+           ax1label="Argument of periapsis (deg)",          
+           cax=[n.min(pars[2]),n.max(pars[2])],
+           cblabel="Inclination (deg)")
+plt.show()
 
 plt.figure(figsize=(21,13))
 plt.subplot(235)
