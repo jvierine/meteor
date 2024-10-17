@@ -27,6 +27,8 @@ for ki,kl in enumerate(keplim):
 
 
 MF = n.zeros(N,dtype=n.int32)
+#import scipy.sparse as ss
+#MF = ss.coo_array(shape=N,dtype=n.int32)
 print(MF.shape)
 
 # get level 2 data with keplerians and other info

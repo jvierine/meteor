@@ -10,17 +10,73 @@ import showers_list as sl
 from scipy.sparse import coo_matrix
 import scipy.sparse.linalg as sll
 import scipy.io as sio
+import scipy.optimize as so
 
-def rgb_image(MF,marginalize=(0,1),ix=0,iy=2,ci=1):
-    MFm=n.max(MF,axis=marginalize)
-    print(MFm.shape)
-    I=n.zeros([MFm.shape[ix],MFm.shape[iy],3],dtype=n.float32)
-    dcol=MFm.shape[1]/3
-    for i in range(MFm.shape[ix]):
-        for j in range(MFm.shape[iy]):
-            dist=MFm[i,:,j]
-            plt.plot(dist)
-            plt.show()
+def fit_model(h):
+    if n.max(h) == 0:
+        return([0,0,0])
+    hue = n.argmax(h)/len(h)
+    phase=2.0*n.pi*n.arange(len(h))/len(h)
+    peak_loc=n.argmax(h)
+    phase_dist=n.angle(n.exp(1j*2.0*n.pi*peak_loc/len(h))*n.exp(-1j*phase))
+
+    wgt=h
+
+#    idx=n.where( (n.abs(phase_dist) > 0) & (n.abs(phase_dist) < n.pi/4))[0]
+#    peak_
+    
+    sigma=n.sqrt(n.sum((wgt)*((phase_dist+2.0*n.pi*0.5/len(h))**2.0))/n.sum(wgt))
+    sat=1-sigma/2.0/n.pi
+    if sat<0:
+        sat=0
+    if sat>1:
+        sat=1
+
+    sat=1.0
+    
+    value = n.max(h)
+    if False:
+        plt.plot(value*n.exp(-0.5*phase_dist**2.0/sigma**2.0))
+        plt.plot(h,".")
+        plt.show()
+    print(hue,sat,value)
+    return(hue,sat,value)
+    
+
+def rgb_image(MFm,
+              ax0=[0,1],
+              ax0label="",
+              ax1=[0,1],
+              ax1label="",              
+              cax=[0,1],
+              cblabel="par 3"):
+    # x,y 0,1
+    # color 2
+#    MFm=n.max(MF,axis=marginalize)
+#    print(MFm.shape)
+    I=n.zeros([MFm.shape[0],MFm.shape[1],3],dtype=n.float32)
+    for i in range(MFm.shape[0]):
+        for j in range(MFm.shape[1]):
+            dist=MFm[i,j,:]
+            hv,sv,vv=fit_model(dist)
+            I[i,j,:]=[hv,sv,vv]
+
+    I[:,:,2]=n.log10(I[:,:,2]+1)
+    I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
+    import matplotlib.colors as mc
+    Irgb=mc.hsv_to_rgb(I)
+    plt.imshow(Irgb[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
+    plt.xlabel(ax0label)
+    plt.ylabel(ax1label)    
+    plt.scatter([-1,-1],[-1,-1],c=[cax[0],cax[1]],cmap="hsv")
+    cb=plt.colorbar()
+    cb.set_label(cblabel)
+    plt.xlim(ax0)
+    plt.ylim(ax1)
+#    plt.tight_layout()
+ #   plt.show()
+#            plt.plot(dist)
+ #           plt.show()
 
 
 
@@ -126,32 +182,123 @@ for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
 
-#rgb_image(MF)
-#exit(0)
-MFm=n.max(MF,axis=(0,1,3))
+
+
+
+plt.figure(figsize=(21,13))
+plt.subplot(235)
+
+MFm=n.max(MF,axis=(0,1))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
+MFm2=n.moveaxis(MFm2,[0,1],[1,0])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[4]),n.max(pars[4])],
+          ax0label="Longitude of the ascending node (deg)",
+          ax1=[n.min(pars[3]),n.max(pars[3])],
+          ax1label="Argument of periapsis (deg)",          
+          cax=[n.min(pars[2]),n.max(pars[2])],
+          cblabel="Inclination (deg)")
+
+plt.subplot(236)
+MFm=n.max(MF,axis=(1,2))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[0,2,1])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[4]),n.max(pars[4])],
+          ax0label="Longitude of the ascending node (deg)",
+          ax1=[n.min(pars[0]),n.max(pars[0])],
+          ax1label="q (AU)",          
+          cax=[n.min(pars[3]),n.max(pars[3])],
+          cblabel="Argument of periapsis (deg)")
+
+plt.subplot(234)
+MFm=n.max(MF,axis=(0,1))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[0,1,2])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[3]),n.max(pars[3])],
+          ax0label="Angle of periapsis (deg)",
+          ax1=[n.min(pars[2]),n.max(pars[2])],
+          ax1label="Inclination (deg)",          
+          cax=[n.min(pars[4]),n.max(pars[4])],
+          cblabel="Longitude of the ascending node (deg)")
+
+
+plt.subplot(233)
+MFm=n.max(MF,axis=(1,3))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[0,1,2])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[2]),n.max(pars[2])],
+          ax0label="Inclination (deg)",
+          ax1=[n.min(pars[0]),n.max(pars[0])],
+          ax1label="Perihelion distance (AU)",          
+          cax=[n.min(pars[4]),n.max(pars[4])],
+          cblabel="Longitude of the ascending node (deg)")
+
+plt.subplot(232)
+MFm=n.max(MF,axis=(0,3))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[0,1,2])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[2]),n.max(pars[2])],
+          ax0label="Inclination (deg)",
+          ax1=[n.min(pars[1]),n.max(pars[1])],
+          ax1label="Eccentricity",          
+          cax=[n.min(pars[4]),n.max(pars[4])],
+          cblabel="Longitude of the ascending node (deg)")
+
+plt.subplot(231)
+MFm=n.max(MF,axis=(0,1))
+print(MFm.shape)
+MFm2=n.moveaxis(MFm,[0,1,2],[0,2,1])
+
+rgb_image(MFm2,
+          ax0=[n.min(pars[4]),n.max(pars[4])],
+          ax0label="Longitude of the ascending node (deg)",
+          ax1=[n.min(pars[2]),n.max(pars[2])],
+          ax1label="Inclination (deg)",          
+          cax=[n.min(pars[3]),n.max(pars[3])],
+          cblabel="Argument of periapsis (deg)")
+
+plt.tight_layout()
+plt.show()
+
+
+
 
 #bg,peaks=lpf_img(MFm)
 
 plt.figure(figsize=(21,13))
 plt.subplot(231)
-
+MFm=n.max(MF,axis=(0,1,3))
 plt.pcolormesh(pars[4],pars[2],n.log10(MFm+1))
+
 plt.xlabel(r"$\Omega$ (deg)")
 plt.ylabel(r"$i$ (deg)")
-#plt.colorbar()
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 plt.subplot(236)
 MFm=n.max(MF,axis=(1,2,3))
 plt.pcolormesh(pars[4],pars[0],n.log10(MFm+1))
 plt.xlabel(r"$\Omega$ (deg)")
 plt.ylabel(r"$q$ (AU)")
-#plt.colorbar()
-
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 plt.subplot(232)
 MFm=n.max(MF,axis=(0,3,4))
 plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1))
 plt.xlabel(r"$i$ (deg)")
 plt.ylabel(r"$e$")
 #plt.colorbar()
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 
 plt.subplot(234)
 MFm=n.max(MF,axis=(0,1,4))
@@ -159,6 +306,8 @@ plt.pcolormesh(pars[3],pars[2],n.log10(MFm+1))
 plt.xlabel(r"$\omega$ (deg)")
 plt.ylabel(r"$i$ (deg)")
 #plt.colorbar()
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 
 plt.subplot(235)
 MFm=n.max(MF,axis=(0,1,2))
@@ -166,12 +315,16 @@ plt.pcolormesh(pars[4],pars[3],n.log10(MFm+1))
 plt.xlabel(r"$\Omega$ (deg)")
 plt.ylabel(r"$\omega$ (deg)")
 #plt.ylabel("aop")
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 
 plt.subplot(233)
 MFm=n.max(MF,axis=(1,3,4))
 plt.pcolormesh(pars[2],pars[0],n.log10(MFm+1))
 plt.xlabel(r"$i$ (deg)")
 plt.ylabel(r"$q$ (AU)")
+cb=plt.colorbar()
+cb.set_label(r"\log_{10}(\mathrm{count})")
 
 #plt.xlabel("i")
 #plt.ylabel("q")
