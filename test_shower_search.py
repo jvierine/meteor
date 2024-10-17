@@ -44,7 +44,7 @@ def fit_model(h):
 
     
 
-def rgb_image(MFm,
+def rgb_image2(MFm,
               ax0=[0,1],
               ax0label="",
               ax1=[0,1],
@@ -80,7 +80,7 @@ def rgb_image(MFm,
 #            plt.plot(dist)
  #           plt.show()
 
-def rgb_image2(MFm,
+def rgb_image(MFm,
                ax0=[0,1],
                ax0label="",
                ax1=[0,1],
@@ -97,13 +97,21 @@ def rgb_image2(MFm,
     for i in range(MFm.shape[0]):
         for j in range(MFm.shape[1]):
             dist=MFm[i,j,:]
-            hv=n.arange(dist)/len(dist)
+            hv=n.arange(len(dist))/len(dist)
             sv=n.repeat(1,len(dist))
             vv=dist/maxv
-            I[i,j,:]=n.sum(mc.hsv_to_rgb([hv,sv,vv]),axis=0)
+            B=n.array([hv,sv,vv])
+            print(B.shape)
+            
+#            mc.hsv_to_rgb([hv,sv,vv])
+            I[i,j,:]=n.sum(mc.hsv_to_rgb(B.T),axis=0)
             #I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
 
-    I=I/n.max(I)
+    I=3*I/n.max(I)
+    I[I>1]=1
+#    Il=n.log10(I)
+ #   Il[Il < -1]=-1
+  #  Il=(Il+1)/1
 #    I[:,:,2]=n.log10(I[:,:,2]+1)
  #   I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
     
@@ -223,20 +231,20 @@ for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
 
+if False:
+    MFm=n.max(MF,axis=(0,1))
+    print(MFm.shape)
+    MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
+    MFm2=n.moveaxis(MFm2,[0,1],[1,0])
 
-MFm=n.max(MF,axis=(0,1))
-print(MFm.shape)
-MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
-MFm2=n.moveaxis(MFm2,[0,1],[1,0])
-
-rgb_image2(MFm2,
-           ax0=[n.min(pars[4]),n.max(pars[4])],
-           ax0label="Longitude of the ascending node (deg)",
-           ax1=[n.min(pars[3]),n.max(pars[3])],
-           ax1label="Argument of periapsis (deg)",          
-           cax=[n.min(pars[2]),n.max(pars[2])],
-           cblabel="Inclination (deg)")
-plt.show()
+    rgb_image2(MFm2,
+            ax0=[n.min(pars[4]),n.max(pars[4])],
+            ax0label="Longitude of the ascending node (deg)",
+            ax1=[n.min(pars[3]),n.max(pars[3])],
+            ax1label="Argument of periapsis (deg)",          
+            cax=[n.min(pars[2]),n.max(pars[2])],
+            cblabel="Inclination (deg)")
+    plt.show()
 
 plt.figure(figsize=(21,13))
 plt.subplot(235)
