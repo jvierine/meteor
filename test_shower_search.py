@@ -11,6 +11,17 @@ from scipy.sparse import coo_matrix
 import scipy.sparse.linalg as sll
 import scipy.io as sio
 
+def rgb_image(MF,marginalize=(0,1),ix=0,iy=2,ci=1):
+    MFm=n.max(MF,axis=marginalize)
+    print(MFm.shape)
+    I=n.zeros([MFm.shape[ix],MFm.shape[iy],3],dtype=n.float32)
+    dcol=MFm.shape[1]/3
+    for i in range(MFm.shape[ix]):
+        for j in range(MFm.shape[iy]):
+            dist=MFm[i,:,j]
+            plt.plot(dist)
+            plt.show()
+
 
 
 # theory matrix with individual weights for each pixel
@@ -115,49 +126,55 @@ for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
 
+#rgb_image(MF)
+#exit(0)
 MFm=n.max(MF,axis=(0,1,3))
 
 #bg,peaks=lpf_img(MFm)
 
-plt.figure(figsize=(16,9))
+plt.figure(figsize=(21,13))
 plt.subplot(231)
 
 plt.pcolormesh(pars[4],pars[2],n.log10(MFm+1))
-plt.xlabel("Node")
-plt.ylabel("i")
+plt.xlabel(r"$\Omega$ (deg)")
+plt.ylabel(r"$i$ (deg)")
 #plt.colorbar()
-plt.subplot(232)
+plt.subplot(236)
 MFm=n.max(MF,axis=(1,2,3))
 plt.pcolormesh(pars[4],pars[0],n.log10(MFm+1))
-plt.xlabel("Node")
-plt.ylabel("q")
+plt.xlabel(r"$\Omega$ (deg)")
+plt.ylabel(r"$q$ (AU)")
 #plt.colorbar()
 
-plt.subplot(233)
+plt.subplot(232)
 MFm=n.max(MF,axis=(0,3,4))
 plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1))
-plt.xlabel("i")
-plt.ylabel("e")
+plt.xlabel(r"$i$ (deg)")
+plt.ylabel(r"$e$")
 #plt.colorbar()
 
 plt.subplot(234)
 MFm=n.max(MF,axis=(0,1,4))
 plt.pcolormesh(pars[3],pars[2],n.log10(MFm+1))
-plt.xlabel("aop")
-plt.ylabel("i")
+plt.xlabel(r"$\omega$ (deg)")
+plt.ylabel(r"$i$ (deg)")
 #plt.colorbar()
 
 plt.subplot(235)
 MFm=n.max(MF,axis=(0,1,2))
 plt.pcolormesh(pars[4],pars[3],n.log10(MFm+1))
-plt.xlabel("node")
-plt.ylabel("aop")
+plt.xlabel(r"$\Omega$ (deg)")
+plt.ylabel(r"$\omega$ (deg)")
+#plt.ylabel("aop")
 
-plt.subplot(236)
+plt.subplot(233)
 MFm=n.max(MF,axis=(1,3,4))
 plt.pcolormesh(pars[2],pars[0],n.log10(MFm+1))
-plt.xlabel("i")
-plt.ylabel("q")
+plt.xlabel(r"$i$ (deg)")
+plt.ylabel(r"$q$ (AU)")
+
+#plt.xlabel("i")
+#plt.ylabel("q")
 
 #plt.colorbar()
 plt.tight_layout()

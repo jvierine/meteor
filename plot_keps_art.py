@@ -408,11 +408,11 @@ def pltkeps2(keps,col,vmin,vmax,a=0.1,s=0.5,cmap="turbo"):
 
 
     plt.subplot(235)
-    plt.scatter(keps[:,5],keps[:,2],c=col,vmin=vmin,vmax=vmax,s=s,cmap=cmap,alpha=a)
+    plt.scatter(keps[:,4],keps[:,3],c=col,vmin=vmin,vmax=vmax,s=s,cmap=cmap,alpha=a)
     plt.xlim([0,360])
-    plt.ylim([0,180])
-    plt.ylabel("Inclination (deg)")
-    plt.xlabel(r"True anomaly $\nu$ (deg)")
+    plt.ylim([0,360])
+    plt.ylabel("Argument of periapsis (deg)")
+    plt.xlabel(r"Longitude of the ascending node $\Omega$ (deg)")
 
     plt.subplot(236)
     plt.scatter(keps[:,4],q,c=col,s=s,vmin=vmin,vmax=vmax,cmap=cmap,alpha=a)
