@@ -202,17 +202,30 @@ rgb_image(MFm2,
           cblabel="Inclination (deg)")
 
 plt.subplot(236)
-MFm=n.max(MF,axis=(1,2))
+MFm=n.max(MF,axis=(2,3))
 print(MFm.shape)
-MFm2=n.moveaxis(MFm,[0,1,2],[0,2,1])
+MFm2=n.moveaxis(MFm,[0,1,2],[1,2,0])
+MFm2=n.moveaxis(MFm2,[0,1],[1,0])
 
 rgb_image(MFm2,
           ax0=[n.min(pars[4]),n.max(pars[4])],
           ax0label="Longitude of the ascending node (deg)",
           ax1=[n.min(pars[0]),n.max(pars[0])],
           ax1label="q (AU)",          
-          cax=[n.min(pars[3]),n.max(pars[3])],
-          cblabel="Argument of periapsis (deg)")
+          cax=[n.min(pars[1]),n.max(pars[1])],
+          cblabel="Eccentricity")
+if False:
+    MFm=n.max(MF,axis=(1,2))
+    print(MFm.shape)
+    MFm2=n.moveaxis(MFm,[0,1,2],[0,2,1])
+
+    rgb_image(MFm2,
+              ax0=[n.min(pars[4]),n.max(pars[4])],
+              ax0label="Longitude of the ascending node (deg)",
+              ax1=[n.min(pars[0]),n.max(pars[0])],
+              ax1label="q (AU)",          
+              cax=[n.min(pars[3]),n.max(pars[3])],
+              cblabel="Argument of periapsis (deg)")
 
 plt.subplot(234)
 MFm=n.max(MF,axis=(0,1))
