@@ -86,7 +86,6 @@ def rgb_image(MFm,
                ax1=[0,1],
                ax1label="",              
                cax=[0,1],
-<<<<<<< HEAD
                peak_fraction=0.2,  # 1 = all 0 = only maximum
                cblabel="par 3",
                cmap=matplotlib.colormaps["hsv"],
@@ -94,9 +93,6 @@ def rgb_image(MFm,
                maxv=None,
                autogain=True,
                ):
-=======
-               cblabel="par 3"):
->>>>>>> e25e6d6e3142bd2590d3f219d117b9bb061c1b97
     # x,y 0,1
     # color 2
 #    MFm=n.max(MF,axis=marginalize)
@@ -112,7 +108,6 @@ def rgb_image(MFm,
             hv=n.arange(len(dist))/len(dist)
   #          sv=n.repeat(1,len(dist))
             vv=dist/maxv
-<<<<<<< HEAD
  #           B=n.array([hv,sv,vv])
             sort_idx=n.argsort(vv)[::-1]
             i1=n.min([int(len(vv)*peak_fraction),len(vv)])
@@ -129,16 +124,6 @@ def rgb_image(MFm,
         I=gain*I/n.max(I)
     else:
         I=gain*I
-=======
-            B=n.array([hv,sv,vv])
-            print(B.shape)
-            
-#            mc.hsv_to_rgb([hv,sv,vv])
-            I[i,j,:]=n.sum(mc.hsv_to_rgb(B.T),axis=0)
-            #I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
-
-    I=3*I/n.max(I)
->>>>>>> e25e6d6e3142bd2590d3f219d117b9bb061c1b97
     I[I>1]=1
 
     plt.imshow(I[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
