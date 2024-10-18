@@ -1,0 +1,12 @@
+# bzipping with pbzip2 on urdr
+
+# progress
+
+# count files, check that urdr has all that revontuli has
+find . -name \*.ud3 |wc -l
+# bzip2 everything with parallel command
+find . -name \*.ud3 |sed -e 's/.*/pbzip2 \0/g'|bash
+
+# 2023/12 all done
+# 2023/11 all done
+# 2023/10 in progress

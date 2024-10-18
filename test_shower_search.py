@@ -16,7 +16,24 @@ def fit_model(h):
     if n.max(h) == 0:
         return([0,0,0])
     hue = n.argmax(h)/len(h)
+    phase=2.0*n.pi*n.arange(len(h))/len(h)
+    peak_loc=n.argmax(h)
+    phase_dist=n.angle(n.exp(1j*2.0*n.pi*peak_loc/len(h))*n.exp(-1j*phase))
+
+    wgt=h
+
+#    idx=n.where( (n.abs(phase_dist) > 0) & (n.abs(phase_dist) < n.pi/4))[0]
+#    peak_
+    
+    sigma=n.sqrt(n.sum((wgt)*((phase_dist+2.0*n.pi*0.5/len(h))**2.0))/n.sum(wgt))
+    sat=1-sigma/2.0/n.pi
+    if sat<0:
+        sat=0
+    if sat>1:
+        sat=1
+
     sat=1.0
+    
     value = n.max(h)
     if False:
         plt.plot(value*n.exp(-0.5*phase_dist**2.0/sigma**2.0))
@@ -44,15 +61,11 @@ def rgb_image2(MFm,
         for j in range(MFm.shape[1]):
             dist=MFm[i,j,:]
             hv,sv,vv=fit_model(dist)
-            I[i,j,:]=[hv,sv,vv]
+            I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
 
     I[:,:,2]=n.log10(I[:,:,2]+1)
-    #I[:,:,2]/n.max(I[:,:,2])
- #   I[:,:,I[:,:,2]<-1]=-1
     I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
-#    plt.pcolormesh(I[:,:,2])
- #   plt.colorbar()
-  #  plt.show()
+    
     Irgb=mc.hsv_to_rgb(I)
     plt.imshow(Irgb[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
     plt.xlabel(ax0label)
@@ -73,6 +86,7 @@ def rgb_image(MFm,
                ax1=[0,1],
                ax1label="",              
                cax=[0,1],
+<<<<<<< HEAD
                peak_fraction=0.2,  # 1 = all 0 = only maximum
                cblabel="par 3",
                cmap=matplotlib.colormaps["hsv"],
@@ -80,6 +94,9 @@ def rgb_image(MFm,
                maxv=None,
                autogain=True,
                ):
+=======
+               cblabel="par 3"):
+>>>>>>> e25e6d6e3142bd2590d3f219d117b9bb061c1b97
     # x,y 0,1
     # color 2
 #    MFm=n.max(MF,axis=marginalize)
@@ -95,6 +112,7 @@ def rgb_image(MFm,
             hv=n.arange(len(dist))/len(dist)
   #          sv=n.repeat(1,len(dist))
             vv=dist/maxv
+<<<<<<< HEAD
  #           B=n.array([hv,sv,vv])
             sort_idx=n.argsort(vv)[::-1]
             i1=n.min([int(len(vv)*peak_fraction),len(vv)])
@@ -111,6 +129,16 @@ def rgb_image(MFm,
         I=gain*I/n.max(I)
     else:
         I=gain*I
+=======
+            B=n.array([hv,sv,vv])
+            print(B.shape)
+            
+#            mc.hsv_to_rgb([hv,sv,vv])
+            I[i,j,:]=n.sum(mc.hsv_to_rgb(B.T),axis=0)
+            #I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
+
+    I=3*I/n.max(I)
+>>>>>>> e25e6d6e3142bd2590d3f219d117b9bb061c1b97
     I[I>1]=1
 
     plt.imshow(I[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
