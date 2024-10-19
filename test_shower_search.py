@@ -261,7 +261,7 @@ def animate_loan():
         maxv=n.max(MF)
 
         MFm=MF[:,:,:,:,i]
-        MFm=n.max(MFm,axis=0)
+        MFm=n.max(MFm,axis=1)
         print(MFm.shape)
         MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
         MFm2=n.moveaxis(MFm2,[0,1],[1,0])
@@ -272,7 +272,7 @@ def animate_loan():
                 ax1=[n.min(pars[2]),n.max(pars[2])],
                 ax1label="Inclination (deg)",          
                 cax=[n.min(pars[1]),n.max(pars[1])],
-                cblabel="Eccentricity",
+                cblabel="Perihelion distance (AU)",
                 cmap=matplotlib.colormaps["gist_rainbow"],
                 gain=20,peak_fraction=1.0,maxv=maxv,autogain=False)
         plt.title(r"Longitude of the ascending node=%1.0f$^{\circ}$"%(pars[4][i]))
