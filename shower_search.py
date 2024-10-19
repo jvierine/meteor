@@ -8,8 +8,8 @@ import scipy.constants as c
 
 # q e i om Om 
 keplim = [
-    [0,1.2], # q
-    [0,1.2], # e
+    [0,1.05], # q
+    [0,1.05], # e
     [0,180], # inc
     [0,360], # omega
     [0,360]  # Omega

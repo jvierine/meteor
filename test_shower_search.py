@@ -16,7 +16,24 @@ def fit_model(h):
     if n.max(h) == 0:
         return([0,0,0])
     hue = n.argmax(h)/len(h)
+    phase=2.0*n.pi*n.arange(len(h))/len(h)
+    peak_loc=n.argmax(h)
+    phase_dist=n.angle(n.exp(1j*2.0*n.pi*peak_loc/len(h))*n.exp(-1j*phase))
+
+    wgt=h
+
+#    idx=n.where( (n.abs(phase_dist) > 0) & (n.abs(phase_dist) < n.pi/4))[0]
+#    peak_
+    
+    sigma=n.sqrt(n.sum((wgt)*((phase_dist+2.0*n.pi*0.5/len(h))**2.0))/n.sum(wgt))
+    sat=1-sigma/2.0/n.pi
+    if sat<0:
+        sat=0
+    if sat>1:
+        sat=1
+
     sat=1.0
+    
     value = n.max(h)
     if False:
         plt.plot(value*n.exp(-0.5*phase_dist**2.0/sigma**2.0))
@@ -44,15 +61,11 @@ def rgb_image2(MFm,
         for j in range(MFm.shape[1]):
             dist=MFm[i,j,:]
             hv,sv,vv=fit_model(dist)
-            I[i,j,:]=[hv,sv,vv]
+            I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
 
     I[:,:,2]=n.log10(I[:,:,2]+1)
-    #I[:,:,2]/n.max(I[:,:,2])
- #   I[:,:,I[:,:,2]<-1]=-1
     I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
-#    plt.pcolormesh(I[:,:,2])
- #   plt.colorbar()
-  #  plt.show()
+    
     Irgb=mc.hsv_to_rgb(I)
     plt.imshow(Irgb[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
     plt.xlabel(ax0label)
@@ -66,53 +79,57 @@ def rgb_image2(MFm,
  #   plt.show()
 #            plt.plot(dist)
  #           plt.show()
-
+import matplotlib
 def rgb_image(MFm,
                ax0=[0,1],
                ax0label="",
                ax1=[0,1],
                ax1label="",              
                cax=[0,1],
-               peak_fraction=0.5,  # 1 = all 0 = only maximum
-               cblabel="par 3"):
+               peak_fraction=0.2,  # 1 = all 0 = only maximum
+               cblabel="par 3",
+               cmap=matplotlib.colormaps["hsv"],
+               gain=10,
+               maxv=None,
+               autogain=True,
+               ):
     # x,y 0,1
     # color 2
 #    MFm=n.max(MF,axis=marginalize)
 #    print(MFm.shape)
     import matplotlib.colors as mc
     I=n.zeros([MFm.shape[0],MFm.shape[1],3],dtype=n.float32)
-    maxv=n.max(MFm)
+    if maxv == None:
+        maxv=n.max(MFm)
+
     for i in range(MFm.shape[0]):
         for j in range(MFm.shape[1]):
             dist=MFm[i,j,:]
             hv=n.arange(len(dist))/len(dist)
-            sv=n.repeat(1,len(dist))
+  #          sv=n.repeat(1,len(dist))
             vv=dist/maxv
-            B=n.array([hv,sv,vv])
-            #            print(B.shape)
+ #           B=n.array([hv,sv,vv])
             sort_idx=n.argsort(vv)[::-1]
             i1=n.min([int(len(vv)*peak_fraction),len(vv)])
             if i1==0:
                 i1=1
             sort_idx=sort_idx[0:i1]
-            B=B[:,sort_idx]
-#            mc.hsv_to_rgb([hv,sv,vv])
-            I[i,j,:]=n.sum(mc.hsv_to_rgb(B.T),axis=0)
-            #I[i,j,:]=mc.hsv_to_rgb([hv,sv,vv])
+#            B=B[:,sort_idx]
 
-    I=5*I/n.max(I)
+            B=cmap(hv[sort_idx])[:,0:3]*vv[sort_idx][:,None]
+            print(B.shape)
+            I[i,j,:]=n.sum(B,axis=0)
+
+    if autogain:
+        I=gain*I/n.max(I)
+    else:
+        I=gain*I
     I[I>1]=1
-#    Il=n.log10(I)
- #   Il[Il < -1]=-1
-  #  Il=(Il+1)/1
-#    I[:,:,2]=n.log10(I[:,:,2]+1)
- #   I[:,:,2]=I[:,:,2]/n.max(I[:,:,2])
-    
-  #  Irgb=mc.hsv_to_rgb(I)
+
     plt.imshow(I[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
     plt.xlabel(ax0label)
     plt.ylabel(ax1label)    
-    plt.scatter([-1,-1],[-1,-1],c=[cax[0],cax[1]],cmap="hsv")
+    plt.scatter([-1,-1],[-1,-1],c=[cax[0],cax[1]],cmap=cmap)
     cb=plt.colorbar()
     cb.set_label(cblabel)
     plt.xlim(ax0)
@@ -224,12 +241,11 @@ for i in range(5):
     pars.append(ho["pars_%d"%(i)][()])
 ho.close()
 
-if True:
+def saturated_colorimage():
     MFm=n.max(MF,axis=(0,1))
     print(MFm.shape)
     MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
     MFm2=n.moveaxis(MFm2,[0,1],[1,0])
-
     rgb_image2(MFm2,
             ax0=[n.min(pars[4]),n.max(pars[4])],
             ax0label="Longitude of the ascending node (deg)",
@@ -238,6 +254,34 @@ if True:
             cax=[n.min(pars[2]),n.max(pars[2])],
             cblabel="Inclination (deg)")
     plt.show()
+
+
+def animate_loan():
+    for i in range(len(pars[4])-1):       
+        maxv=n.max(MF)
+
+        MFm=MF[:,:,:,:,i]
+        MFm=n.max(MFm,axis=0)
+        print(MFm.shape)
+        MFm2=n.moveaxis(MFm,[0,1,2],[2,1,0])
+        MFm2=n.moveaxis(MFm2,[0,1],[1,0])
+        plt.figure(figsize=(16,9))
+        rgb_image(MFm2,
+                ax0=[n.min(pars[3]),n.max(pars[3])],
+                ax0label="Angle of periapsis (deg)",
+                ax1=[n.min(pars[2]),n.max(pars[2])],
+                ax1label="Inclination (deg)",          
+                cax=[n.min(pars[1]),n.max(pars[1])],
+                cblabel="Eccentricity",
+                cmap=matplotlib.colormaps["gist_rainbow"],
+                gain=20,peak_fraction=1.0,maxv=maxv,autogain=False)
+        plt.title(r"Longitude of the ascending node=%1.0f$^{\circ}$"%(pars[4][i]))
+        plt.tight_layout()
+        plt.savefig("mask-%06d.png"%(i))
+        plt.close()
+#        plt.show()
+
+animate_loan()
 
 plt.figure(figsize=(21,13))
 plt.subplot(235)
