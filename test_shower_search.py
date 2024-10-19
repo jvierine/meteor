@@ -114,16 +114,18 @@ def rgb_image(MFm,
             if i1==0:
                 i1=1
             sort_idx=sort_idx[0:i1]
-#            B=B[:,sort_idx]
+            #            B=B[:,sort_idx]
+            vvv=gain*vv[sort_idx]
+            vvv[vvv>1]=1
 
-            B=cmap(hv[sort_idx])[:,0:3]*vv[sort_idx][:,None]
+            B=cmap(hv[sort_idx])[:,0:3]*vvv[:,None]
             print(B.shape)
             I[i,j,:]=n.sum(B,axis=0)
 
     if autogain:
         I=gain*I/n.max(I)
-    else:
-        I=gain*I
+#    else:
+ #       I=gain*I
     I[I>1]=1
 
     plt.imshow(I[::-1,:],aspect="auto",extent=[ax0[0],ax0[1],ax1[0],ax1[1]])
@@ -274,7 +276,7 @@ def animate_loan():
                 cax=[n.min(pars[1]),n.max(pars[1])],
                 cblabel="Perihelion distance (AU)",
                 cmap=matplotlib.colormaps["gist_rainbow"],
-                gain=20,peak_fraction=1.0,maxv=maxv,autogain=False)
+                gain=100,peak_fraction=0,maxv=maxv,autogain=False)
         plt.title(r"Longitude of the ascending node=%1.0f$^{\circ}$"%(pars[4][i]))
         plt.tight_layout()
         plt.savefig("mask-%06d.png"%(i))
