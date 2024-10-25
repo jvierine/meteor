@@ -42,7 +42,7 @@ for fi in range(len(fl)):
                 
             xhat=h["msis_xhat"][()]
 
-            vhor=n.sqrt(xhat[3]**2.0 + xhat[4])
+            vhor=n.sqrt(xhat[3]**2.0 + xhat[4]**2.0)
             vz=xhat[5]
             za=180*n.arctan(n.abs(vz)/vhor)/n.pi
 
