@@ -7,6 +7,12 @@ import numpy as n
 import maarsy_config as mc
 import os
 
+
+#
+# Collect level 3 data products (high level)
+# to be used for population studies
+#
+
 fl=glob.glob("%s/2*.h5"%(mc.data_path))
 fl.sort()
 
@@ -20,6 +26,10 @@ path_lengths=[]
 h0s=[]
 fn=[]
 
+zenith_angles=[]
+#zenith_angles=[]
+
+
 for fi in range(len(fl)):
     f=fl[fi]
     h=h5py.File(f,"r")
@@ -31,6 +41,11 @@ for fi in range(len(fl)):
 
                 
             xhat=h["msis_xhat"][()]
+
+            vhor=n.sqrt(xhat[3]**2.0 + xhat[4]**2.0)
+            vz=xhat[5]
+            za=180*n.arctan(n.abs(vz)/vhor)/n.pi
+
             
             vg=n.linalg.norm(xhat[3:6])/1e3
             
@@ -51,6 +66,8 @@ for fi in range(len(fl)):
                 pos_u=h["msis_pos_u"][()]
                 h0=n.max(pos_u)
                 h0s.append(h0)
+                zenith_angles.append(za)
+                print(za)
  #               dist=n.sqrt(pos_e**2.0+pos_n**2+pos_u**2.0)
                 path_length=n.sqrt((pos_e[-1]-pos_e[0])**2.0+(pos_n[-1]-pos_n[0])**2.0+(pos_u[-1]-pos_u[0])**2.0)
                 path_lengths.append(path_length)
@@ -65,7 +82,7 @@ for fi in range(len(fl)):
                 vels.append(vg)
                 kep.shape=(6,)
                 keps.append(kep)
-                print(kep)
+
                 t0s.append(h["t0"][()])
                 bcs.append(xhat[6])
 #                if kep[1] > 0.9:
@@ -80,6 +97,7 @@ kep_std=n.array(kep_std)
 vels=n.array(vels)
 bcs=n.array(bcs)
 t0s=n.array(t0s)
+zenith_angles=n.array(zenith_angles)
 
 ho=h5py.File("%s/kep_collect.h5"%(mc.data_path),"w")
 ho["t0"]=t0s
@@ -91,4 +109,5 @@ ho["rcs"]=rcss
 ho["path_length"]=path_lengths
 ho["h0"]=h0s
 ho["fn"]=fn
+ho["zenith_angle"]=zenith_angles
 ho.close()
