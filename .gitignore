@@ -3,3 +3,6 @@ daniel/results
 test.mp4
 orb.mp4
 counts.h5
+*~
+*.pyc
+*\#*
