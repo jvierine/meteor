@@ -31,7 +31,10 @@ def merge_keps(fnames=[],data_dir="./data"):
     ho.close()
 
     for di in range(1,len(fnames)):
+        print(fnames[di])
         ho=h5py.File(fnames[di],"r")
+        if "t0" not in ho.keys() or len(ho["t0"][()]) == 0:
+            continue
         t0s=n.concatenate((t0s,ho["t0"][()]))
         keps=n.vstack((keps,ho["kepler"][()]))
         kep_std=n.vstack((kep_std,ho["kepler_std"][()]))
