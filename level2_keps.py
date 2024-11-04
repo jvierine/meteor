@@ -28,6 +28,7 @@ def merge_keps(fnames=[],data_dir="./data"):
     h0=ho["h0"][()]
     fn=ho["fn"][()]
     path_length=ho["path_length"][()]/1e3
+    zenith_angle=ho["zenith_angle"][()]
     ho.close()
 
     for di in range(1,len(fnames)):
@@ -43,13 +44,19 @@ def merge_keps(fnames=[],data_dir="./data"):
         vels=n.concatenate((vels,ho["vels"][()]))
         h0=n.concatenate((h0,ho["h0"][()]))
         fn=n.concatenate((fn,ho["fn"][()]))
-        path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))    
+        path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))
+        zenith_angle=n.concatenate((zenith_angle,ho["zenith_angle"][()]))
         ho.close()
 
 #    dm=dd.energy_dist(keps)
  #   dE=dm.delta_E(s.showers["GEM"]["keps"])
 
     q=keps[:,0]*(1-keps[:,1])/c.au
+
+    # Tisserand parameter (Jupiter)
+    T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
+
+    
     print("found %d orbits"%(keps.shape[0]))
     return({
         "keps":keps,
@@ -59,7 +66,9 @@ def merge_keps(fnames=[],data_dir="./data"):
         "h0":h0,
         "fn":fn,
         "path_length":path_length,
-        "keps_std":kep_std,
+        "zenith_angle":zenith_angle,
+        "Tisserand": T,
+        "keps_std": kep_std,
         "t0":t0s,
         "vg":vels
     })
