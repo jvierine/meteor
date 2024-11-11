@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+
+		<title>007 Re-entering space objects</title>
+
+		<link rel="stylesheet" href="dist/reset.css">
+		<link rel="stylesheet" href="dist/reveal.css">
+		<link rel="stylesheet" href="dist/theme/black.css">
+
+		<!-- Theme used for syntax highlighted code -->
+		<link rel="stylesheet" href="plugin/highlight/monokai.css">
+	</head>
+	<body>
+		<div class="reveal">
+			<div class="slides">
+			  <section><h1>007 Re-entering space objects</h1>
+			    <ul>
+			      <li>Can we see re-entering space debris?</li>
+			      <li>A quick search indicates no objects in Earth orbit were detected</li>
+			      <li>But this is most likely due to low pulse-to-pulse Doppler shift detections being discarded on the first stage of processing. (Line 449 simple_stupid.py)</li>			      
+			      
+			    </ul>
+			  </section>
+			  <section >
+			    <img src="figures/001-toy.png" style="width: 100%"/>
+			    </section>
+
+			  <section><h1>Conclusions</h1>
+			    <ul>
+			      <li>Allow low velocities to pass through.</li>
+			      <li>Filter out objects only if the transverse or radial velocity is too low.</li>
+			    </ul>
+			  </section>
+
+			  
+			</div>
+		</div>
+
+		<script src="dist/reveal.js"></script>
+		<script src="plugin/notes/notes.js"></script>
+		<script src="plugin/markdown/markdown.js"></script>
+		<script src="plugin/highlight/highlight.js"></script>
+		<script>
+			// More info about initialization & config:
+			// - https://revealjs.com/initialization/
+			// - https://revealjs.com/config/
+			Reveal.initialize({
+			    hash: true,
+			    width: 3600,
+			    height: 1300,			    
+			    margin:0.01,
+			    // Learn about plugins: https://revealjs.com/plugins/
+			    plugins: [ RevealMarkdown, RevealHighlight, RevealNotes ]
+			});
+		</script>
+	</body>
+</html>
