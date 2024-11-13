@@ -410,7 +410,7 @@ class msis_trajectory:
             
         print("resolution %1.2f"%(reso))
         
-        ignore_analyzed=True
+        ignore_analyzed=False
         if ignore_analyzed:
             # tbd, reanalyze high res
             if "msis_xhat" in h.keys() and reso > 290:
@@ -589,7 +589,7 @@ class msis_trajectory:
             J=n.zeros([n_meas,n_par])
 
             model=self.forward_model_maarsy(xhat[0:3],xhat[3:6],xhat[6],time_vec)            
-            dpar=[50,50,50, 50,50,50, 0.1*xhat[6]+1e-4]
+            dpar=[50,50,50, 50, 50, 50, 0.1*xhat[6]+1e-4]
 
             for i in range(len(xhat)):
                 x2=n.copy(xhat)
