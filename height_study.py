@@ -106,7 +106,7 @@ n_t_bins=365
 n_vel_bins=20
 bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10)
 
-if False:
+if True:
     plt.figure(figsize=(30,6))
     plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
     plt.title("Background model")
