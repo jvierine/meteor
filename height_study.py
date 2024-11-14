@@ -102,57 +102,173 @@ def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, ddoy=-1):
         plt.show()
     return(vel_hist,vel_hist_std,doy_bins,vgs)
 
-n_t_bins=365
-n_vel_bins=20
-bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10)
 
-if True:
-    plt.figure(figsize=(30,6))
-    plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
-    plt.title("Background model")
 
-    plt.colorbar()
-    plt.tight_layout()
+
+def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
+    years=[]
+    for i in range(len(t0)):
+        dtt=stuffr.unix2date(int(t0[i]))
+        this_year=dtt.timetuple().tm_year
+        years.append(this_year)
+
+    years=n.array(years)
+    
+    if year != -1:
+        print(year)
+        idx=n.where(years == year)[0]
+
+        h0=h0[idx]
+        t0=t0[idx]
+        vg=vg[idx]                
+        
+    doy=[]
+    for i in range(len(t0)):
+        dtt=stuffr.unix2date(int(t0[i]))
+        doy.append(dtt.timetuple().tm_yday)
+    doy=n.array(doy)
+    doy_bins = n.linspace(0,365,num=n_bins)
+
+    n_days=365/n_bins/2
+    if ddoy != -1:
+        n_days=ddoy
+    if n_days < 1:
+        n_days=1
+    
+    hgts=n.linspace(80,120,num=hgt_bins)
+    dhgt = n.diff(hgts)[0]
+    vel_hist = n.zeros([len(doy_bins),len(hgts)])
+    vel_hist_std = n.zeros([len(doy_bins),len(hgts)])    
+
+    if False:
+        plt.hist(h0,bins=100)
+        plt.show()
+    for i in range(len(doy_bins)):
+        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        for j in range(len(hgts)):
+            h00 = h0[idx]
+            vg0 = vg[idx]
+            idx2=n.where( n.abs(h00 - hgts[j]) < dhgt )[0]
+            vel_hist[i,j]=n.median(vg0[idx2])
+            vel_hist_std[i,j]=n.std(vg0[idx2])
+
+    return(vel_hist,vel_hist_std,doy_bins,hgts)
+
+
+def doy_hgt():
+    n_t_bins=365
+    n_vel_bins=20
+    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=3)
+
+    if True:
+        plt.figure(figsize=(30,6))
+        plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        plt.ylabel("Initial height")
+        plt.xlabel("Day of year")        
+        plt.title("Background model")
+        plt.colorbar()
+        plt.tight_layout()
+        plt.show()
+
+
+    fig,axs=plt.subplots(8,figsize=(30,6))
+    plt.subplots_adjust(hspace=0, right=0.8)
+    axi=0
+    for yr in range(2016,2024):
+        v0, v_std0, doy_bins0, vg_bins0=create_histogram2(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,hgt_bins=n_vel_bins)
+
+        if False:
+            plt.pcolormesh(v_std0.T)
+            plt.colorbar()
+            plt.show()
+
+        cb=axs[axi].pcolormesh(doy_bins,vg_bins,(bg_v-v0).T,cmap="seismic",vmin=-5,vmax=5)
+        if axi==0:
+            cax= plt.axes([0.85,0.1,0.01,0.8])
+            cbh=plt.colorbar(cb,cax=cax)
+            cbh.set_label("Mean velocity - Velocity (km/s)")
+    #    cb=plt.colorbar()
+    #    cb.set_label("Initial height-Avg initial height")    
+        if False:
+            plt.contour(doy_bins, vg_bins, v_std0.T, levels=[2,5,10],colors='k')
+
+        ax2=axs[axi].twinx()
+        ax2.set_ylabel(yr)
+        ax2.get_yaxis().set_ticks([])
+
+        if axi==4:
+            axs[axi].set_ylabel("Initial height (km)")
+    #    axs[axi].set_title(yr)
+
+
+    #    axs[axi].set_ylabel("Geocentric velocity")
+        if axi < 7:
+            axs[axi].get_xaxis().set_ticks([])
+        else:
+            axs[axi].set_xlabel("Day of year")
+
+        #plt.tight_layout()
+        #plt.show()
+        axi+=1
     plt.show()
 
 
-fig,axs=plt.subplots(8,figsize=(30,6))
-plt.subplots_adjust(hspace=0, right=0.8)
-axi=0
-for yr in range(2016,2024):
-    v0, v_std0, doy_bins0, vg_bins0=create_histogram(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,vel_bins=n_vel_bins)
+def doy_vel():
+    n_t_bins=365
+    n_vel_bins=20
+    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10)
 
-    if False:
-        plt.pcolormesh(v_std0.T)
+    if True:
+        plt.figure(figsize=(30,6))
+        plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        plt.title("Background model")
+
         plt.colorbar()
+        plt.tight_layout()
         plt.show()
-        
-    cb=axs[axi].pcolormesh(doy_bins,vg_bins,(v0-bg_v).T,cmap="seismic",vmin=-5,vmax=5)
-    if axi==0:
-        cax= plt.axes([0.85,0.1,0.01,0.8])
-        cbh=plt.colorbar(cb,cax=cax)
-        cbh.set_label("Initial height - Mean inital height (km)")
-#    cb=plt.colorbar()
-#    cb.set_label("Initial height-Avg initial height")    
-    if False:
-        plt.contour(doy_bins, vg_bins, v_std0.T, levels=[2,5,10],colors='k')
-
-    ax2=axs[axi].twinx()
-    ax2.set_ylabel(yr)
-    ax2.get_yaxis().set_ticks([])
-
-    if axi==4:
-        axs[axi].set_ylabel("Geocentric velocity (km/s)")
-#    axs[axi].set_title(yr)
 
 
-#    axs[axi].set_ylabel("Geocentric velocity")
-    if axi < 7:
-        axs[axi].get_xaxis().set_ticks([])
-    else:
-        axs[axi].set_xlabel("Day of year")
+    fig,axs=plt.subplots(8,figsize=(30,6))
+    plt.subplots_adjust(hspace=0, right=0.8)
+    axi=0
+    for yr in range(2016,2024):
+        v0, v_std0, doy_bins0, vg_bins0=create_histogram(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,vel_bins=n_vel_bins)
 
-    #plt.tight_layout()
-    #plt.show()
-    axi+=1
-plt.show()
+        if False:
+            plt.pcolormesh(v_std0.T)
+            plt.colorbar()
+            plt.show()
+
+        cb=axs[axi].pcolormesh(doy_bins,vg_bins,(v0-bg_v).T,cmap="seismic",vmin=-5,vmax=5)
+        if axi==0:
+            cax= plt.axes([0.85,0.1,0.01,0.8])
+            cbh=plt.colorbar(cb,cax=cax)
+            cbh.set_label("Initial height - Mean inital height (km)")
+    #    cb=plt.colorbar()
+    #    cb.set_label("Initial height-Avg initial height")    
+        if False:
+            plt.contour(doy_bins, vg_bins, v_std0.T, levels=[2,5,10],colors='k')
+
+        ax2=axs[axi].twinx()
+        ax2.set_ylabel(yr)
+        ax2.get_yaxis().set_ticks([])
+
+        if axi==4:
+            axs[axi].set_ylabel("Geocentric velocity (km/s)")
+    #    axs[axi].set_title(yr)
+
+
+    #    axs[axi].set_ylabel("Geocentric velocity")
+        if axi < 7:
+            axs[axi].get_xaxis().set_ticks([])
+        else:
+            axs[axi].set_xlabel("Day of year")
+
+        #plt.tight_layout()
+        #plt.show()
+        axi+=1
+    plt.show()
+
+
+doy_hgt()
+doy_vel()
