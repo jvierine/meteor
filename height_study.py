@@ -2,11 +2,11 @@ import level2_keps as l2k
 import numpy as n
 import matplotlib.pyplot as plt
 import h5py
-import plot_keps_art as ka
-import kep2cart as k2c
+#import plot_keps_art as ka
+#import kep2cart as k2c
 import scipy.constants as c
 import stuffr
-from pymsis import msis
+#from pymsis import msis
 
 def do_msis_stuff(tv):
     
