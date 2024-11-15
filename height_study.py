@@ -6,25 +6,55 @@ import h5py
 #import kep2cart as k2c
 import scipy.constants as c
 import stuffr
-#from pymsis import msis
+from pymsis import msis
+import scipy.interpolate as sint
 
-def do_msis_stuff(tv):
-    
+def do_msis_stuff(tv, alts=[85,95,105]):
     dtv=[]
     msis_dates=[]
     for i in range(len(tv)):
         dtv.append(stuffr.unix2date(tv[i]))
         msis_dates.append(n.datetime64(stuffr.unix2date(tv[i])))
         
-    msis_hgt=n.linspace(80,110,num=60)
+    msis_hgt=n.linspace(50,150,num=60)
     # lon, lat, h
     data=msis.run(msis_dates, 19, 69, msis_hgt, geomagnetic_activity=1)
     rho=data[:,0,0,:,0]
-    plt.figure()
-    plt.pcolormesh(msis_dates,msis_hgt,n.log10(rho.T),cmap="turbo")
-    plt.colorbar()
-    plt.show()
+    #plt.figure()
+    #plt.pcolormesh(msis_dates,msis_hgt,n.log10(rho.T),cmap="turbo")
+    #plt.colorbar()
+    #plt.show()
 
+    dens=n.linspace(5,7.5,num=50)    
+    alt_time_density=n.zeros([len(msis_dates),len(dens)],dtype=n.float32)
+
+    for ti in range(rho.shape[0]):
+        rho2hgt=sint.interp1d(n.log10(1/rho[ti]),msis_hgt)
+        alt_time_density[ti,:]=rho2hgt(dens)
+
+    if False:
+        cs=plt.contour(msis_dates,dens,alt_time_density.T,colors="black")
+        plt.clabel(cs,cs.levels)
+        
+        plt.show()
+        plt.figure()
+        plt.pcolormesh(msis_dates,dens,alt_time_density.T,cmap="turbo")
+        plt.ylabel(r"$\log_{10} \rho_a^{-1}$ (m$^3$/kg)")
+        plt.xlabel("Date")
+        cb=plt.colorbar()
+        cb.set_label("Potential height (km)")
+        plt.show()
+    return(msis_dates,msis_hgt,rho,dens,alt_time_density)    
+
+
+    
+
+
+ut0_23=stuffr.date2unix(2023,1,1,0,0,1)
+uts=n.linspace(ut0_23,ut0_23+365*24*3600,num=365)
+msis_doy=n.linspace(0,365,num=365)
+msis_dt,msis_hgt,rho,rho_grid,alt_time_rho=do_msis_stuff(uts)
+    
 
 # get level 2 data with keplerians and other info
 r=l2k.merge_keps()
@@ -47,7 +77,7 @@ h0=h0[idx]
 vg=vg[idx]
 t0=t0[idx]
 
-def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, ddoy=-1):
+def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, dvel=-1,ddoy=-1):
     years=[]
     for i in range(len(t0)):
         dtt=stuffr.unix2date(int(t0[i]))
@@ -76,10 +106,15 @@ def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, ddoy=-1):
     if ddoy != -1:
         n_days=ddoy
     if n_days < 1:
+        
         n_days=1
     
     vgs=n.linspace(10,72,num=vel_bins)
     dvg = n.diff(vgs)[0]
+
+    if dvel != -1:
+        dvg=dvel
+        
     vel_hist = n.zeros([len(doy_bins),len(vgs)])
     vel_hist_std = n.zeros([len(doy_bins),len(vgs)])    
 
@@ -161,8 +196,15 @@ def doy_hgt():
     bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=3)
 
     if True:
-        plt.figure(figsize=(30,6))
-        plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
+#        plt.figure()
+        fig,ax=plt.subplots(figsize=(30,6),constrained_layout=True)
+        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        cbar=fig.colorbar(im,ax=ax)
+        cbar.set_label("Mean initial height (km)")
+#        ax2=ax.twinx()
+ #       ax2.plot(msis_doy,rho_grid[-1],alt_time_rho[:,-1],color="black")
+        #cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="black")
+        #ax2.clabel(cs, cs.levels)
         plt.ylabel("Initial height")
         plt.xlabel("Day of year")        
         plt.title("Background model")
@@ -216,15 +258,29 @@ def doy_hgt():
 def doy_vel():
     n_t_bins=365
     n_vel_bins=20
-    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10)
+    dvel=-1
+
+    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10, dvel=dvel)
 
     if True:
-        plt.figure(figsize=(30,6))
-        plt.pcolormesh(doy_bins,vg_bins,bg_v.T)
-        plt.title("Background model")
-
-        plt.colorbar()
-        plt.tight_layout()
+        fig,ax=plt.subplots(figsize=(30,6))#,constrained_layout=True)        
+        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        ax.set_title("Background model (2016-2023)")
+        cbar=fig.colorbar(im,ax=ax)
+#        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
+#        cbar=fig.colorbar(im,ax=ax)
+        cbar.set_label("Mean meteor head echo initial height (km)")
+        ax.set_ylabel("Meteor geocentric velocity (km/s)")
+        ax.set_xlabel("Day of year")
+        ax2=ax.twinx()
+        #        ax2.plot(msis_doy,rhog3[:,0],color="black")
+        #        ax2.plot(msis_doy,rhog3[:,1],color="black")
+        #        ax2.plot(msis_doy,rhog3[:,2],color="black")        
+        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="black")        
+        ax2.clabel(cs,cs.levels,fmt="  %d km  ")
+        ax2.set_ylabel(r"Inverse MSIS density $\log_{10} \rho_a^{-1}$ (m$^3$/kg)")
+#        plt.colorbar()
+#        plt.tight_layout()
         plt.show()
 
 
@@ -232,14 +288,16 @@ def doy_vel():
     plt.subplots_adjust(hspace=0, right=0.8)
     axi=0
     for yr in range(2016,2024):
-        v0, v_std0, doy_bins0, vg_bins0=create_histogram(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,vel_bins=n_vel_bins)
+        v0, v_std0, doy_bins0, vg_bins0=create_histogram(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,vel_bins=n_vel_bins, dvel=dvel)
 
         if False:
             plt.pcolormesh(v_std0.T)
             plt.colorbar()
             plt.show()
 
-        cb=axs[axi].pcolormesh(doy_bins,vg_bins,(v0-bg_v).T,cmap="seismic",vmin=-5,vmax=5)
+        vdiff=(v0-bg_v)
+            
+        cb=axs[axi].pcolormesh(doy_bins,vg_bins,vdiff.T,cmap="seismic",vmin=-5,vmax=5)
         if axi==0:
             cax= plt.axes([0.85,0.1,0.01,0.8])
             cbh=plt.colorbar(cb,cax=cax)
@@ -269,6 +327,6 @@ def doy_vel():
         axi+=1
     plt.show()
 
-
-doy_hgt()
 doy_vel()
+doy_hgt()
+
