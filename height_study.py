@@ -208,7 +208,7 @@ def doy_hgt():
         plt.ylabel("Initial height")
         plt.xlabel("Day of year")        
         plt.title("Background model")
-        plt.colorbar()
+        #plt.colorbar()
         plt.tight_layout()
         plt.show()
 
@@ -260,7 +260,7 @@ def doy_vel():
     n_vel_bins=20
     dvel=-1
 
-    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=10, dvel=dvel)
+    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=20, dvel=dvel)
 
     if True:
         fig,ax=plt.subplots(figsize=(30,6))#,constrained_layout=True)        
@@ -272,13 +272,16 @@ def doy_vel():
         cbar.set_label("Mean meteor head echo initial height (km)")
         ax.set_ylabel("Meteor geocentric velocity (km/s)")
         ax.set_xlabel("Day of year")
+        cs1=ax.contour(doy_bins,vg_bins,bg_v.T,colors='black',levels=[90,95,100,105])        
+        ax.clabel(cs1,cs1.levels,fmt="  %d km  ")
         ax2=ax.twinx()
         #        ax2.plot(msis_doy,rhog3[:,0],color="black")
         #        ax2.plot(msis_doy,rhog3[:,1],color="black")
         #        ax2.plot(msis_doy,rhog3[:,2],color="black")        
-        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="black")        
+        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="blue")        
         ax2.clabel(cs,cs.levels,fmt="  %d km  ")
         ax2.set_ylabel(r"Inverse MSIS density $\log_{10} \rho_a^{-1}$ (m$^3$/kg)")
+        ax2.yaxis.label.set_color('blue')
 #        plt.colorbar()
 #        plt.tight_layout()
         plt.show()
