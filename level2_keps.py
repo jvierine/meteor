@@ -6,14 +6,14 @@ import numpy as n
 import os
 import scipy.constants as c
 import sys
-import plot_keps_art as ka
-import showers_list as sl
-import dynamic_dist as dd
-import kep2cart
+#import plot_keps_art as ka
+#import showers_list as sl
+#import dynamic_dist as dd
+#import kep2cart
 
 def merge_keps(fnames=[],data_dir="./data"):
-    s=sl.iau_showers(verbose=True)
-    print(s.showers["GEM"]["keps"])
+    #s=sl.iau_showers(verbose=True)
+    #print(s.showers["GEM"]["keps"])
 
     if len(fnames) == 0:
         print("list of kep_collect.h5 files. trying default")
