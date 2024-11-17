@@ -193,24 +193,36 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
 def doy_hgt():
     n_t_bins=365
     n_vel_bins=20
-    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=3)
+    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=10)
 
     if True:
 #        plt.figure()
-        fig,ax=plt.subplots(figsize=(30,6),constrained_layout=True)
+        fig,ax=plt.subplots(figsize=(30,6),constrained_layout=False)
         im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        ax.set_title("Background model (2016-2023)")
         cbar=fig.colorbar(im,ax=ax)
-        cbar.set_label("Mean initial height (km)")
+        cbar.set_label("Mean geocentric velocity (km/s)")
+        ax.set_ylabel("Height (km)")
+
+        cs2=ax.contour(doy_bins,vg_bins,bg_v.T,colors="black",levels=[20,40,60])
+        ax.clabel(cs2, cs2.levels,fmt=r" %1.0f km/s ")
+        ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
+
+
 #        ax2=ax.twinx()
- #       ax2.plot(msis_doy,rho_grid[-1],alt_time_rho[:,-1],color="black")
-        #cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="black")
-        #ax2.clabel(cs, cs.levels)
-        plt.ylabel("Initial height")
-        plt.xlabel("Day of year")        
-        plt.title("Background model")
+        cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="brown",levels=[-8,-7,-6,-5])
+        ax.clabel(cs1, cs1.levels,fmt=r"    %1.1f $\log_{10}$ kg/m$^3$   ")
+        ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
+        #ax.set_ylabel("")
+        #ax2.get_yaxis().set_ticks([])
+        ax.set_xlabel("Day of year")        
+        #plt.title("Background model")
         #plt.colorbar()
-        plt.tight_layout()
+#        plt.tight_layout()
         plt.show()
+
+
+    
 
 
     fig,axs=plt.subplots(8,figsize=(30,6))
@@ -330,6 +342,7 @@ def doy_vel():
         axi+=1
     plt.show()
 
-doy_vel()
 doy_hgt()
+
+doy_vel()
 
