@@ -127,7 +127,7 @@ def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, dvel=-1,ddoy=-1):
             h00 = h0[idx]
             vg0 = vg[idx]
             idx2=n.where( n.abs(vg0 - vgs[j]) < dvg )[0]
-            vel_hist[i,j]=n.median(h00[idx2])
+            vel_hist[i,j]=n.mean(h00[idx2])
 #            vel_hist[i,j]=n.mean(h00[idx2])            
             vel_hist_std[i,j]=n.std(h00[idx2])
 
@@ -184,11 +184,129 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
             h00 = h0[idx]
             vg0 = vg[idx]
             idx2=n.where( n.abs(h00 - hgts[j]) < dhgt )[0]
-            vel_hist[i,j]=n.median(vg0[idx2])
+            vel_hist[i,j]=n.mean(vg0[idx2])
             vel_hist_std[i,j]=n.std(vg0[idx2])
 
     return(vel_hist,vel_hist_std,doy_bins,hgts)
 
+
+def create_histogram3(h0,t0,vg,n_doy_bins=12,n_tod_bins=6,year=-1,vel_bins=20, ddoy=-1):
+    years=[]
+    tods=[]
+
+    for i in range(len(t0)):
+        dtt=stuffr.unix2date(int(t0[i]))
+        this_year=dtt.timetuple().tm_year
+        this_hour=dtt.timetuple().tm_hour + dtt.timetuple().tm_min/60
+        #print(this_hour)
+        years.append(this_year)
+        tods.append(this_hour)
+
+    years=n.array(years)
+    tods=n.array(tods)
+    
+    if year != -1:
+        print(year)
+        idx=n.where(years == year)[0]
+
+        h0=h0[idx]
+        t0=t0[idx]
+        vg=vg[idx]
+        tods=tods[idx]                
+        
+    doy=[]
+    for i in range(len(t0)):
+        dtt=stuffr.unix2date(int(t0[i]))
+        doy.append(dtt.timetuple().tm_yday)
+    doy=n.array(doy)
+    doy_bins = n.linspace(0,365,num=n_doy_bins)
+    n_days=365/n_doy_bins/2
+    if ddoy != -1:
+        n_days=ddoy
+    if n_days < 1:
+        n_days=1
+
+    tod_bins = n.linspace(0,24,num=n_tod_bins)
+    dtod=n.diff(tod_bins)[0]
+    vels=n.linspace(10,72,num=vel_bins)
+    dvel = n.diff(vels)[0]
+    vel_hist = n.zeros([len(doy_bins),len(vels),len(tod_bins)])
+    vel_hist_std = n.zeros([len(doy_bins),len(vels),len(tod_bins)])    
+
+    if False:
+        plt.hist(h0,bins=100)
+        plt.show()
+    for i in range(len(doy_bins)):
+        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+#        print(len(idx))
+        h00 = h0[idx]
+        vg0 = vg[idx]
+        tods0 = tods[idx]
+
+        for j in range(len(vels)):
+            idx2=n.where( n.abs(vg0 - vels[j]) < dvel )[0]
+ #           print(len(idx2))
+            h01 = h00[idx2]
+            vg1 = vg0[idx2]
+            tods1 = tods0[idx2]
+
+            for k in range(len(tod_bins)):
+                # time of tay must wrap around!!!
+                idx3=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*tods1/24.0)*n.exp(-1j*2*n.pi*tod_bins[k]/24.0))) < 2*n.pi*dtod/24.0)[0]
+#                idx3=n.where( n.abs(tods1 - tod_bins[k]) <= dtod )[0]
+#                print(len(idx3))
+                vel_hist[i,j,k]=n.mean(h01[idx3])
+                vel_hist_std[i,j,k]=n.std(h01[idx3])
+
+    return(vel_hist,vel_hist_std,doy_bins,vels,tod_bins)
+
+def doy_vel_tod():
+    vh,vhs,db,vb,td=create_histogram3(h0/1e3,t0,vg)
+    fig,axs=plt.subplots(1,5,figsize=(25,6),constrained_layout=True)
+    for i in range(len(vb)):
+        if i == 2:
+            im=axs[0].pcolormesh(db,td,vh[:,i,:].T)
+            cb=fig.colorbar(im,ax=axs[0])#cbar=fig.colorbar(im,ax=ax))
+            axs[0].set_title("v=%1.0f km/s"%(vb[2]))
+            #cb.set_label("Mean initial height")
+        if i == 6:
+            im=axs[1].pcolormesh(db,td,vh[:,i,:].T)
+            cb=fig.colorbar(im,ax=axs[1])#cbar=fig.colorbar(im,ax=ax))
+            axs[1].set_title("v=%1.0f km/s"%(vb[6]))
+
+            #cb.set_label("Mean initial height")
+
+        if i == 10:
+            im=axs[2].pcolormesh(db,td,vh[:,i,:].T)
+            cb=fig.colorbar(im,ax=axs[2])#cbar=fig.colorbar(im,ax=ax))
+            axs[2].set_title("v=%1.0f km/s"%(vb[10]))
+
+            #cb.set_label("Mean initial height")
+
+        if i == 14:
+            im=axs[3].pcolormesh(db,td,vh[:,i,:].T)
+            cb=fig.colorbar(im,ax=axs[3])#cbar=fig.colorbar(im,ax=ax))
+            #cb.set_label("Mean initial height")
+            axs[3].set_title("v=%1.0f km/s"%(vb[14]))
+
+        if i == 18:
+            im=axs[4].pcolormesh(db,td,vh[:,i,:].T)
+            cb=fig.colorbar(im,ax=axs[4])#cbar=fig.colorbar(im,ax=ax))
+            cb.set_label("Mean initial height")
+            axs[4].set_title("v=%1.0f km/s"%(vb[18]))
+
+    axs[0].set_ylabel("Hour of day (UT)")
+    axs[2].set_xlabel("Day of year")
+    plt.show()
+    #    plt.yticks(n.arange(0,25))
+#        plt.title("Geocentric velocity=%1.0f km/s %d"%(vb[i],i))
+ #       plt.xlabel("Day of year")
+  #      plt.ylabel("Hour of day (UT)")
+   #     cb=plt.colorbar()
+    #    cb.set_label("Mean initial height (km)")
+  #      plt.show()
+
+doy_vel_tod()
 
 def doy_hgt():
     n_t_bins=365
