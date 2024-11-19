@@ -133,7 +133,12 @@ def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, dvel=-1,ddoy=-1):
         plt.hist(h0,bins=100)
         plt.show()
     for i in range(len(doy_bins)):
-        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        
+        #idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        # wrap difference around
+        idx=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*doy/365)*n.exp(-1j*2*n.pi*doy_bins[i]/365))) < (2*n.pi*n_days/365))[0]
+#        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        
         for j in range(len(vgs)):
             h00 = h0[idx]
             vg0 = vg[idx]
@@ -190,7 +195,9 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
         plt.hist(h0,bins=100)
         plt.show()
     for i in range(len(doy_bins)):
-        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        # wrap difference around
+        idx=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*doy/365)*n.exp(-1j*2*n.pi*doy_bins[i]/365))) < (2*n.pi*n_days/365))[0]
+#        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
         for j in range(len(hgts)):
             h00 = h0[idx]
             vg0 = vg[idx]
@@ -248,7 +255,10 @@ def create_histogram3(h0,t0,vg,n_doy_bins=12,n_tod_bins=6,year=-1,vel_bins=20, d
         plt.hist(h0,bins=100)
         plt.show()
     for i in range(len(doy_bins)):
-        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        #idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
+        
+        idx=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*doy/365)*n.exp(-1j*2*n.pi*doy_bins[i]/365))) < (2*n.pi*n_days/365))[0]
+        
 #        print(len(idx))
         h00 = h0[idx]
         vg0 = vg[idx]
@@ -263,7 +273,7 @@ def create_histogram3(h0,t0,vg,n_doy_bins=12,n_tod_bins=6,year=-1,vel_bins=20, d
 
             for k in range(len(tod_bins)):
                 # time of tay must wrap around!!!
-                idx3=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*tods1/24.0)*n.exp(-1j*2*n.pi*tod_bins[k]/24.0))) < 2*n.pi*dtod/24.0)[0]
+                idx3=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*tods1/24.0)*n.exp(-1j*2*n.pi*tod_bins[k]/24.0))) < (2*n.pi*dtod/24.0))[0]
 #                idx3=n.where( n.abs(tods1 - tod_bins[k]) <= dtod )[0]
 #                print(len(idx3))
                 vel_hist[i,j,k]=n.mean(h01[idx3])
