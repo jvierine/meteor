@@ -65,7 +65,7 @@ vg=n.array(r["vg"],dtype=n.float32)
 za=n.array(r["zenith_angle"],dtype=n.float32)
 
 #idx=n.where( (za>40) & (za < 60))[0]
-idx=n.where( (za<90))[0]
+idx=n.where( (za<80))[0]
 
 ho=h5py.File("data/density_data.h5","w")
 ho["h0"]=h0
@@ -76,6 +76,17 @@ ho.close()
 h0=h0[idx]
 vg=vg[idx]
 t0=t0[idx]
+
+
+plt.scatter(vg,h0/1e3,s=1,alpha=0.01)
+plt.xlim([10,75])
+plt.ylim([75,130])
+plt.xlabel("Geocentric velocity (km/s)")
+plt.ylabel("Initial detection height (km)")
+plt.tight_layout()
+plt.savefig("memos/scatter.png")
+plt.show()
+
 
 def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, dvel=-1,ddoy=-1):
     years=[]
@@ -211,7 +222,7 @@ def doy_hgt():
 
 #        ax2=ax.twinx()
         cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="brown",levels=[-8,-7,-6,-5])
-        ax.clabel(cs1, cs1.levels,fmt=r"    %1.1f $\log_{10}$ kg/m$^3$   ")
+        ax.clabel(cs1, cs1.levels,fmt=r"      %1.1f $\log_{10}$ kg/m$^3$    ")
         ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
         #ax.set_ylabel("")
         #ax2.get_yaxis().set_ticks([])
