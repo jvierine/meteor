@@ -8,6 +8,9 @@ import scipy.constants as c
 import stuffr
 from pymsis import msis
 import scipy.interpolate as sint
+import matplotlib as mpl
+
+mpl.rcParams.update({'font.size': 18})
 
 def do_msis_stuff(tv, alts=[85,95,105]):
     dtv=[]
@@ -334,14 +337,15 @@ def doy_hgt():
     n_vel_bins=20
     bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=10)
 
+    mpl.rcParams.update({'font.size': 20})
     if True:
 #        plt.figure()
         fig,ax=plt.subplots(figsize=(30,6),constrained_layout=False)
-        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
-        ax.set_title("Background model (2016-2023)")
+        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T,cmap='viridis')
+        #ax.set_title("Background model (2016-2023)")
         cbar=fig.colorbar(im,ax=ax)
-        cbar.set_label("Mean geocentric velocity (km/s)")
-        ax.set_ylabel("Height (km)")
+        cbar.set_label("Mean Geocentric Velocity (km/s)")
+        ax.set_ylabel("Altitude (km)")
 
         cs2=ax.contour(doy_bins,vg_bins,bg_v.T,colors="black",levels=[20,40,60])
         ax.clabel(cs2, cs2.levels,fmt=r" %1.0f km/s ")
@@ -349,16 +353,19 @@ def doy_hgt():
 
 
 #        ax2=ax.twinx()
-        cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="brown",levels=[-8,-7,-6,-5])
+        cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="blue",levels=[-8,-7,-6,-5])
         ax.clabel(cs1, cs1.levels,fmt=r"      %1.1f $\log_{10}$ kg/m$^3$    ")
         ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
         #ax.set_ylabel("")
         #ax2.get_yaxis().set_ticks([])
-        ax.set_xlabel("Day of year")        
+        ax.set_xlabel("Day of Year")        
         #plt.title("Background model")
         #plt.colorbar()
 #        plt.tight_layout()
-        plt.show()
+        #plt.show()
+        plt.tight_layout()
+        plt.savefig('doy_height.png')
+        plt.close()
 
 
     
@@ -403,7 +410,9 @@ def doy_hgt():
         #plt.tight_layout()
         #plt.show()
         axi+=1
-    plt.show()
+    #plt.show()
+    #plt.savefig('height_stack_plot.png')
+    plt.close()
 
 
 def doy_vel():
@@ -413,32 +422,38 @@ def doy_vel():
 
     bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=20, dvel=dvel)
 
+    mpl.rcParams.update({'font.size': 20})
     if True:
         fig,ax=plt.subplots(figsize=(30,6))#,constrained_layout=True)        
-        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
+        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T,cmap='viridis')
         ax.set_title("Background model (2016-2023)")
         cbar=fig.colorbar(im,ax=ax)
 #        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
 #        cbar=fig.colorbar(im,ax=ax)
-        cbar.set_label("Mean meteor head echo initial height (km)")
-        ax.set_ylabel("Meteor geocentric velocity (km/s)")
-        ax.set_xlabel("Day of year")
+        cbar.set_label("Mean Meteor Initial Altitude (km)")
+        ax.set_ylabel("Meteor Geocentric Velocity (km/s)")
+        ax.set_xlabel("Day of Year")
         cs1=ax.contour(doy_bins,vg_bins,bg_v.T,colors='black',levels=[90,95,100,105])        
         ax.clabel(cs1,cs1.levels,fmt="  %d km  ")
         ax2=ax.twinx()
         #        ax2.plot(msis_doy,rhog3[:,0],color="black")
         #        ax2.plot(msis_doy,rhog3[:,1],color="black")
         #        ax2.plot(msis_doy,rhog3[:,2],color="black")        
-        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,colors="blue")        
+        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,levels=[85,90,95,100,105,110],colors="blue",linestyles='dashed')        
         ax2.clabel(cs,cs.levels,fmt="  %d km  ")
         ax2.set_ylabel(r"Inverse MSIS density $\log_{10} \rho_a^{-1}$ (m$^3$/kg)")
         ax2.yaxis.label.set_color('blue')
+        ax2.tick_params(axis='y', colors='blue')
 #        plt.colorbar()
 #        plt.tight_layout()
-        plt.show()
+        #plt.show()
+        plt.tight_layout()
+        plt.savefig('doy_vel.png')
+        plt.close()
 
-
-    fig,axs=plt.subplots(8,figsize=(30,6))
+    mpl.rcParams.update({'font.size': 18})
+    mpl.rcParams['figure.figsize'] = [15.0, 12.0]
+    fig,axs=plt.subplots(8)
     plt.subplots_adjust(hspace=0, right=0.8)
     axi=0
     for yr in range(2016,2024):
@@ -455,7 +470,7 @@ def doy_vel():
         if axi==0:
             cax= plt.axes([0.85,0.1,0.01,0.8])
             cbh=plt.colorbar(cb,cax=cax)
-            cbh.set_label("Initial height - Mean inital height (km)")
+            cbh.set_label("Meteor Initial Altitude - Mean Inital Altitude (km)")
     #    cb=plt.colorbar()
     #    cb.set_label("Initial height-Avg initial height")    
         if False:
@@ -466,7 +481,7 @@ def doy_vel():
         ax2.get_yaxis().set_ticks([])
 
         if axi==4:
-            axs[axi].set_ylabel("Geocentric velocity (km/s)")
+            axs[axi].set_ylabel("Meteor Geocentric Velocity (km/s)")
     #    axs[axi].set_title(yr)
 
 
@@ -479,7 +494,9 @@ def doy_vel():
         #plt.tight_layout()
         #plt.show()
         axi+=1
-    plt.show()
+    #plt.show()
+    plt.savefig('vel_stack_plot.png')
+    plt.close()
 
 doy_hgt()
 
