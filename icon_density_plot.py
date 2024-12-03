@@ -75,7 +75,7 @@ fig,ax = plt.subplots(7)
 plt.subplots_adjust(hspace=0)
 for x in range(7):
 
-    if x<7:
+    if x<6:
         ax[x].set_xticklabels([])
 
     cbar = ax[x].pcolormesh(xx_plot,yy_plot/1E3,orig_model_diff[x,:,:].T,cmap='seismic',vmin=-0.3,vmax=0.3)
@@ -91,8 +91,9 @@ ax[3].set_ylabel('Altitude (km)')
 ax[0].set_title('UA-ICON Neutral Density Trends')
 
 fig.subplots_adjust(right=0.8)
-cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])
-fig.colorbar(cbar, cax=cbar_ax,label='Logarithmic Difference from Mean Neutral Density (kg/m^2)')
+#cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])            
+cbar_ax= plt.axes([0.85,0.1,0.01,0.8])
+fig.colorbar(cbar, cax=cbar_ax,label=r'Logarithmic Difference from Mean Neutral Density (kg/m$^2$)')
 
 plt.savefig('yearly_separation_icon_trends_mean.png')
 plt.close()

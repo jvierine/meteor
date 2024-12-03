@@ -88,7 +88,8 @@ plt.xlabel("Geocentric velocity (km/s)")
 plt.ylabel("Initial detection height (km)")
 plt.tight_layout()
 plt.savefig("memos/scatter.png")
-plt.show()
+#plt.show()
+plt.close()
 
 
 def create_histogram(h0,t0,vg,n_bins=52,year=-1,vel_bins=20, dvel=-1,ddoy=-1):
@@ -321,7 +322,7 @@ def doy_vel_tod():
 
     axs[0].set_ylabel("Hour of day (UT)")
     axs[2].set_xlabel("Day of year")
-    plt.show()
+    plt.close()
     #    plt.yticks(n.arange(0,25))
 #        plt.title("Geocentric velocity=%1.0f km/s %d"%(vb[i],i))
  #       plt.xlabel("Day of year")
@@ -370,8 +371,9 @@ def doy_hgt():
 
     
 
-
-    fig,axs=plt.subplots(8,figsize=(30,6))
+    mpl.rcParams.update({'font.size': 18})
+    mpl.rcParams['figure.figsize'] = [15.0, 12.0]
+    fig,axs=plt.subplots(8)
     plt.subplots_adjust(hspace=0, right=0.8)
     axi=0
     for yr in range(2016,2024):
@@ -382,11 +384,13 @@ def doy_hgt():
             plt.colorbar()
             plt.show()
 
-        cb=axs[axi].pcolormesh(doy_bins,vg_bins,(bg_v-v0).T,cmap="seismic",vmin=-5,vmax=5)
+        cb=axs[axi].pcolormesh(doy_bins,vg_bins,n.log10((bg_v**3)/(v0**3)).T,cmap="seismic",vmin=-0.3,vmax=0.3)
+        axs[axi].set_ylim(85,115)
         if axi==0:
+            axs[axi].set_title('MAARSY Meteor Head Echo Variations from Multi-Year Mean')
             cax= plt.axes([0.85,0.1,0.01,0.8])
             cbh=plt.colorbar(cb,cax=cax)
-            cbh.set_label("Mean velocity - Velocity (km/s)")
+            cbh.set_label(r"Meteor Geocentric Velocity Ratio, log($V_{bg}^3$ / $V^3$)")
     #    cb=plt.colorbar()
     #    cb.set_label("Initial height-Avg initial height")    
         if False:
@@ -397,7 +401,7 @@ def doy_hgt():
         ax2.get_yaxis().set_ticks([])
 
         if axi==4:
-            axs[axi].set_ylabel("Initial height (km)")
+            axs[axi].set_ylabel("Initial Meteor Ablation Altitude (km)")
     #    axs[axi].set_title(yr)
 
 
@@ -405,13 +409,13 @@ def doy_hgt():
         if axi < 7:
             axs[axi].get_xaxis().set_ticks([])
         else:
-            axs[axi].set_xlabel("Day of year")
+            axs[axi].set_xlabel("Day of Year")
 
         #plt.tight_layout()
         #plt.show()
         axi+=1
-    #plt.show()
-    #plt.savefig('height_stack_plot.png')
+    plt.savefig('height_stack_plot.png')
+    #plt.show()    
     plt.close()
 
 
