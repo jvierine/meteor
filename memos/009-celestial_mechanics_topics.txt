@@ -1,13 +1,28 @@
+Reference to second edition available online:
+
+https://farside.ph.utexas.edu/teaching/celestial/Celestial/
+
 Newtonian mechanics
 Newtonian gravity
 Keplerian orbits
 Orbits in central force fields
 Lagrangian mechanics
+
 Three-body problem
-- Tisserand criterion
+
+- Tisserand criterion:
+Custom exercise: for all meteoroid orbits in the file Mmeteors.h5, 
+create a diagram with the Jovian Tisserand parameter on the vertical axis, 
+and the semi-major axis on the horizontal axis. This is simimlar to Figure 9.4 
+in the "Tisserand criterion" Chapter. Describe what the Tisserand parameter is, 
+and analyze the figure that was made. You can also analyze differences between 
+the figure involving meteors that you made and asteroids shown in Figure 9.4
+
 - Stability of Lagrange points
+
 Secular perturbation theory
 - Secular evolution of asteroid orbits
+- Exercises: 7, 2, 1, 4, 5
 
 - Effect of solar radiation on interplanetary dust grains
 
