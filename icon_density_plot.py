@@ -67,7 +67,7 @@ plt.pcolormesh(xx_plot,yy_plot/1E3,(median_model).T,shading='auto',vmin=-8,vmax=
 plt.title('UA-ICON Neutral Density - Mean Yearly Background')
 plt.xlabel('Day of Year')
 plt.ylabel('Altitude (m)')
-plt.colorbar(label='Neutral Atmospheric Density log-scale (kg/m^2)')
+plt.colorbar(label=r'Neutral Atmospheric Density (kg/m$^3$)')
 plt.savefig('icon_mean_background.png')
 plt.close()
 
@@ -80,7 +80,7 @@ for x in range(7):
 
     cbar = ax[x].pcolormesh(xx_plot,yy_plot/1E3,orig_model_diff[x,:,:].T,cmap='seismic',vmin=-0.3,vmax=0.3)
     ax[x].set_xlim(0,365)
-    ax[x].grid()
+    #ax[x].grid()
     ax[x].set_ylim(80,125) 
     ax2 = ax[x].twinx()
     ax2.set_yticklabels([])
@@ -88,12 +88,12 @@ for x in range(7):
   
 ax[6].set_xlabel('Day of Year')
 ax[3].set_ylabel('Altitude (km)')
-ax[0].set_title('UA-ICON Neutral Density Trends')
+ax[0].set_title('UA-ICON Neutral Density Variations from Multi-Year Mean')
 
 fig.subplots_adjust(right=0.8)
 #cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])            
 cbar_ax= plt.axes([0.85,0.1,0.01,0.8])
-fig.colorbar(cbar, cax=cbar_ax,label=r'Logarithmic Difference from Mean Neutral Density (kg/m$^2$)')
+fig.colorbar(cbar, cax=cbar_ax,label=r'Neutral Atmospheric Density Ratio, log$_{10}$($\rho$ / $\rho_{bg}$)')
 
 plt.savefig('yearly_separation_icon_trends_mean.png')
 plt.close()
