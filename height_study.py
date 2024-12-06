@@ -193,7 +193,8 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
     hgts=n.linspace(80,120,num=hgt_bins)
     dhgt = n.diff(hgts)[0]
     vel_hist = n.zeros([len(doy_bins),len(hgts)])
-    vel_hist_std = n.zeros([len(doy_bins),len(hgts)])    
+    vel_hist_std = n.zeros([len(doy_bins),len(hgts)])
+    hist_pts = n.zeros([len(doy_bins),len(hgts)])    
 
     if False:
         plt.hist(h0,bins=100)
@@ -208,8 +209,9 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
             idx2=n.where( n.abs(h00 - hgts[j]) < dhgt )[0]
             vel_hist[i,j]=n.mean(vg0[idx2])
             vel_hist_std[i,j]=n.std(vg0[idx2])
+            hist_pts[i,j] = len(idx2)
 
-    return(vel_hist,vel_hist_std,doy_bins,hgts)
+    return(vel_hist,vel_hist_std,doy_bins,hgts,hist_pts)
 
 
 def create_histogram3(h0,t0,vg,n_doy_bins=12,n_tod_bins=6,year=-1,vel_bins=20, ddoy=-1):
@@ -336,7 +338,7 @@ doy_vel_tod()
 def doy_hgt():
     n_t_bins=365
     n_vel_bins=20
-    bg_v, bg_v_std, doy_bins, vg_bins=create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=10)
+    bg_v, bg_v_std, doy_bins, vg_bins, hist_pts = create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=10)
 
     mpl.rcParams.update({'font.size': 20})
     if True:
@@ -377,7 +379,10 @@ def doy_hgt():
     plt.subplots_adjust(hspace=0, right=0.8)
     axi=0
     for yr in range(2016,2024):
-        v0, v_std0, doy_bins0, vg_bins0=create_histogram2(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,hgt_bins=n_vel_bins)
+        v0, v_std0, doy_bins0, vg_bins0, hist_pts0 = create_histogram2(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,hgt_bins=n_vel_bins)
+
+        #filter out bins without enough meteors
+        v0[n.where(hist_pts0<20)] = n.nan
 
         if False:
             plt.pcolormesh(v_std0.T)
