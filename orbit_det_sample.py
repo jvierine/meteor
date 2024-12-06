@@ -42,7 +42,7 @@ rank = comm.Get_rank()
 def generate_model_sample(mu, cov, num):
     return st.multivariate_normal.rvs(mean=mu, cov=cov, size=num).T
 
-def od_file(fname="",n_samps=100):
+def od_file(fname="",n_samps=100,title=0):
     h=h5py.File(fname,"r")
     if "msis_xhat" not in h.keys():
         print("no fit found. ignoring %s"%(fname))
@@ -109,27 +109,42 @@ def od_file(fname="",n_samps=100):
 
     print("e=%1.3f +/- %1.3f (3-sigma)"%(np.mean(keps[1,:]),3*np.std(keps[1,:])))
     plt.hist(keps[1,:],bins=20)
+    plt.title(fname)
     plt.xlabel("Eccentricity")
     plt.ylabel("Distribution")
-    plt.show()
+    plt.savefig("interstellar/ecc-%06d.png"%(title))
+    plt.close()
+#    plt.show()
         
         #    for key in results_hat:
  #       print(key)
 
  #df_chain = pd.DataFrame(kepler.T, columns=["a", "e", "inc", "omega", "Omega", "nu"])
     h.close()
-#    h=h5py.File(fname,"a")
-#    if "kepler" in h.keys():
-#        del h["kepler"]
-#    h["kepler"]=keps
-#    h.close()
+    h=h5py.File(fname,"a")
+    if "kepler_sample" in h.keys():
+        del h["kepler_sample"]
+    if "kepler_sample_mean" in h.keys():
+        del h["kepler_sample_mean"]
+    if "kepler_sample_std" in h.keys():
+        del h["kepler_sample_std"]        
+    h["kepler_sample"]=keps
+    keps_mu=np.mean(keps,axis=1)
+    print(keps_mu)
+    h["kepler_sample_mean"]=keps_mu
+    keps_std=np.std(keps,axis=1)
+    print(keps_std)
+    h["kepler_sample_std"]=keps_std
+    h.close()
 
 if __name__ == "__main__":
     import glob
     import sys
-    #    fl = glob.glob("/mnt/data/juha/maarsy/2016/1*/*.h5")
-    #    fl.sort()
-    #   for fi in range(rank,len(fl),size):
-    print(sys.argv[1])
-    od_file(fname=sys.argv[1])
+    h=h5py.File("interstellar/file_list.h5","r")
+    fn=h["filename"][()]
+    h.close()
+    #print(sys.argv[1])
+    for fi in range(rank,len(fn),size):
+        fname=fn[fi].decode("utf-8")
+        od_file(fname=fname,title=fi)
         
