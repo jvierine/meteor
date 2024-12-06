@@ -384,14 +384,14 @@ def doy_hgt():
             plt.colorbar()
             plt.show()
 
-        cb=axs[axi].pcolormesh(doy_bins,vg_bins,n.log10((bg_v**3)/(v0**3)).T,cmap="seismic",vmin=-0.3,vmax=0.3)
+        cb=axs[axi].pcolormesh(doy_bins,vg_bins,(100*(bg_v**3 - v0**3)/(bg_v**3)).T,cmap="seismic",vmin=-50,vmax=50)
         axs[axi].set_ylim(85,115)
         #axs[axi].grid()
         if axi==0:
             axs[axi].set_title('MAARSY Meteor Head Echo Variations from Multi-Year Mean')
             cax= plt.axes([0.85,0.1,0.01,0.8])
             cbh=plt.colorbar(cb,cax=cax)
-            cbh.set_label(r"Meteor Geocentric Velocity Ratio, log$_{10}$($V_{bg}^3$ / $V^3$)")
+            cbh.set_label(r"Cubed Meteor Geocentric Velocity Variation, $v_g^3$ (%)")
     #    cb=plt.colorbar()
     #    cb.set_label("Initial height-Avg initial height")    
         if False:

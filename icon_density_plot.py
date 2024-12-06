@@ -48,7 +48,7 @@ for day_num in range(365):
     ((xx>(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
     ((xx>(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s"))))) ))
     
-    median_model[day_num,:] = np.log10(np.nanmean(model_density[:,data_inx[1]],axis=1))
+    median_model[day_num,:] = (np.nanmean(model_density[:,data_inx[1]],axis=1))
     
     for year_num in range(7):
         data_inx_orig = np.where((xx>(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s"))))
@@ -56,7 +56,7 @@ for day_num in range(365):
         #print(data_inx_orig)
         
         if len(data_inx_orig[1]) > 1:
-            orig_model_diff[year_num,day_num,:] = np.log10(np.nanmean(model_density[:,data_inx_orig[1]],axis=1)) - median_model[day_num,:]
+            orig_model_diff[year_num,day_num,:] = 100*((np.nanmean(model_density[:,data_inx_orig[1]],axis=1)) - median_model[day_num,:])/median_model[day_num,:]
     
 day_of_year = np.arange(366)
 altitude = model_height[10:51]
@@ -71,29 +71,30 @@ plt.colorbar(label=r'Neutral Atmospheric Density (kg/m$^3$)')
 plt.savefig('icon_mean_background.png')
 plt.close()
 
-fig,ax = plt.subplots(7)
+fig,ax = plt.subplots(6)
 plt.subplots_adjust(hspace=0)
-for x in range(7):
+for x in range(6):
 
-    if x<6:
+    if x<5:
         ax[x].set_xticklabels([])
 
-    cbar = ax[x].pcolormesh(xx_plot,yy_plot/1E3,orig_model_diff[x,:,:].T,cmap='seismic',vmin=-0.3,vmax=0.3)
+    cbar = ax[x].pcolormesh(xx_plot,yy_plot/1E3,orig_model_diff[x,:,:].T,cmap='seismic',vmin=-50,vmax=50)
     ax[x].set_xlim(0,365)
     #ax[x].grid()
-    ax[x].set_ylim(80,125) 
+    ax[x].set_ylim(75,125) 
     ax2 = ax[x].twinx()
     ax2.set_yticklabels([])
+    ax2.get_yaxis().set_ticks([])
     ax2.set_ylabel(f'20{int(x+18):2d}')
   
-ax[6].set_xlabel('Day of Year')
-ax[3].set_ylabel('Altitude (km)')
+ax[5].set_xlabel('Day of Year')
+ax[3].set_ylabel('          Altitude (km)')
 ax[0].set_title('UA-ICON Neutral Density Variations from Multi-Year Mean')
 
 fig.subplots_adjust(right=0.8)
 #cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])            
 cbar_ax= plt.axes([0.85,0.1,0.01,0.8])
-fig.colorbar(cbar, cax=cbar_ax,label=r'Neutral Atmospheric Density Ratio, log$_{10}$($\rho$ / $\rho_{bg}$)')
+fig.colorbar(cbar, cax=cbar_ax,label=r'Neutral Atmospheric Density Variation, $\rho$ (%)')
 
 plt.savefig('yearly_separation_icon_trends_mean.png')
 plt.close()
