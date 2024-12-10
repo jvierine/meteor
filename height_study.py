@@ -333,7 +333,7 @@ def doy_vel_tod():
     #    cb.set_label("Mean initial height (km)")
   #      plt.show()
 
-doy_vel_tod()
+
 
 def doy_hgt():
     n_t_bins=365
@@ -508,6 +508,7 @@ def doy_vel():
     plt.savefig('vel_stack_plot.png')
     plt.close()
 
+doy_vel_tod()
 doy_hgt()
 
 doy_vel()
