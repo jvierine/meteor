@@ -40,18 +40,18 @@ print(model_time[1] - model_time[0])
 for day_num in range(365):
     print(day_num)
     data_inx = np.asarray(np.where( \
-    (((xx>(np.datetime64(f"2018-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2018-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2019-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2019-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2020-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2020-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2021-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2021-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2022-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2022-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s")))) | \
-    ((xx>(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s"))))) ))
+    (((xx>(np.datetime64(f"2018-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2018-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2019-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2019-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2020-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2020-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2021-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2021-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2022-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2022-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2023-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s")))) | \
+    ((xx>(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*(day_num-5),"s"))) & (xx<(np.datetime64(f"2024-01-01T01:00")+np.timedelta64(24*60*60*(day_num+5),"s"))))) ))
     
     median_model[day_num,:] = (np.nanmean(model_density[:,data_inx[1]],axis=1))
     
     for year_num in range(7):
-        data_inx_orig = np.where((xx>(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s"))) & (xx<(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*(day_num+1),"s"))))
+        data_inx_orig = np.where((xx>(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*day_num,"s")-np.timedelta64(24*60*60,"s"))) & (xx<(np.datetime64(f"20{18+year_num:2d}-01-01T01:00")+np.timedelta64(24*60*60*(day_num+2),"s"))))
         
         #print(data_inx_orig)
         
