@@ -16,11 +16,16 @@ Secular perturbation theory
 Secular evolution of asteroid orbits
 Effect of solar radiation on interplanetary dust grains
 
+MAARSY Catalogue:
+The file level2_keps.py the the github.com/jvierine/meteor repository contains 
+an interface for the MAARSY catalogue.  When a task references the MAARSY 
+catalogue, you may find this interface useful. 
+
 Tasks:
 
 1) Secular perturbation theory exercises: 7, 2, 1, 4, 5
 
-2) For all meteoroid orbits in the MAARSY catalogue (file Mmeteors.h5), create a diagram 
+2) For all meteoroid orbits in the MAARSY catalogue, create a diagram 
 with the Jovian Tisserand parameter on the vertical axis,  and the 
 semi-major axis on the horizontal axis. This is simimlar to Figure 9.4 
 in the "Tisserand criterion" Chapter. Describe what the Tisserand parameter is,
@@ -53,3 +58,6 @@ catalogue doesn't hit a planet, how do the orbital elements evolve over
 time due to the Poynting-Robertson drag? Ignore graviational interactions 
 with other planets. Show how the eccentricity and semi-major axis of a 
 10^{-9} kg Geminid meteoroid evolves as a function of time. 
+
+8) Extra credit: Calculate free eccentricity and inclination (Figure 10.7) 
+for objects in the MAARSY catalogue. 
