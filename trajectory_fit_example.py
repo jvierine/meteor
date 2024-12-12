@@ -67,6 +67,8 @@ def error_covariance(m_star,pos_e,pos_n,pos_u,t):
         m_p = n.copy(m_star)
         m_p[i]+=delta
         model_e_p, model_n_p, model_u_p = pos_vel_model(m_p,t)
+        # normalize each row of the jacobian with measurement error standard
+        # deviation
         J[idx,i]=(model_e_p-model_e)/delta/std_e
         J[idx+len(pos_e),i]=(model_n_p-model_n)/delta/std_n
         J[idx+2*len(pos_e),i]=(model_u_p-model_u)/delta/std_u
