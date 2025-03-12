@@ -165,14 +165,16 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
     for i in range(len(t0)):
         dtt=stuffr.unix2date(int(t0[i]))
         this_year=dtt.timetuple().tm_year
-        years.append(this_year)
+        this_day=dtt.timetuple().tm_yday
+        years.append(this_year+(this_day/365))
 
     years=n.array(years)
     
     if year != -1:
         print(year)
-        idx=n.where(years == year)[0]
+        idx=n.where((years>(year-ddoy/365)) & (years<((year+1)+ddoy/365)))[0]
 
+        years=years[idx]
         h0=h0[idx]
         t0=t0[idx]
         vg=vg[idx]                
@@ -201,7 +203,10 @@ def create_histogram2(h0,t0,vg,n_bins=52,year=-1,hgt_bins=20, ddoy=-1):
         plt.show()
     for i in range(len(doy_bins)):
         # wrap difference around
-        idx=n.where(n.abs(n.angle(n.exp(1j*2*n.pi*doy/365)*n.exp(-1j*2*n.pi*doy_bins[i]/365))) < (2*n.pi*n_days/365))[0]
+        if year==-1:
+            idx=n.where((n.abs(n.angle(n.exp(1j*2*n.pi*(doy-doy_bins[i])/365)))) < (2*n.pi*n_days/365))[0]
+        else:
+            idx=n.where((years>(year+((i-n_days)/365))) & (years<(year+((i+n_days)/365))))[0]
 #        idx=n.where(n.abs(doy-doy_bins[i])<n_days)[0]
         for j in range(len(hgts)):
             h00 = h0[idx]
@@ -340,28 +345,33 @@ def doy_hgt():
     n_vel_bins=20
     bg_v, bg_v_std, doy_bins, vg_bins, hist_pts = create_histogram2(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,hgt_bins=n_vel_bins, ddoy=10)
 
-    mpl.rcParams.update({'font.size': 20})
+    mpl.rcParams.update({'font.size': 24})
     if True:
 #        plt.figure()
-        fig,ax=plt.subplots(figsize=(30,6),constrained_layout=False)
+        fig,ax=plt.subplots(figsize=(30,10),constrained_layout=False)
         im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T,cmap='viridis')
         #ax.set_title("Background model (2016-2023)")
         cbar=fig.colorbar(im,ax=ax)
         cbar.set_label("Mean Geocentric Velocity (km/s)")
         ax.set_ylabel("Altitude (km)")
+        ax.set_title('2016-2023 Mean Meteor Geocentric Velocity as Function of Altitude and DOY')
 
-        cs2=ax.contour(doy_bins,vg_bins,bg_v.T,colors="black",levels=[20,40,60])
-        ax.clabel(cs2, cs2.levels,fmt=r" %1.0f km/s ")
+        #ax.contour(doy_bins,vg_bins,bg_v.T,colors="white",levels=[20,40,60],linestyles='solid',linewidths=20)
+        cs2=ax.contour(doy_bins,vg_bins,bg_v.T,colors="black",levels=[20,40,60],linestyles='dashed')
+        ax.clabel(cs2, cs2.levels,fmt=r" %1.0f km/s ", fontsize=24)
         ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
 
 
 #        ax2=ax.twinx()
-        cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="blue",levels=[-8,-7,-6,-5])
-        ax.clabel(cs1, cs1.levels,fmt=r"      %1.1f $\log_{10}$ kg/m$^3$    ")
+        cs1=ax.contour(msis_doy,msis_hgt,n.log10(rho.T),colors="magenta",levels=[-8,-7,-6,-5])
+        ax.clabel(cs1, cs1.levels,fmt=r"   %1.1f $\log_{10}$ kg/m$^3$  ", fontsize=24)
         ax.set_ylim([n.min(vg_bins),n.max(vg_bins)])
         #ax.set_ylabel("")
         #ax2.get_yaxis().set_ticks([])
-        ax.set_xlabel("Day of Year")        
+        ax.set_xlabel("Day of Year")
+        ax2=ax.twinx()
+        ax2.get_yaxis().set_ticks([])
+        ax2.set_ylabel('MSIS Neutral Density Contours',c='magenta')
         #plt.title("Background model")
         #plt.colorbar()
 #        plt.tight_layout()
@@ -379,7 +389,7 @@ def doy_hgt():
     plt.subplots_adjust(hspace=0, right=0.8)
     axi=0
     for yr in range(2016,2024):
-        v0, v_std0, doy_bins0, vg_bins0, hist_pts0 = create_histogram2(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,hgt_bins=n_vel_bins)
+        v0, v_std0, doy_bins0, vg_bins0, hist_pts0 = create_histogram2(h0/1e3,t0,vg,year=yr,n_bins=n_t_bins,hgt_bins=n_vel_bins,ddoy=2)
 
         #filter out bins without enough meteors
         v0[n.where(hist_pts0<20)] = n.nan
@@ -432,11 +442,11 @@ def doy_vel():
 
     bg_v, bg_v_std, doy_bins, vg_bins=create_histogram(h0/1e3,t0,vg,year=-1,n_bins=n_t_bins,vel_bins=n_vel_bins, ddoy=20, dvel=dvel)
 
-    mpl.rcParams.update({'font.size': 20})
+    mpl.rcParams.update({'font.size': 24})
     if True:
-        fig,ax=plt.subplots(figsize=(30,6))#,constrained_layout=True)        
+        fig,ax=plt.subplots(figsize=(30,10))#,constrained_layout=True)        
         im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T,cmap='viridis')
-        ax.set_title("Background model (2016-2023)")
+        ax.set_title("2016-2023 Mean Meteor Detection Altitude as Function of Geocentric Velocity and DOY")
         cbar=fig.colorbar(im,ax=ax)
 #        im=ax.pcolormesh(doy_bins,vg_bins,bg_v.T)
 #        cbar=fig.colorbar(im,ax=ax)
@@ -449,11 +459,11 @@ def doy_vel():
         #        ax2.plot(msis_doy,rhog3[:,0],color="black")
         #        ax2.plot(msis_doy,rhog3[:,1],color="black")
         #        ax2.plot(msis_doy,rhog3[:,2],color="black")        
-        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,levels=[85,90,95,100,105,110],colors="blue",linestyles='dashed')        
+        cs=ax2.contour(msis_doy,rho_grid,alt_time_rho.T,levels=[85,90,95,100,105,110],colors="magenta",linestyles='dashed')        
         ax2.clabel(cs,cs.levels,fmt="  %d km  ")
         ax2.set_ylabel(r"Inverse MSIS density $\log_{10} \rho_a^{-1}$ (m$^3$/kg)")
-        ax2.yaxis.label.set_color('blue')
-        ax2.tick_params(axis='y', colors='blue')
+        ax2.yaxis.label.set_color('magenta')
+        ax2.tick_params(axis='y', colors='magenta')
 #        plt.colorbar()
 #        plt.tight_layout()
         #plt.show()

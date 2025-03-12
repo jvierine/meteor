@@ -16,11 +16,16 @@ Secular perturbation theory
 Secular evolution of asteroid orbits
 Effect of solar radiation on interplanetary dust grains
 
+MAARSY Catalogue:
+The file level2_keps.py the the github.com/jvierine/meteor repository contains 
+an interface for the MAARSY catalogue.  When a task references the MAARSY 
+catalogue, you may find this interface useful. 
+
 Tasks:
 
 1) Secular perturbation theory exercises: 7, 2, 1, 4, 5
 
-2) For all meteoroid orbits in the MAARSY catalogue (file Mmeteors.h5), create a diagram 
+2) For all meteoroid orbits in the MAARSY catalogue, create a diagram 
 with the Jovian Tisserand parameter on the vertical axis,  and the 
 semi-major axis on the horizontal axis. This is simimlar to Figure 9.4 
 in the "Tisserand criterion" Chapter. Describe what the Tisserand parameter is,
@@ -38,11 +43,14 @@ orbits of the planets Mercury, Venus, Earth, Mars, and Jupiter.
 ballistic coefficients (mass to area ratio). You can assume the meteoroids 
 are spherical with a density of 1000 kg/m^3.
 
-5) What is the ratio of the radiation pressure force and the gravitational 
-force for the objects in the MAARSY catalogue? You can use the estimated 
+5) What is the beta parameter (equation 23 in Klacka et.al., 2009) for 
+the objects in the MAARSY catalogue? You can use the estimated 
 ballistic coefficients (mass to area ratio) derived from atmospheric drag. 
+What is the meaning of the parameter beta?
 Are the sizes of the meteoroids large enough that Gaussian orbit-averaged 
-planetary equations (10.183-10.188) are applicable?
+planetary equations (eq 10.183-10.188 of Fitzpatrick) are applicable?
+
+Klacka et.al., 2009: https://arxiv.org/pdf/0904.0368
 
 6) Using the results of exercise 7 of Secular perturbations chapter,
 evaluate the lifetimes of objects within the MAARSY catalogue. Use e.g.,
@@ -50,6 +58,9 @@ a histogram to report the results.
 
 7) Assuming that a meteoroid of the size range observed in the MAARSY 
 catalogue doesn't hit a planet, how do the orbital elements evolve over
-time due to the Poynting-Robertson drag? Ignore graviational interactions 
+time due to the Poynting-Robertson effect? Ignore graviational interactions 
 with other planets. Show how the eccentricity and semi-major axis of a 
 10^{-9} kg Geminid meteoroid evolves as a function of time. 
+
+8) Extra credit: Calculate free eccentricity and inclination (Figure 10.7) 
+for objects in the MAARSY catalogue. 
