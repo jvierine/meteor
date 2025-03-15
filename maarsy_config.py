@@ -46,7 +46,8 @@ sigma_u=150.0
 if has_cfg_file and "sigma_u" in cp["radar"]:
     sigma_y = float(cp["radar"]["sigma_u"])
 
-
+if has_cfg_file and "reanalyze" in cp["radar"]:
+    opts.reanalyze = bool(cp["radar"]["reanalyze"])
 
 
 coords={"lat":69.29836217360676,
