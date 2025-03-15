@@ -7,6 +7,7 @@ import numpy as n
 import maarsy_config as mc
 import os
 
+import radiant_est as rest
 
 #
 # Collect level 3 data products (high level)
@@ -25,6 +26,11 @@ t0s=[]
 path_lengths=[]
 h0s=[]
 fn=[]
+slons=[]
+slats=[]
+pose=[]
+posn=[]
+posu=[]
 
 zenith_angles=[]
 #zenith_angles=[]
@@ -41,6 +47,7 @@ for fi in range(len(fl)):
 
                 
             xhat=h["msis_xhat"][()]
+                                           
 
             vhor=n.sqrt(xhat[3]**2.0 + xhat[4]**2.0)
             vz=xhat[5]
@@ -53,6 +60,9 @@ for fi in range(len(fl)):
             vel_std=n.linalg.norm(n.sqrt(n.diag(C)[3:6]))
 #            print(vel_std)
             if vel_std < 3e3 and len(kep)==6:
+                slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
+                slats.append(slat)
+                slons.append(slon)
 
                 if "kepler_cov" in h.keys():
                     kep_std.append(n.sqrt(n.diag(h["kepler_cov"][()])))
@@ -76,6 +86,10 @@ for fi in range(len(fl)):
                 #                idx=n.where(n.abs(dcos)<0.05)[0]
                 #             if len(idx) > 0:
                 rcss.append(n.nanmax(rcs))
+                mi=n.nanargmax(rcs)
+                pose.append(pos_e[mi])
+                posn.append(pos_n[mi])
+                posu.append(pos_u[mi])
 #                else:
  #                   rcss.append(n.nan)
                 
@@ -98,6 +112,11 @@ vels=n.array(vels)
 bcs=n.array(bcs)
 t0s=n.array(t0s)
 zenith_angles=n.array(zenith_angles)
+slats=n.array(slats)
+slons=n.array(slons)
+pose=n.array(pose)
+posn=n.array(posn)
+posu=n.array(posu)
 
 ho=h5py.File("%s/kep_collect.h5"%(mc.data_path),"w")
 ho["t0"]=t0s
@@ -110,4 +129,9 @@ ho["path_length"]=path_lengths
 ho["h0"]=h0s
 ho["fn"]=fn
 ho["zenith_angle"]=zenith_angles
+ho["slon"]=slons
+ho["slat"]=slats
+ho["pose"]=pose
+ho["posn"]=posn
+ho["posu"]=posu
 ho.close()
