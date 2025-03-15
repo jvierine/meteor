@@ -36,7 +36,7 @@ def get_radiant_enu(p0,t0,u0):
     sc_gc_lon = 180.0*n.angle(n.exp(-1j*n.pi*sun_pos.lon.deg/180.0)*n.exp(1j*n.pi*c_ecl.lon.deg/180.0))/n.pi
     sc_gc_lat = c_ecl.lat.deg
 
-    return(sky,sc_gc_lat,sc_gc_lon, sun_pos.lon.deg)
+    return(sc_gc_lat,sc_gc_lon)
 
 
 def get_radiant(p0,t0,u0):
