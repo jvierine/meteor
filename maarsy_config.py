@@ -47,7 +47,10 @@ if has_cfg_file and "sigma_u" in cp["radar"]:
     sigma_y = float(cp["radar"]["sigma_u"])
 
 if has_cfg_file and "reanalyze" in cp["radar"]:
-    opts.reanalyze = bool(cp["radar"]["reanalyze"])
+    print("reanalyze:")
+    print(cp["radar"]["reanalyze"])
+    opts.reanalyze = cp["radar"]["reanalyze"].lower() == "true"
+    print(opts.reanalyze)
 
 
 coords={"lat":69.29836217360676,
