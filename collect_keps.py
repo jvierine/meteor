@@ -8,6 +8,7 @@ import maarsy_config as mc
 import os
 
 import radiant_est as rest
+import kep2radiant as k2r
 
 #
 # Collect level 3 data products (high level)
@@ -28,6 +29,8 @@ h0s=[]
 fn=[]
 slons=[]
 slats=[]
+sun_lons=[]
+
 pose=[]
 posn=[]
 posu=[]
@@ -60,9 +63,19 @@ for fi in range(len(fl)):
             vel_std=n.linalg.norm(n.sqrt(n.diag(C)[3:6]))
 #            print(vel_std)
             if vel_std < 3e3 and len(kep)==6:
-                slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
+#                   slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
+#
+ #               slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
+                t0=h["t0"][()]
+                kept0=t0
+                if "kepler_epoch_unix" in h.keys():
+                    kept0=h["kepler_epoch_unix"][()]
+                
+                slat,slon=k2r.get_radiant(kep,kept0)
+                sun_lon=k2r.get_sun_lon(t0)
                 slats.append(slat)
                 slons.append(slon)
+                sun_lons.append(sun_lon)
 
                 if "kepler_cov" in h.keys():
                     kep_std.append(n.sqrt(n.diag(h["kepler_cov"][()])))
@@ -97,7 +110,7 @@ for fi in range(len(fl)):
                 kep.shape=(6,)
                 keps.append(kep)
 
-                t0s.append(h["t0"][()])
+                t0s.append(t0)
                 bcs.append(xhat[6])
 #                if kep[1] > 0.9:
  #                   os.system("feh -dZ %sbest_fit.png"%(f))
@@ -131,6 +144,7 @@ ho["fn"]=fn
 ho["zenith_angle"]=zenith_angles
 ho["slon"]=slons
 ho["slat"]=slats
+ho["sun_lon"]=sun_lons
 ho["pose"]=pose
 ho["posn"]=posn
 ho["posu"]=posu
