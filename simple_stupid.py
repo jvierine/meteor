@@ -393,8 +393,10 @@ def slots_test(f,
  #   print(postfix)
     
     ofname="%s/%s.h5"%(mc.opts.output_path,postfix)
-    print(ofname)
-    if os.path.exists(ofname) and not mc.opts.reanalyze:
+    print(os.path.exists(ofname))
+    print(mc.opts.reanalyze)
+    
+    if os.path.exists(ofname) and mc.opts.reanalyze == False:
         print("file %s already analyzed. skipping"%(ofname))
         return
     
