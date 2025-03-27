@@ -68,8 +68,8 @@ for fi in range(len(fl)):
                 if "kepler_epoch_unix" in h.keys():
                     kept0=h["kepler_epoch_unix"][()]
                 
-                slat,slon=k2r.get_radiant(kep,kept0)
-                slat2,slon2=k2r.get_radiant(kep,t0)
+                slon,slat=k2r.get_radiant(kep,kept0)
+                slon2,slat2=k2r.get_radiant(kep,t0)
                 print("%f %f"%(180*slat/n.pi,180*slon/n.pi))
                 print("%f %f"%(180*slat2/n.pi,180*slon2/n.pi))
                 print("%f %f"%(slat3,slon3))
