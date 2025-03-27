@@ -40,7 +40,7 @@ def get_radiant(kep,t0):
     state=orb.cartesian
     out=dasst.frames.convert(epoch,state,"HeliocentricMeanEcliptic","GeocentricMeanEcliptic")
     aa=dasst.frames.cart_to_sph(-out[3:6,0])
-    print(aa)
+#    print(aa)
     slon=get_sun_lon(t0)
  #   print(slon)
     return(n.angle(n.exp(1j*aa[0])*n.exp(1j*(n.pi*slon/180 + n.pi))),aa[1])

@@ -70,8 +70,8 @@ for fi in range(len(fl)):
                 
                 slat,slon=k2r.get_radiant(kep,kept0)
                 slat2,slon2=k2r.get_radiant(kep,t0)
-                print("%f %f"%(slat,slon))
-                print("%f %f"%(slat2,slon2))
+                print("%f %f"%(180*slat/n.pi,180*slon/n.pi))
+                print("%f %f"%(180*slat2/n.pi,180*slon2/n.pi))
                 print("%f %f"%(slat3,slon3))
 
                 sun_lon=k2r.get_sun_lon(t0)
