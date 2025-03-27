@@ -41,14 +41,28 @@ zenith_angles=[]
 
 for fi in range(len(fl)):
     f=fl[fi]
-    print(f)
     h=h5py.File(f,"r")
+    kep_b="kepler" in h.keys()
+    do_b=("do_orbit" in h.keys()) and (h["do_orbit"][()]==True)
+    has_hill_epoch="kepler_epoch_unix" in h.keys()
+    n_gidx=0
+    n_pos=0
+    
+    if "gidx" in h.keys():
+        n_gidx=len(h["gidx"][()])
+    if "pos_e" in h.keys():
+        n_pos=len(h["pos_e"][()])
+
+
+    print("gidx %03d n_pos %03d kep %d orb %d he %d %s"%(n_gidx,n_pos,kep_b,do_b,has_hill_epoch,f))
+
+
     if "kepler" in h.keys() and "do_orbit" in h.keys():
-        if h["do_orbit"][()] == False:
-            print("no orbit %s"%(f))
+ #       if h["do_orbit"][()] == False:
+#            print("no orbit %s"%(f))
 #            print(h.keys())
         if h["do_orbit"][()] == True:
-            print("collecting %s"%(f))
+#            print("collecting %s"%(f))
             
             kep=h["kepler"][()]
             xhat=h["msis_xhat"][()]            
@@ -78,9 +92,9 @@ for fi in range(len(fl)):
                 slon2,slat2=k2r.get_radiant(kep,t0)
                 slon2=180*slon2/n.pi
                 slat2=180*slat2/n.pi
-                print("%f %f"%(slat,slon))
-                print("%f %f"%(slat2,slon2))
-                print("%f %f"%(slat3,slon3))
+#                print("%f %f"%(slat,slon))
+ #               print("%f %f"%(slat2,slon2))
+  #              print("%f %f"%(slat3,slon3))
 
                 sun_lon=k2r.get_sun_lon(t0)
                 slats.append(slat)
@@ -123,7 +137,8 @@ for fi in range(len(fl)):
                 t0s.append(t0)
                 bcs.append(xhat[6])
     else:
-        print("no kep %s"%(f))
+        pass
+#        print("no kep %s"%(f))
 #        print(h.keys())
     
 #                if kep[1] > 0.9:
