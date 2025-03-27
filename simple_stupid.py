@@ -412,6 +412,10 @@ def slots_test(f,
     print("reading")    
     z,o=mc.read_ud3(fname=f)
 
+    if o["mode_tag"] != "meso017":
+        print("wrong mode. skipping.")
+        return
+    
     if (int(mc.sampling_rate) == 1000000) and (o["m_resolution"] != 150):
         print("The data has wrong sampling rate. f_s=%1.2f Hz, m_resolution=%d"%(mc.sampling_rate,o["m_resolution"]))
         return

@@ -160,6 +160,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
     RANGE=0.0
     M_TIMEOFFSET=0
     M_RESOLUTION=300
+    mode_tag=""
     t0=0
     while cont:
 #        print(l[0:5])
@@ -181,6 +182,10 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
             
             if l[0:7] == b'M_RANGE':                # this is the minimum range, I assume
                 M_RANGE=int(l[8:14])
+            if l[0:6] == b'EXPTAG':                # this is the minimum range, I assume
+                mode_tag=str(l[7:14].decode("utf-8"))
+                print(mode_tag)
+                print(mode_tag=="meso017")                
                 
             if l[0:12] == b'M_RESOLUTION':                # this is the round-trip range-gating (assuming c=3e8)
                 M_RESOLUTION=int(l[12:16])
@@ -223,7 +228,7 @@ def read_ud3(fname="GEMINIDS/20221212_023647112_event.ud3",interp=1):
 
     f.close()
     if interp == 1:
-        return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET, "m_gates":M_GATES, "m_resolution":M_RESOLUTION})
+        return(z2,{"m_range":M_RANGE,"t0":t0+M_TIMEOFFSET, "m_gates":M_GATES, "m_resolution":M_RESOLUTION, "mode_tag":mode_tag})
    
    
     z3 = n.zeros([z2.shape[0],z2.shape[1]*interp,z2.shape[2]],dtype=n.complex64)
@@ -508,9 +513,10 @@ def minimum_rcs():
 
     
 if __name__ == "__main__":
-
-    codes=get_codes()
-    print(codes)
-    print(len(codes[0]))
+    d=read_ud3(fname="/mnt/data/juha/maarsy/2016/02/20160201_235536906_event.ud3",interp=1)
+    d=read_ud3(fname="/mnt/data/juha/maarsy/2016/06/20160601_235721230_event.ud3",interp=1)
+#    codes=get_codes()
+ #   print(codes)
+  #  print(len(codes[0]))
 #    plot_beam_patterns()
 
