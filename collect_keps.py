@@ -20,6 +20,7 @@ fl.sort()
 
 keps=[]
 kep_std=[]
+kep_t0s=[]
 bcs=[]
 vels=[]
 rcss=[]
@@ -135,6 +136,7 @@ for fi in range(len(fl)):
                 keps.append(kep)
 
                 t0s.append(t0)
+                kep_t0s.append(kept0)
                 bcs.append(xhat[6])
     else:
         pass
@@ -150,6 +152,7 @@ for fi in range(len(fl)):
     h.close()
 keps=n.array(keps)
 kep_std=n.array(kep_std)
+kep_t0s=n.array(kep_t0s)
 vels=n.array(vels)
 bcs=n.array(bcs)
 t0s=n.array(t0s)
@@ -164,6 +167,7 @@ ho=h5py.File("%s/kep_collect.h5"%(mc.data_path),"w")
 ho["t0"]=t0s
 ho["kepler"]=keps
 ho["kepler_std"]=kep_std
+ho["kep_t0"]=kep_t0s
 ho["bc"]=bcs
 ho["vels"]=vels
 ho["rcs"]=rcss
