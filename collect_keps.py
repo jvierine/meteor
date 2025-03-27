@@ -41,10 +41,14 @@ zenith_angles=[]
 
 for fi in range(len(fl)):
     f=fl[fi]
+    print(f)
     h=h5py.File(f,"r")
     if "kepler" in h.keys() and "do_orbit" in h.keys():
-        print(f)
+        if h["do_orbit"][()] == False:
+            print("no orbit %s"%(f))
+#            print(h.keys())
         if h["do_orbit"][()] == True:
+            print("collecting %s"%(f))
             
             kep=h["kepler"][()]
             xhat=h["msis_xhat"][()]            
@@ -114,11 +118,15 @@ for fi in range(len(fl)):
 
                 t0s.append(t0)
                 bcs.append(xhat[6])
+    else:
+        print("no kep %s"%(f))
+#        print(h.keys())
+    
 #                if kep[1] > 0.9:
  #                   os.system("feh -dZ %sbest_fit.png"%(f))
 
-    else:
-        pass
+#    else:
+ #       pass
 #        print("no kepler")
     h.close()
 keps=n.array(keps)
