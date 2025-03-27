@@ -47,10 +47,7 @@ for fi in range(len(fl)):
         if h["do_orbit"][()] == True:
             
             kep=h["kepler"][()]
-
-                
-            xhat=h["msis_xhat"][()]
-                                           
+            xhat=h["msis_xhat"][()]            
 
             vhor=n.sqrt(xhat[3]**2.0 + xhat[4]**2.0)
             vz=xhat[5]
@@ -63,7 +60,7 @@ for fi in range(len(fl)):
             vel_std=n.linalg.norm(n.sqrt(n.diag(C)[3:6]))
 #            print(vel_std)
             if vel_std < 3e3 and len(kep)==6:
-#                   slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
+                slat3,slon3=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
 #
  #               slat,slon=rest.get_radiant_enu(xhat[0:3],h["t0"][()],xhat[3:6]/n.linalg.norm(xhat[3:6]))
                 t0=h["t0"][()]
@@ -72,6 +69,11 @@ for fi in range(len(fl)):
                     kept0=h["kepler_epoch_unix"][()]
                 
                 slat,slon=k2r.get_radiant(kep,kept0)
+                slat2,slon2=k2r.get_radiant(kep,t0)
+                print("%f %f"%(slat,slon))
+                print("%f %f"%(slat2,slon2))
+                print("%f %f"%(slat3,slon3))
+
                 sun_lon=k2r.get_sun_lon(t0)
                 slats.append(slat)
                 slons.append(slon)
@@ -90,7 +92,7 @@ for fi in range(len(fl)):
                 h0=n.max(pos_u)
                 h0s.append(h0)
                 zenith_angles.append(za)
-                print(za)
+#                print(za)
  #               dist=n.sqrt(pos_e**2.0+pos_n**2+pos_u**2.0)
                 path_length=n.sqrt((pos_e[-1]-pos_e[0])**2.0+(pos_n[-1]-pos_n[0])**2.0+(pos_u[-1]-pos_u[0])**2.0)
                 path_lengths.append(path_length)
