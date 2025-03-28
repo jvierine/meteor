@@ -1,0 +1,5 @@
+2025.03.27 I found out that "2016/01" has a bad interferometry calibration. determine calibration!
+- redoing orbit det on everything to store epoch for hill sphere exit, 2016 done, 2017 ongoing
+- analyzing 2024 on avaruus done up to 06
+
+- Bad fits found in 201605 201606 (meso021 mode used instead of meso017!!!)
