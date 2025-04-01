@@ -15,7 +15,7 @@ import kep2radiant as k2r
 # to be used for population studies
 #
 
-fl=glob.glob("%s/2*.h5"%(mc.data_path))
+fl=glob.glob("%s/2016/02/*.h5"%(mc.data_path))
 fl.sort()
 
 keps=[]

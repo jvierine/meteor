@@ -43,4 +43,4 @@ def get_radiant(kep,t0):
 #    print(aa)
     slon=get_sun_lon(t0)
  #   print(slon)
-    return(n.angle(n.exp(1j*aa[0])*n.exp(1j*(n.pi*slon/180 + n.pi/2))),aa[1])
+    return(n.angle(n.exp(1j*aa[0])*n.exp(1j*(n.pi*slon/180 + n.pi))),aa[1])

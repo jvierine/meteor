@@ -95,7 +95,7 @@ def planet_distance(keps,planet="Jupiter"):
     return(planet_dists)
         
     
-def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None,alpha=0.1, savefig=False, fname="tmp.png"):
+def plot_orbits(keps,cpar,cpar_title="color par",cpar_lim=[0,1],alpha=0.1, savefig=False, fname="tmp.png"):
     # JPL Approximate positions of planets
     planets=[
         {"name":"Mercury","kep":[0.387*pyorb.AU, 0.21, 7.01, 77.46, 48.33, 0]},
@@ -104,65 +104,32 @@ def plot_orbits(keps,bcs=None,use_bcs=False,use_inc=False,use_rcs=False,rcs=None
         {"name":"Mars","kep":[1.52*pyorb.AU, 0.0934, 1.85, -23.94, 49.56, 0]},
         {"name":"Jupiter","kep":[5.2*pyorb.AU, 0.048, 1.3, 14.73, 100.47, 0]},
         ]
-
-    
-    
     fig,(ax11,ax12)=plt.subplots(1,2,figsize=(12,6))
     ax11.set_xlim([-6,6])
     ax11.set_ylim([-6,6])
     ax12.set_xlim([-6,6])
     ax12.set_ylim([-6,6])
 
-    if use_bcs:
-        cm=plt.colormaps["turbo"]
-        sp=ax11.scatter([0,0,0],[0,0,0],c=[-2,0,-0.5],cmap="turbo")
-        sp=ax12.scatter([0,0,0],[0,0,0],c=[-2,0,-0.5],cmap="turbo")
-        cb=plt.colorbar(sp,ax=ax12)
-        cb.set_label("Ballistic coefficient (log10)")
-    elif use_rcs:
-        cm=plt.colormaps["turbo"]
-        sp=ax11.scatter([0,0,0],[0,0,0],c=[-30,0,10],cmap="turbo")
-        sp=ax12.scatter([0,0,0],[0,0,0],c=[-30,0,10],cmap="turbo")
-        cb=plt.colorbar(sp,ax=ax12)
-        cb.set_label("Radar cross-section (dBsm)")
-    elif use_inc:
-        cm=plt.colormaps["turbo"]
-        sp=ax11.scatter([0,0,0],[0,0,0],c=[0,100,180],cmap="turbo")
-        sp=ax12.scatter([0,0,0],[0,0,0],c=[0,100,180],cmap="turbo")
-        cb=plt.colorbar(sp,ax=ax12)
-        cb.set_label("Inclination (deg)")
-    else:
-        cm=plt.colormaps["hsv"]
-        sp=ax11.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
-        sp=ax12.scatter([0,0,0],[0,0,0],c=[0,360,220],cmap="hsv")
-        cb=plt.colorbar(sp,ax=ax12)
-        cb.set_label("Longitude of Ascending Node (deg)")        
+    cm=plt.colormaps["turbo"]
+    sp=ax11.scatter([0,0],[0,0],c=cpar_lim,cmap="turbo")
+    sp=ax12.scatter([0,0],[0,0],c=cpar_lim,cmap="turbo")
+    cb=plt.colorbar(sp,ax=ax12)
+    cb.set_label(cpar_title)#r"Ballistic coefficient ($log_{10}(\mathrm{kg}/\mathrm{m^2}))")
+#
+ #   cb.set_label(r"Ballistic coefficient ($log_{10}(\mathrm{kg}/\mathrm{m^2}))")
     
     # random order for better plotting
     ridx=n.random.permutation(n.arange(keps.shape[0]))
     for ti in range(keps.shape[0]):
         i=ridx[ti]
+        bcs_this=cpar[i]
+        if bcs_this<cpar_lim[0]:
+            bcs_this=cpar_lim[0]
+        if bcs_this>cpar_lim[1]:
+            bcs_this=cpar_lim[1]
+        bcs_this=(bcs_this-cpar_lim[0])/(cpar_lim[1]-cpar_lim[0])
+        color=cm(bcs_this)
         cartesian=kep2cart(keps[i,:])
-        if use_bcs:
-            bcs_this=bcs[i]
-            if bcs_this < -2:
-                bcs_this=-2
-            if bcs_this > 0:
-                bcs_this=0
-            bcs_this=(bcs_this+2)/2
-            color=cm(bcs_this)
-        elif use_rcs:
-            rcs_this=rcs[i]
-            if rcs_this < -30:
-                rcs_this=-30
-            if rcs_this > 10:
-                rcs_this=10
-            rcs_this=(rcs_this+30)/40
-            color=cm(rcs_this)
-        elif use_inc:
-            color=cm(keps[i,2]/180.0)
-        else:
-            color=cm(keps[i,4]/360.0)
         ax11.plot(cartesian[0,:]/pyorb.AU,cartesian[1,:]/pyorb.AU,color=color,alpha=alpha)
         ax12.plot(cartesian[0,:]/pyorb.AU,cartesian[2,:]/pyorb.AU,color=color,alpha=alpha)
 
