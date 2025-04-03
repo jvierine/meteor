@@ -64,6 +64,8 @@ def pr_lifetime(r,rho=1000):
  #   tau = lifetime(keps[:,0],keps[:,1],bc)
     tau = lifetime(keps[:,0],keps[:,1],bc)
     r["tau"]=tau
+    r["mass"]=m
+    r["area_to_mass"]=A/m
     return(r)
 
 
