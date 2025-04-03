@@ -54,15 +54,16 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 
     ho=h5py.File("data/obs_time.h5","r")
     n_hours=ho["n_eff_hours"][()]
+    n_real_hours=ho["n_hours"][()]    
     n_hours[n_hours<1]=n.nan
     n_hours_ns=ho["nsides"][()]
     ho.close()
     n_hours=interpolate_healpix(n_hours,nside)
 
     if True:
-        hp.mollview(n_hours,title="Observing time",unit="hours",flip="astro",rot=(-90,0,0))
-        hp.projtext(90., 0., '90°', lonlat=True,color="white")
-        hp.projtext(0., 0., '0°', lonlat=True,color="white")
+        hp.mollview(n_real_hours,title="Observing time",unit="hours",flip="astro",rot=(-90,0,0))
+        hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
+        hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
         hp.projtext(-90., 0., '-90 (apex)°', lonlat=True,color="white")
         hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
         plt.show()
@@ -71,7 +72,8 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     # Convert latitude to colatitude (theta) in radians
     inc=r["keps"][:,2]
 
-    gidx=n.where( (n.isnan(lats)!=True) )[0]
+#    gidx=n.where( (n.isnan(lats)!=True) & (inc >0) & (inc<90))[0]
+    gidx=n.where( (n.isnan(lats)!=True) )[0]    
     lats=lats[gidx]
     lons=lons[gidx]
     vgs=r["vg"]
@@ -85,6 +87,8 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 #    print(r["keps"].shape)
     ainv=1/(r["keps"][gidx,0]/c.au)
     e=r["keps"][gidx,1]
+    inc=inc[gidx]
+    
 
 
     
@@ -146,13 +150,24 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         #    plt.colorbar()
         plt.show()
 
-    hp.mollview(histogram/n_hours, title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
-    hp.projtext(90., 0., '90°', lonlat=True,color="white")
-    hp.projtext(0., 0., '0°', lonlat=True,color="white")
+    hp.mollview(histogram, title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+#$    hp.contour(n_hours, levels=10, colors="white", linewidths=1.5)
+
+    hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
+    hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
     hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
     hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
     plt.show()
 
+    if True:
+        n_hours[n_hours<500]=n.nan
+        hp.mollview(histogram/n_hours, title=r"Radiant flux", unit="Counts/pixel/hour",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0),max=0.1)
+#        hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
+ #       hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
+  #      hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=30,verbose=True)
+        plt.show()
+    
     do_mean_mass=True
     if do_mean_mass:
         # median mass
@@ -411,4 +426,4 @@ import estimate_beta as eb
 r=eb.pr_lifetime(r)
 #r["mass"][r["mass"]>1e-6]=n.nan
 
-radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=32)
+radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=64)

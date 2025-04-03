@@ -29,7 +29,7 @@ for i in range(len(h)):
         obs_t=0.5*(be[i]+be[i+1])
         el=k2r.maarsy_visibility(obs_t,nsides=nsides)
         n_hours[el>1]+=1.0
-        eff_hour=af.atmospheric_filter(el)#(1-n.cos(2*n.pi*el/180))/2
+        eff_hour=af.atmospheric_filter(el,beta=0.8125)#(1-n.cos(2*n.pi*el/180))/2
         eff_hour[el<=0]=0
         n_eff_hours+= eff_hour
 
@@ -82,6 +82,7 @@ sun_coords = get_sun(time)
 solar_longitudes = sun_coords.ra.to(u.deg)  # Right Ascension (RA) in degrees
 plt.subplot(313)
 plt.hist(solar_longitudes,bins=360)
+plt.xlabel("Elevation (deg)")
 plt.ylabel("Counts per deg")
 plt.xlabel("solar longitudew")
 plt.show()
