@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 import h5py 
 import numpy as n
 import stuffr
+from mpl_toolkits.mplot3d import Axes3D
+import scipy.constants as c
 
 import digital_rf as drf
 
@@ -12,6 +14,27 @@ from astropy.coordinates import get_sun, HeliocentricTrueEcliptic
 import astropy.units as u
 
 import level2_keps as l2k
+
+def interpolate_healpix(map_in, nside_out):
+    """
+    Interpolate a HEALPix map to a different resolution.
+    
+    Parameters:
+    map_in : array  # Input HEALPix map
+    nside_out : int  # Target HEALPix resolution parameter
+    
+    Returns:
+    map_out : array  # Interpolated HEALPix map
+    """
+    nside_in = hp.npix2nside(len(map_in))
+    npix_out = hp.nside2npix(nside_out)
+    
+    theta_out, phi_out = hp.pix2ang(nside_out, np.arange(npix_out))
+    
+    map_out = hp.get_interp_val(map_in, theta_out, phi_out)
+    return map_out
+
+    plt.show()
 
 def solar_ecliptic_longitude(unix_time):
     # Convert Unix time to Astropy Time object
@@ -27,17 +50,46 @@ def solar_ecliptic_longitude(unix_time):
     return(sun_pos.lon.deg)
 
 def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside=32):
+
+
+    ho=h5py.File("data/obs_time.h5","r")
+    n_hours=ho["n_eff_hours"][()]
+    n_hours[n_hours<1]=n.nan
+    n_hours_ns=ho["nsides"][()]
+    ho.close()
+    n_hours=interpolate_healpix(n_hours,nside)
+
+    if True:
+        hp.mollview(n_hours,title="Observing time",unit="hours",flip="astro",rot=(-90,0,0))
+        hp.projtext(90., 0., '90°', lonlat=True,color="white")
+        hp.projtext(0., 0., '0°', lonlat=True,color="white")
+        hp.projtext(-90., 0., '-90 (apex)°', lonlat=True,color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
+    
     # Convert latitude to colatitude (theta) in radians
-    gidx=n.where(n.isnan(lats)!=True)[0]
+    inc=r["keps"][:,2]
+
+    gidx=n.where( (n.isnan(lats)!=True) )[0]
     lats=lats[gidx]
     lons=lons[gidx]
     vgs=r["vg"]
     tau=r["tau"]
+    mass=r["mass"]
     sun_lon=r["sun_lon"]
 
     vgs=vgs[gidx]
     tau=tau[gidx]
+    mass=mass[gidx]
+#    print(r["keps"].shape)
+    ainv=1/(r["keps"][gidx,0]/c.au)
+    e=r["keps"][gidx,1]
 
+
+    
+    pixel_deg=180*hp.nside2resol(nside, arcmin = False)/n.pi
+    
     tv=tv[gidx]
     sun_lon=sun_lon[gidx]
 
@@ -46,8 +98,9 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     theta = np.radians(90 - lats)  # Colatitude: 90° - latitude
     print(n.min(theta))
     print(n.max(theta))
-
-    phi = np.radians(lons+90)  # Longitude in radians
+    # I screwed up sign convention...
+    lons=(-(lons+90))-90
+    phi = np.radians(lons)  # Longitude in radians
 
     # Set HEALPix resolution (higher Nside means higher resolution)
     nside = nside  # Must be a power of 2
@@ -57,7 +110,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 
     # Create a HEALPix map and count occurrences in each pixel
     histogram = np.bincount(pixels, minlength=hp.nside2npix(nside))
-
+    
     slon=solar_ecliptic_longitude(tv[0])
 
     # Plot the histogram as a HEALPix map
@@ -71,21 +124,94 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
             print(len(slidx))
             # Create a HEALPix map and count occurrences in each pixel
             shistogram = np.bincount(spixels[slidx], minlength=hp.nside2npix(32))
-            hp.mollview(shistogram, title=r"MAARSY $%d^{\circ}$"%(i), unit="Counts",cmap="turbo",flip="geo",norm="linear")
-            hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
-            hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
-            hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+            hp.mollview(shistogram, title=r"MAARSY $%d^{\circ}$"%(i), unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear")
+            hp.projtext(90., 0., '90°', lonlat=True, coord='geo',color="white")
+            hp.projtext(0., 0., '0°', lonlat=True, coord='geo',color="white")
+            hp.projtext(-90., 0., '-90° (apex)', lonlat=True, coord='geo',color="white")
             hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
             plt.savefig("/tmp/radiant_anim_%03d.png"%(i))
             plt.close()
 
+    if False:
+        # Convert to Cartesian coordinates for 3D plotting
+        theta2, phi2 = hp.pix2ang(nside, np.arange(len(histogram)))
+        x = np.sin(theta2) * np.cos(phi2)
+        y = np.sin(theta2) * np.sin(phi2)
+        z = np.cos(theta2)
+        fig = plt.figure(figsize=(8, 8))
+        ax = fig.add_subplot(111, projection='3d')
+        print(len(x))
+        print(len(histogram))
+        ax.scatter(x, y, z, c=histogram, cmap="turbo")
+        #    plt.colorbar()
+        plt.show()
 
-    hp.mollview(histogram, title=r"MAARSY", unit="Counts",cmap="turbo",flip="geo",norm="linear")
-    hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
-    hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
-    hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+    hp.mollview(n.log10(histogram/n_hours), title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+    hp.projtext(90., 0., '90°', lonlat=True,color="white")
+    hp.projtext(0., 0., '0°', lonlat=True,color="white")
+    hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
     hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+    plt.show()
 
+    do_mean_mass=True
+    if do_mean_mass:
+        # median mass
+        masses=[]
+        for i in range(len(histogram)):
+            masses.append([])
+            
+        median_mass=n.zeros(len(histogram))
+        for i in range(len(pixels)):
+            masses[pixels[i]].append(mass[i])#mean_mass[pixels[i]]+=mass[i]
+            
+        for i in range(len(histogram)):
+            if len(masses[i])>3:
+                median_mass[i]=n.median(masses[i])#.append(mass[i])#mean_mass[pixels[i]]+=mass[i]
+            else:
+                median_mass[i]=n.nan
+        
+#        mean_mass=mean_mass/histogram
+ #       mean_mass[histogram<5]=n.nan
+
+        hp.mollview(n.log10(median_mass), title=r"Median mass", unit=r"$\log_{10}(\mathrm{kg})$",cmap="turbo",flip="astro",norm="linear",min=-10,max=-8,rot=(-90,0,0))
+        hp.projtext(90., 0., '180°', lonlat=True,color="white")
+        hp.projtext(0., 0., '270°', lonlat=True,color="white")
+        hp.projtext(-90., 0., '0°', lonlat=True,color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
+    do_mean_a=True
+    if do_mean_a:
+        mean_a=n.zeros(len(histogram))
+
+        for i in range(len(pixels)):
+            mean_a[pixels[i]]+=ainv[i]
+        mean_a=mean_a/histogram
+        mean_a[histogram<5]=n.nan
+
+        hp.mollview(mean_a, title=r"Semi-major axis", unit=r"1/a (1/AU)",cmap="turbo",flip="astro",norm="linear",min=0.0,max=2,rot=(-90,0,0))
+        hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
+        hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
+        hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
+    do_mean_e=True
+    if do_mean_e:
+        mean_e=n.zeros(len(histogram))
+
+        for i in range(len(pixels)):
+            mean_e[pixels[i]]+=e[i]
+        mean_e=mean_e/histogram
+        mean_e[histogram<5]=n.nan
+
+        hp.mollview(mean_e, title=r"Eccentricity", unit=r"",cmap="turbo",flip="geo",norm="linear",min=0.0,max=1,rot=(-90,0,0))
+        hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
+        hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
+        hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+        
 
     do_mean_tau=True
     if do_mean_tau:
@@ -96,7 +222,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_tau=mean_tau/histogram
         mean_tau[histogram<5]=n.nan
 
-        hp.mollview(n.log10(mean_tau/3600/24/365), title=r"MAARSY", unit=r"Mean P-R lifetime $\log_{10}(\mathrm{year})$",cmap="turbo",flip="geo",norm="linear",min=3,max=6)
+        hp.mollview(n.log10(mean_tau/3600/24/365), title=r"Poynting-Robertson lifetime", unit=r"$\log_{10}(\mathrm{year})$",cmap="turbo",flip="geo",norm="linear",min=3,max=6,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -113,7 +239,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_vel=mean_vel/histogram
         mean_vel[histogram<5]=n.nan
 
-        hp.mollview(mean_vel, title=r"MAARSY", unit="Mean geocentric velocity",cmap="turbo",flip="geo",norm="linear",min=20,max=70)
+        hp.mollview(mean_vel, title=r"Geocentric velocity", unit="km/s",cmap="turbo",flip="geo",norm="linear",min=20,max=70,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -124,11 +250,31 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 #    histogram[histogram<5]=1
     # Plot the histogram as a HEALPix map
     if True:
-        hp.mollview(histogram, title=r"MAARSY", unit="Counts",cmap="turbo",flip="geo",norm="linear")
+        hp.mollview(histogram, title=r"Radiant flux", unit="Counts",cmap="turbo",flip="geo",norm="linear",rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
         hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
+    if True:
+
+
+        fig = plt.figure(figsize=(8, 8))
+        ax = fig.add_subplot(111, projection='3d')
+#        print(len(x))
+ #       print(len(histogram))
+        ax.scatter(x, y, z, c=histogram/mean_vel**3, cmap="turbo")
+        #    plt.colorbar()
+        plt.show()
+        
+        hp.mollview(histogram/mean_vel**3, title=r"Debiased radiant flux", unit=r"Counts/$\overline{v}_g^3$",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+        hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
+        hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
+        hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+        
 
 
 
@@ -142,11 +288,6 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     # Set custom x-ticks (longitude)
 
 
-    if savefig:
-        plt.savefig("/tmp/heal-%d.png"%(int(n.min(tv))))
-        plt.close()
-    else:
-        plt.show()
 print("merging")
 if False:
     r=l2k.merge_keps(fnames=["data/2016/02/kep_collect.h5",
@@ -268,5 +409,6 @@ def lambert(slat,slon,vg):
 import estimate_beta as eb
 
 r=eb.pr_lifetime(r)
+#r["mass"][r["mass"]>1e-6]=n.nan
 
 radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=64)
