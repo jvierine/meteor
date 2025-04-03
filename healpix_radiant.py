@@ -146,7 +146,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         #    plt.colorbar()
         plt.show()
 
-    hp.mollview(n.log10(histogram/n_hours), title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+    hp.mollview(histogram/n_hours, title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
     hp.projtext(90., 0., '90°', lonlat=True,color="white")
     hp.projtext(0., 0., '0°', lonlat=True,color="white")
     hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
@@ -411,4 +411,4 @@ import estimate_beta as eb
 r=eb.pr_lifetime(r)
 #r["mass"][r["mass"]>1e-6]=n.nan
 
-radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=64)
+radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=32)
