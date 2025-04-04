@@ -32,20 +32,24 @@ plt.subplot(121)
 
 #plt.scatter(vg,elong,s=1)
 
-isidx=n.where( ((keps[:,1]-3*keps_std[:,1]) > 1) )[0]
-plt.scatter(vg[isidx],elong[isidx],s=2,color="green")
+isidx=n.where( (keps[:,1] > 1) & (keps_std[:,1]<0.1) )[0]
+isidx2=n.where( (keps[:,1]-2*keps_std[:,1] > 1) )[0]
+idx=n.where( (keps[:,1] < 1) & (keps_std[:,1]<0.1) )[0]
+
 idx=n.where( ((keps[:,1]-2*keps_std[:,1]) < 1) )[0]
 plt.scatter(vg[idx],elong[idx],s=2,color="red",alpha=0.02)
-plt.title("IS %d/%d (%1.4f)"%(len(isidx),len(idx),len(isidx)/keps.shape[0]))
-plt.plot(v_e,elongs,color="black")
+plt.scatter(vg[isidx],elong[isidx],s=2,color="green")
+plt.scatter(vg[isidx2],elong[isidx2],s=2,color="blue")
+plt.title("IS %d,%d/%d (%1.4f)"%(len(isidx),len(isidx2),len(idx),len(isidx)/keps.shape[0]))
+#plt.plot(v_e,elongs,color="black")
 
 plt.subplot(122)
 #plt.plot(keps[:,4],keps[:,1],".",color="red",alpha=0.001)
-H,x,y=n.histogram2d(keps[:,2],keps[:,1],bins=200)
+H,x,y=n.histogram2d(keps[idx,4],keps[idx,1],bins=200)
 
 plt.pcolormesh(x,y,H.T)
-plt.plot(keps[isidx,2],keps[isidx,1],".",color="white",alpha=0.1)
-plt.ylim([0,4])
+plt.plot(keps[isidx,4],keps[isidx,1],".",color="white",alpha=0.1)
+plt.ylim([0,1.5])
 plt.show()
 
 #plt.scatter(slon,slat,c=vg,s=1)
