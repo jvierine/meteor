@@ -11,6 +11,21 @@ import sys
 #import dynamic_dist as dd
 #import kep2cart
 
+def merge_stats(fnames=[],data_dir="./data"):
+    if len(fnames) == 0:
+        print("list of det_stats.h5 files. trying default")
+        fnames=glob.glob("%s/2*/*/det_stats.h5"%(data_dir))
+    ho=h5py.File(fnames[0],"r")
+    t0s=ho["t0"][()]
+    ho.close()
+
+    for di in range(1,len(fnames)):
+        print(fnames[di])
+        ho=h5py.File(fnames[di],"r")
+        t0s=n.concatenate((t0s,ho["t0"][()]))
+        ho.close()
+    return(t0s)
+
 def merge_keps(fnames=[],data_dir="./data"):
     #s=sl.iau_showers(verbose=True)
     #print(s.showers["GEM"]["keps"])
@@ -29,12 +44,18 @@ def merge_keps(fnames=[],data_dir="./data"):
     fn=ho["fn"][()]
     path_length=ho["path_length"][()]/1e3
     zenith_angle=ho["zenith_angle"][()]
+    slat=ho["slat"][()]
+    slon=ho["slon"][()]
+    sun_lon=ho["sun_lon"][()]
+
     ho.close()
 
     for di in range(1,len(fnames)):
         print(fnames[di])
         ho=h5py.File(fnames[di],"r")
-        if "t0" not in ho.keys() or len(ho["t0"][()]) == 0:
+        if "t0" not in ho.keys() or len(ho["t0"][()]) == 0 or "slat" not in ho.keys():
+            print("no slat,slon %s"%(fnames[di]))
+            ho.close()
             continue
         t0s=n.concatenate((t0s,ho["t0"][()]))
         keps=n.vstack((keps,ho["kepler"][()]))
@@ -46,6 +67,10 @@ def merge_keps(fnames=[],data_dir="./data"):
         fn=n.concatenate((fn,ho["fn"][()]))
         path_length=n.concatenate((path_length,ho["path_length"][()]/1e3))
         zenith_angle=n.concatenate((zenith_angle,ho["zenith_angle"][()]))
+        slat=n.concatenate((slat,ho["slat"][()]))
+        slon=n.concatenate((slon,ho["slon"][()]))
+        sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
+
         ho.close()
 
 #    dm=dd.energy_dist(keps)
@@ -57,6 +82,9 @@ def merge_keps(fnames=[],data_dir="./data"):
     T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
 
     
+
+
+
     print("found %d orbits"%(keps.shape[0]))
     return({
         "keps":keps,
@@ -70,12 +98,36 @@ def merge_keps(fnames=[],data_dir="./data"):
         "Tisserand": T,
         "keps_std": kep_std,
         "t0":t0s,
-        "vg":vels
+        "vg":vels,
+        "slat":slat,
+        "slon":slon,
+        "sun_lon":sun_lon
     })
 
 
 if __name__ == "__main__":
-    r=merge_keps()
+    t0s=merge_stats()
+    print(len(t0s))
+    print(n.min(t0s))
+    print(n.max(t0s))
 
+    n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
+    dt_all = n.array(t0s, dtype='datetime64[s]') 
+    #dt_all=t0s.astype('datetime64[s]')
+    fig, ax = plt.subplots()
+    ax.hist(dt_all,bins=n_days,label="all")
+#    plt.show()
+
+    r=merge_keps()
+    print(n.min(r["t0"]))
+    print(n.max(r["t0"]))
+
+    dt_good = n.array(r["t0"], dtype='datetime64[s]') 
+    ax.hist(dt_good,bins=n_days,label="high quality")
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Detections per day")
+    ax.legend()
+    plt.show()
     print("found %d meteor orbits in catalogue"%(r["keps"].shape[0]))
     
