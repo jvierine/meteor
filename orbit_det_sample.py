@@ -102,11 +102,11 @@ def od_file(fname="",n_samps=100,title=0):
             progress_bar=False,
         )
         results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
-        print(results_hat["t"][-1])
-        print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
-        print("Kepler")
+  #      print(results_hat["t"][-1])
+ #       print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
+#        print("Kepler")
         keps[0:6,i]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
-        print(keps[0:6,i])
+   #     print(keps[0:6,i])
 
     if True:
         print("e=%1.3f +/- %1.3f (3-sigma)"%(np.mean(keps[1,:]),3*np.std(keps[1,:])))
