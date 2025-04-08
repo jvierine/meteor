@@ -107,7 +107,7 @@ def od_file(fname="",n_samps=100,title=0):
         keps[0:6,i]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
         print(keps[0:6,i])
 
-    if False:
+    if True:
         print("e=%1.3f +/- %1.3f (3-sigma)"%(np.mean(keps[1,:]),3*np.std(keps[1,:])))
         plt.hist(keps[1,:],bins=20)
         plt.title(fname)
@@ -147,7 +147,7 @@ if __name__ == "__main__":
     fn=r["fn"]
     isidx=n.where( (keps[:,1] > 1))[0]
     
-    for fi in range(rank,len(fn),size):
-        fname=fn[fi].decode("utf-8")
+    for fi in range(rank,len(isidx),size):
+        fname=fn[isidx[fi]].decode("utf-8")
         od_file(fname=fname,title=fi)
         
