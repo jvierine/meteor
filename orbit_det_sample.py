@@ -33,6 +33,7 @@ import maarsy_config as mc
 import matplotlib.pyplot as plt
 
 from mpi4py import MPI
+import numpy as n
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
