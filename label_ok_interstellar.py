@@ -1,0 +1,31 @@
+import re
+import h5py
+import level2_keps as l2k
+import cv2
+import os
+
+r=l2k.merge_keps()
+keps=r["keps"]
+fn=r["fn"]
+isidx=n.where( (keps[:,1] > 1))[0]
+
+for fi in range(len(isidx)):
+    fname=fn[isidx[fi]].decode("utf-8")
+    h=h5py.File(fname,"r")
+    if "bad" in h.keys():
+        print("%s is bad"%(fname))
+        h.close()
+        continue
+    h.close()
+    im=cv2.imread("%sbest_fit.png"%(fname))
+    cv2.imshow("image",im)
+    key=cv2.waitKey(0)
+    if key == ord('o'):
+        print("ok")
+    elif key == ord('b'):
+        print("bad")
+        h=h5py.File(fname,"a")
+        if "bad" not in h.keys():
+            h["bad"]=True
+        h.close()
+        
