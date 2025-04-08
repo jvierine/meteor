@@ -18,9 +18,10 @@ for fi in range(len(isidx)):
         continue
     h.close()
     im=cv2.imread("%sbest_fit.png"%(fname))
-    cv2.imshow("image",im)
+
     cv2.namedWindow("image", cv2.WND_PROP_FULLSCREEN)
-    cv2.setWindowProperty("image", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty("image", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+    cv2.imshow("image",im)    
     key=cv2.waitKey(0)
     if key == ord('o'):
         print("ok")
@@ -35,4 +36,5 @@ for fi in range(len(isidx)):
         if "bad" not in h.keys():
             h["bad"]=True
         h.close()
+    cv2.destroyAllWindows()
         
