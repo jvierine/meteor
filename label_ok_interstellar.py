@@ -19,8 +19,8 @@ for fi in range(len(isidx)):
     h.close()
     im=cv2.imread("%sbest_fit.png"%(fname))
     img = cv2.resize(im, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
-    cv2.namedWindow("image", cv2.WND_PROP_FULLSCREEN)
-    cv2.setWindowProperty("image", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+#    cv2.namedWindow("image", cv2.WND_PROP_FULLSCREEN)
+ #   cv2.setWindowProperty("image", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
     cv2.imshow("image",im)    
     key=cv2.waitKey(0)
     if key == ord('o'):
