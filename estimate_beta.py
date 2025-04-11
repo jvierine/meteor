@@ -50,8 +50,6 @@ def geminids_evolution(bc=1):
             keps[i,:]=know
     k2k.plot_orbits(keps,cpar=times,cpar_title=r"Time (years)",cpar_lim=[0,n.max(times)],alpha=1)
 
-if __name__ == "__main__":
-    geminids_evolution()
 
 def pr_lifetime(r,rho=1000):
     bc=10**r["bc"]
@@ -130,3 +128,22 @@ def lifetimeplot():
     plt.xlabel("Node")
     plt.ylabel("Inclination")
     plt.show()
+
+
+if __name__ == "__main__":
+    r=l2k.merge_keps()
+    print(r)
+    print(len(r))
+    print(r["bc"])
+    plt.hist(r["bc"])
+    plt.show()
+    r=pr_lifetime(r,rho=1000)
+    gidx=n.where( (r["mass"]< 10**(-5.9))&(r["mass"]> 10**(-13)) )[0]
+    
+    plt.hist(n.log10(r["mass"][gidx]),bins=100,density=True)
+    plt.xlabel(r"Mass $\log_{10}(\mathrm{kg})$")
+    plt.ylabel("Density")
+    plt.title("Dynamic mass estimates within MAARSY database")
+    plt.show()
+
+    geminids_evolution()
