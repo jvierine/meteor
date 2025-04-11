@@ -15,7 +15,7 @@ import kep2radiant as k2r
 # to be used for population studies
 #
 
-fl=glob.glob("%s/2016/02/*.h5"%(mc.data_path))
+fl=glob.glob("%s/2*.h5"%(mc.data_path))
 fl.sort()
 
 keps=[]
@@ -35,6 +35,9 @@ sun_lons=[]
 pose=[]
 posn=[]
 posu=[]
+
+msis_xhat=[]
+msis_std=[]
 
 zenith_angles=[]
 #zenith_angles=[]
@@ -102,10 +105,19 @@ for fi in range(len(fl)):
                 slons.append(slon)
                 sun_lons.append(sun_lon)
 
-                if "kepler_cov" in h.keys():
+                # use sampled std if it exists.
+                if "kepler_sample_std" in h.keys():
+                    kep_std.append(h["kepler_sample_std"][()])
+                elif "kepler_cov" in h.keys():
                     kep_std.append(n.sqrt(n.diag(h["kepler_cov"][()])))
                 else:
                     kep_std.append(n.array([0,0,0,0,0,0]))
+
+
+                msis_xhat.append(h["msis_xhat"][()])
+                msis_std.append(n.sqrt(n.diag(h["msis_cov"][()])))
+                
+                
                     
                 #            fns.append(n.bytes_(f))
                 fn.append(n.bytes_(f))
@@ -152,6 +164,8 @@ for fi in range(len(fl)):
     h.close()
 keps=n.array(keps)
 kep_std=n.array(kep_std)
+msis_std=n.array(msis_std)
+msis_xhat=n.array(msis_xhat)
 kep_t0s=n.array(kep_t0s)
 vels=n.array(vels)
 bcs=n.array(bcs)
@@ -167,6 +181,8 @@ ho=h5py.File("%s/kep_collect.h5"%(mc.data_path),"w")
 ho["t0"]=t0s
 ho["kepler"]=keps
 ho["kepler_std"]=kep_std
+ho["msis_xhat"]=msis_xhat
+ho["msis_std"]=msis_std
 ho["kep_t0"]=kep_t0s
 ho["bc"]=bcs
 ho["vels"]=vels

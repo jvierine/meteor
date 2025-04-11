@@ -33,6 +33,7 @@ import maarsy_config as mc
 import matplotlib.pyplot as plt
 
 from mpi4py import MPI
+import numpy as n
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -101,25 +102,27 @@ def od_file(fname="",n_samps=100,title=0):
             progress_bar=False,
         )
         results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
-        print(results_hat["t"][-1])
-        print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
-        print("Kepler")
+  #      print(results_hat["t"][-1])
+ #       print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
+#        print("Kepler")
         keps[0:6,i]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
-        print(keps[0:6,i])
+   #     print(keps[0:6,i])
 
-    print("e=%1.3f +/- %1.3f (3-sigma)"%(np.mean(keps[1,:]),3*np.std(keps[1,:])))
-    plt.hist(keps[1,:],bins=20)
-    plt.title(fname)
-    plt.xlabel("Eccentricity")
-    plt.ylabel("Distribution")
-    plt.savefig("interstellar/ecc-%06d.png"%(title))
-    plt.close()
-#    plt.show()
+    if True:
+        esig=np.std(keps[1,:])
+        print("e=%1.3f +/- %1.3f,%1.3f,%1.3f (1,2,3-sigma)"%(np.mean(keps[1,:]),esig,2*esig,3*esig))
+        plt.hist(keps[1,:],bins=20)
+        plt.title(fname)
+        plt.xlabel("Eccentricity")
+        plt.ylabel("Distribution")
+        plt.savefig("interstellar/ecc-%06d.png"%(title))
+        plt.close()
+    #    plt.show()
         
-        #    for key in results_hat:
- #       print(key)
+    #    for key in results_hat:
+    #       print(key)
 
- #df_chain = pd.DataFrame(kepler.T, columns=["a", "e", "inc", "omega", "Omega", "nu"])
+    #df_chain = pd.DataFrame(kepler.T, columns=["a", "e", "inc", "omega", "Omega", "nu"])
     h.close()
     h=h5py.File(fname,"a")
     if "kepler_sample" in h.keys():
@@ -130,21 +133,23 @@ def od_file(fname="",n_samps=100,title=0):
         del h["kepler_sample_std"]        
     h["kepler_sample"]=keps
     keps_mu=np.mean(keps,axis=1)
-    print(keps_mu)
+    #print(keps_mu)
     h["kepler_sample_mean"]=keps_mu
     keps_std=np.std(keps,axis=1)
-    print(keps_std)
+    #print(keps_std)
     h["kepler_sample_std"]=keps_std
     h.close()
 
 if __name__ == "__main__":
-    import glob
-    import sys
-    h=h5py.File("interstellar/file_list.h5","r")
-    fn=h["filename"][()]
-    h.close()
-    #print(sys.argv[1])
-    for fi in range(rank,len(fn),size):
-        fname=fn[fi].decode("utf-8")
+
+
+    import level2_keps as l2k
+    r=l2k.merge_keps()
+    keps=r["keps"]
+    fn=r["fn"]
+    isidx=n.where( (keps[:,1] > 1))[0]
+    
+    for fi in range(rank,len(isidx),size):
+        fname=fn[isidx[fi]].decode("utf-8")
         od_file(fname=fname,title=fi)
         
