@@ -15,7 +15,7 @@ import kep2radiant as k2r
 # to be used for population studies
 #
 
-fl=glob.glob("%s/2016/02/*.h5"%(mc.data_path))
+fl=glob.glob("%s/2*.h5"%(mc.data_path))
 fl.sort()
 
 keps=[]
@@ -105,7 +105,10 @@ for fi in range(len(fl)):
                 slons.append(slon)
                 sun_lons.append(sun_lon)
 
-                if "kepler_cov" in h.keys():
+                # use sampled std if it exists.
+                if "kepler_sample_std" in h.keys():
+                    kep_std.append(h["kepler_sample_std"][()])
+                elif "kepler_cov" in h.keys():
                     kep_std.append(n.sqrt(n.diag(h["kepler_cov"][()])))
                 else:
                     kep_std.append(n.array([0,0,0,0,0,0]))
