@@ -33,6 +33,7 @@ def merge_keps(fnames=[],data_dir="./data"):
     if len(fnames) == 0:
         print("list of kep_collect.h5 files. trying default")
         fnames=glob.glob("%s/2*/*/kep_collect.h5"%(data_dir))
+    fnames.sort()
     ho=h5py.File(fnames[0],"r")
     t0s=ho["t0"][()]
     keps=ho["kepler"][()]
@@ -71,6 +72,10 @@ def merge_keps(fnames=[],data_dir="./data"):
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
 
+#        plt.plot(ho["slon"][()],ho["slat"][()],".",alpha=0.1)
+ #       plt.show()
+#        slat=n.concatenate((slat,ho["slat"][()]))
+ #       slon=n.concatenate((slon,ho["slon"][()]))
         ho.close()
 
 #    dm=dd.energy_dist(keps)
@@ -106,16 +111,16 @@ def merge_keps(fnames=[],data_dir="./data"):
 
 
 if __name__ == "__main__":
-    t0s=merge_stats()
-    print(len(t0s))
-    print(n.min(t0s))
-    print(n.max(t0s))
+#    t0s=merge_stats()
+#    print(len(t0s))
+ #   print(n.min(t0s))
+  #  print(n.max(t0s))
 
-    n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
-    dt_all = n.array(t0s, dtype='datetime64[s]') 
+   # n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
+   # dt_all = n.array(t0s, dtype='datetime64[s]') 
     #dt_all=t0s.astype('datetime64[s]')
-    fig, ax = plt.subplots()
-    ax.hist(dt_all,bins=n_days,label="all")
+  #  fig, ax = plt.subplots()
+  #  ax.hist(dt_all,bins=n_days,label="all")
 #    plt.show()
 
     r=merge_keps()
