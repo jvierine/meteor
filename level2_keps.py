@@ -47,6 +47,7 @@ def merge_keps(fnames=[],data_dir="./data"):
     slat=ho["slat"][()]
     slon=ho["slon"][()]
     sun_lon=ho["sun_lon"][()]
+    msis_std=ho["msis_std"][()]    
 
     ho.close()
 
@@ -70,7 +71,7 @@ def merge_keps(fnames=[],data_dir="./data"):
         slat=n.concatenate((slat,ho["slat"][()]))
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
-
+        msis_std=n.vstack((msis_std,ho["msis_std"][()]))
         ho.close()
 
 #    dm=dd.energy_dist(keps)
@@ -82,26 +83,27 @@ def merge_keps(fnames=[],data_dir="./data"):
     T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
 
     
-
+    gidx = n.where(vels>6)[0]
 
 
     print("found %d orbits"%(keps.shape[0]))
     return({
-        "keps":keps,
-        "q":q,
-        "rcs":rcs,
-        "bc":bc,
-        "h0":h0,
-        "fn":fn,
-        "path_length":path_length,
-        "zenith_angle":zenith_angle,
-        "Tisserand": T,
-        "keps_std": kep_std,
-        "t0":t0s,
-        "vg":vels,
-        "slat":slat,
-        "slon":slon,
-        "sun_lon":sun_lon
+        "keps":keps[gidx,:],
+        "q":q[gidx],
+        "rcs":rcs[gidx],
+        "bc":bc[gidx],
+        "h0":h0[gidx],
+        "fn":fn[gidx],
+        "path_length":path_length[gidx],
+        "zenith_angle":zenith_angle[gidx],
+        "Tisserand": T[gidx],
+        "keps_std": kep_std[gidx],
+        "msis_std": msis_std[gidx],        
+        "t0":t0s[gidx],
+        "vg":vels[gidx],
+        "slat":slat[gidx],
+        "slon":slon[gidx],
+        "sun_lon":sun_lon[gidx]
     })
 
 
@@ -114,11 +116,18 @@ if __name__ == "__main__":
     n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
     dt_all = n.array(t0s, dtype='datetime64[s]') 
     #dt_all=t0s.astype('datetime64[s]')
-    fig, ax = plt.subplots()
-    ax.hist(dt_all,bins=n_days,label="all")
+  #  fig, ax = plt.subplots()
+ #   ax.hist(dt_all,bins=n_days,label="all")
 #    plt.show()
 
     r=merge_keps()
+    import estimate_beta as eb
+    r=eb.pr_lifetime(r)
+    plt.loglog(r["mass"],r["msis_std"][:,6]/(10**r["bc"]),".",alpha=0.1)
+    plt.xlabel("Mass (kg)")
+    plt.ylabel("Ballistic coefficient error std/ballistic coefficient")    
+    plt.show()
+    
     print(n.min(r["t0"]))
     print(n.max(r["t0"]))
 

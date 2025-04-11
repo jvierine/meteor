@@ -112,8 +112,26 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     # Convert lat/lon to HEALPix pixel indices
     pixels = hp.ang2pix(nside, theta, phi)
 
+    spixels = hp.ang2pix(32, theta, phi)
+    shistogram = np.bincount(spixels, minlength=hp.nside2npix(32))
+    data=n.zeros([len(shistogram),360])
+    for i in range(36):
+        print(i)
+        slidx=n.where(n.abs(n.angle(n.exp(1j*n.pi*sun_lon/180)*n.exp(1j*n.pi*i*10/180)))<(6*n.pi/180))[0]
+        # Create a HEALPix map and count occurrences in each pixel
+        shistogram = np.bincount(spixels[slidx], minlength=hp.nside2npix(32))
+        data[:,i]=shistogram
+        ## Create a HEALPix map and count occurrences in each pixel
+        #histogram = np.bincount(pixels, minlength=hp.nside2npix(nside))
+        
+    
+    ho=h5py.File("healdata.h5","w")
+    ho["data"]=data
+    ho.close()
+    
     # Create a HEALPix map and count occurrences in each pixel
     histogram = np.bincount(pixels, minlength=hp.nside2npix(nside))
+    
     
     slon=solar_ecliptic_longitude(tv[0])
 
@@ -153,10 +171,10 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     hp.mollview(histogram, title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
 #$    hp.contour(n_hours, levels=10, colors="white", linewidths=1.5)
 
-    hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
-    hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
-    hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
-    hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+#    hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
+ #   hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
+  #  hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
+    hp.graticule(color="white",alpha=0.2,dpar=30,verbose=True)
     plt.show()
 
     if True:
@@ -426,4 +444,4 @@ import estimate_beta as eb
 r=eb.pr_lifetime(r)
 #r["mass"][r["mass"]>1e-6]=n.nan
 
-radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=64)
+radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=32)
