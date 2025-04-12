@@ -73,6 +73,10 @@ def merge_keps(fnames=[],data_dir="./data"):
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
 
+        if False:
+            plt.plot(ho["slon"][()],ho["slat"][()],".")
+            plt.show()
+
         msis_std=n.vstack((msis_std,ho["msis_std"][()]))
 
         ho.close()
@@ -105,7 +109,7 @@ def merge_keps(fnames=[],data_dir="./data"):
         "t0":t0s[gidx],
         "vg":vels[gidx],
         "slat":slat[gidx],
-        "slon":slon[gidx],
+        "slon":180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi,
         "sun_lon":sun_lon[gidx]
     })
 
