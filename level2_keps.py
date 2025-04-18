@@ -72,7 +72,17 @@ def merge_keps(fnames=[],data_dir="./data"):
         slat=n.concatenate((slat,ho["slat"][()]))
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
+<<<<<<< HEAD
         msis_std=n.vstack((msis_std,ho["msis_std"][()]))
+=======
+
+        if False:
+            plt.plot(ho["slon"][()],ho["slat"][()],".")
+            plt.show()
+
+        msis_std=n.vstack((msis_std,ho["msis_std"][()]))
+
+>>>>>>> d57ef6f50a9648e491d1167d500c9dc8f501ced6
         ho.close()
 
 #    dm=dd.energy_dist(keps)
@@ -104,7 +114,7 @@ def merge_keps(fnames=[],data_dir="./data"):
         "t0":t0s[gidx],
         "vg":vels[gidx],
         "slat":slat[gidx],
-        "slon":slon[gidx],
+        "slon":180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi,
         "sun_lon":sun_lon[gidx]
     })
 
