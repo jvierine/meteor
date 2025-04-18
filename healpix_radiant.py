@@ -168,7 +168,25 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         #    plt.colorbar()
         plt.show()
 
-    hp.mollview(histogram, title=r"Radiant flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+
+    do_mean_inc=True
+    if do_mean_inc:
+        mean_inc=n.zeros(len(histogram))
+
+        for i in range(len(pixels)):
+            mean_inc[pixels[i]]+=inc[i]
+        mean_inc=mean_inc/histogram
+        mean_inc[histogram<5]=n.nan
+
+        hp.mollview(mean_inc, title=r"Inclination", unit=r"deg",cmap="turbo",flip="geo",norm="linear",min=0,max=180,rot=(-90,0,0))
+        hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
+        hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
+        hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
+
+    hp.mollview(histogram, title=r"Flux", unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
 #$    hp.contour(n_hours, levels=10, colors="white", linewidths=1.5)
 
 #    hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
@@ -179,7 +197,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 
     if True:
         n_hours[n_hours<500]=n.nan
-        hp.mollview(histogram/n_hours, title=r"Radiant flux", unit="Counts/pixel/hour",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0),max=0.1)
+        hp.mollview(histogram/n_hours, title=r"Flux", unit="Counts/pixel/hour",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0),max=0.1)
 #        hp.projtext(180., 0., '180° (anti-helion)', lonlat=True,color="white")
  #       hp.projtext(0., 0., '0° (helion)', lonlat=True,color="white")
   #      hp.projtext(-90., 0., '-90° (apex)', lonlat=True,color="white")
@@ -283,7 +301,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 #    histogram[histogram<5]=1
     # Plot the histogram as a HEALPix map
     if True:
-        hp.mollview(histogram, title=r"Radiant flux", unit="Counts",cmap="turbo",flip="geo",norm="linear",rot=(-90,0,0))
+        hp.mollview(histogram, title=r"Flux", unit="Counts",cmap="turbo",flip="geo",norm="linear",rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -301,7 +319,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         #    plt.colorbar()
         plt.show()
         
-        hp.mollview(histogram/mean_vel**3, title=r"Debiased radiant flux", unit=r"Counts/$\overline{v}_g^3$",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
+        hp.mollview(histogram/mean_vel**3, title=r"Debiased flux", unit=r"Counts/$\overline{v}_g^3$",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -444,4 +462,4 @@ import estimate_beta as eb
 r=eb.pr_lifetime(r)
 #r["mass"][r["mass"]>1e-6]=n.nan
 
-radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=32)
+radiant_dist(r["slat"],r["slon"],r,r["t0"],title="MAARSY",savefig=False,nside=64)

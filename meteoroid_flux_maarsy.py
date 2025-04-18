@@ -18,8 +18,8 @@ import matplotlib.patches as mpatches
 from astropy import units as u
 import matplotlib as mpl
 import argparse
-
-import colors
+import dasst.plot.colors as colors
+#import colors
 
 mpl.rcParams["figure.titlesize"] = 20
 mpl.rcParams["axes.titlesize"] = 16
