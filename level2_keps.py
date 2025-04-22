@@ -92,6 +92,7 @@ def merge_keps(fnames=[],data_dir="./data"):
     
     gidx = n.where(vels>6)[0]
 
+#    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
 
     print("found %d orbits"%(keps.shape[0]))
     return({
@@ -113,20 +114,41 @@ def merge_keps(fnames=[],data_dir="./data"):
         "sun_lon":sun_lon[gidx]
     })
 
+def obs_modes():
+    t0s=merge_stats()
+    t0s=n.sort(t0s)
+    ndays=int((n.max(t0s)-n.min(t0s))/3600/24)
+    t00=n.min(t0s)
+    S=n.zeros([ndays,99])
+    for i in range(ndays):
+        print(i)
+        idx=n.where( (t0s > t00+i*24*3600) & (t0s < t00+(i+1)*24*3600))[0]
+        h,hb=n.histogram(n.diff(t0s[idx]),bins=n.linspace(0,100,num=100))
+        S[i,:]=h
+    plt.pcolormesh(S.T,vmin=0,vmax=100)
+    plt.show()
+#        plt.show()
 
 if __name__ == "__main__":
-#    t0s=merge_stats()
+#    obs_modes()
+    t0s=merge_stats()
+    #t0s=n.sort(t0s)
+    #plt.hist(n.diff(t0s),bins=n.linspace(0,1800,num=1800))
+    #plt.show()
 #    print(len(t0s))
  #   print(n.min(t0s))
   #  print(n.max(t0s))
 
-   # n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
+    n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
    # dt_all = n.array(t0s, dtype='datetime64[s]') 
-    #dt_all=t0s.astype('datetime64[s]')
-  #  fig, ax = plt.subplots()
+    dt_all=t0s.astype('datetime64[s]')
+    fig, ax = plt.subplots()
 
-  #  ax.hist(dt_all,bins=n_days,label="all")
-
+    cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
+    axc=ax.twinx()
+    #axc.spines[["top","left"]].set_visible(False)
+    axc.plot(be[0:(len(be)-1)],n.cumsum(cnt),color="C0")
+    axc.set_ylabel("Cumulative detections")
  #   ax.hist(dt_all,bins=n_days,label="all")
 
 #    plt.show()
@@ -134,20 +156,21 @@ if __name__ == "__main__":
     r=merge_keps()
     import estimate_beta as eb
     r=eb.pr_lifetime(r)
-    plt.loglog(r["mass"],r["msis_std"][:,6]/(10**r["bc"]),".",alpha=0.1)
-    plt.xlabel("Mass (kg)")
-    plt.ylabel("Ballistic coefficient error std/ballistic coefficient")    
-    plt.show()
     
     print(n.min(r["t0"]))
     print(n.max(r["t0"]))
 
     dt_good = n.array(r["t0"], dtype='datetime64[s]') 
-    ax.hist(dt_good,bins=n_days,label="high quality")
-    ax.spines[['top', 'right']].set_visible(False)
+    cnt2,be2,ot2=ax.hist(dt_good,bins=n_days,label="high quality",color="C1")
+    axc.plot(be2[0:(len(be2)-1)],n.cumsum(cnt2),color="C1")
+
+   # ax.spines[['top', 'right']].set_visible(False)
     ax.set_xlabel("Date")
     ax.set_ylabel("Detections per day")
-    ax.legend()
+    ax.set_title("%d meteors"%(len(r["t0"])))
+    ax.legend(loc="upper left")
+
+
     plt.show()
     print("found %d meteor orbits in catalogue"%(r["keps"].shape[0]))
     

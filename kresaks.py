@@ -29,13 +29,20 @@ efun=sint.interp1d(elongs,v_e)
 
 plt.subplot(121)
 isidx=n.where( (keps[:,1]-2*keps_std[:,1])>1 )[0]
-isidx2=n.where( keps[:,1]>1 )[0]
+gidx=n.where( keps_std[:,1]<0.01 )[0]
+
+#isidx2=n.where( keps[:,1]>1 )[0]
 print(len(isidx))
 #isidx=n.where( (keps[:,1] > 1) & (keps_std[:,1]<0.1) )[0]
 #bidx=n.where( (keps[:,1]+2*keps_std[:,1])<1 )[0]
-bidx=n.where( keps[:,1]<1 )[0] 
-plt.scatter(vg,elong,s=2,color="green",alpha=0.1)
-plt.scatter(vg[isidx2],elong[isidx2],s=2,color="red",alpha=0.1)
+#bidx=n.where( keps[:,1]<1 )[0] 
+plt.hist(keps[:,1],bins=n.linspace(0,1.5,num=100),density=True,histtype='step', edgecolor='C0',label="all")
+plt.hist(keps[gidx,1],bins=n.linspace(0,1.5,num=100),density=True,histtype='step', edgecolor='C1',label=r"$\sigma_e < 0.01$")
+plt.title(r"%d interstellar candidates"%(46))
+plt.xlabel("Eccentricity")
+plt.legend()
+#plt.scatter(vg,elong,s=2,color="green",alpha=0.1)
+#plt.scatter(vg[isidx],elong[isidx],s=2,color="red",alpha=0.1)
 #plt.scatter(vg,elong,s=2,color="green",alpha=0.5)
 plt.subplot(122)
 #plt.scatter(vg[bidx],elong[bidx],s=2,color="green",alpha=0.05)
@@ -44,11 +51,15 @@ plt.subplot(122)
 #plt.plot(v_e,elongs,color="black")
 
 #plt.subplot(122)
-H,x,y=n.histogram2d(keps[:,4],keps[:,1],bins=200)
-
-plt.pcolormesh(x,y,H.T)
-plt.plot(keps[isidx,4],keps[isidx,1],".",color="white",alpha=1)
-plt.ylim([0,4])
+H,x,y=n.histogram2d(vg,elong,bins=200)
+plt.pcolormesh(x,y,H.T,cmap="turbo")
+plt.xlim([8,75])
+plt.ylim([0,180])
+plt.xlabel("Geocentric velocity (km/s)")
+plt.ylabel("Elongation from apex (deg)")
+plt.tight_layout()
+#plt.plot(keps[isidx,4],keps[isidx,1],".",color="white",alpha=1)
+#plt.ylim([0,4])
 plt.show()
 
 

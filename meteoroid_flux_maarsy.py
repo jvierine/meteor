@@ -18,8 +18,8 @@ import matplotlib.patches as mpatches
 from astropy import units as u
 import matplotlib as mpl
 import argparse
-
-import colors
+import dasst.plot.colors as colors
+#import colors
 
 mpl.rcParams["figure.titlesize"] = 20
 mpl.rcParams["axes.titlesize"] = 16
@@ -411,15 +411,15 @@ if __name__ == "__main__":
     print(mflux)
     ax.plot(10**(0.5*(mmass[0:(len(mmass)-1)]+mmass[1:(len(mmass))])),n.cumsum(mflux),label="<50% error",color="C0")
     ax2=ax.twinx()    
-    ax2.plot(10**(0.5*(mmass[0:(len(mmass)-1)]+mmass[1:(len(mmass))])),mflux,color="C0",alpha=0.5,ls="--")    
+    ax2.plot(10**(0.5*(mmass[0:(len(mmass)-1)]+mmass[1:(len(mmass))])),mflux/n.max(mflux),color="C0",alpha=0.5,ls="--")    
 
 
     ax.plot(10**(0.5*(mmass2[0:(len(mmass2)-1)]+mmass2[1:(len(mmass2))])),n.cumsum(mflux2),label=r"<10% error",color="C1")
-    ax2.plot(10**(0.5*(mmass2[0:(len(mmass2)-1)]+mmass2[1:(len(mmass2))])),mflux2,color="C1",alpha=0.5,ls="--")    
+    ax2.plot(10**(0.5*(mmass2[0:(len(mmass2)-1)]+mmass2[1:(len(mmass2))])),mflux2/n.max(mflux2),color="C1",alpha=0.5,ls="--")    
     ax.plot(10**(0.5*(mmass3[0:(len(mmass3)-1)]+mmass3[1:(len(mmass3))])),n.cumsum(mflux3),label=r"<5% error",color="C2")
-    ax2.plot(10**(0.5*(mmass3[0:(len(mmass3)-1)]+mmass3[1:(len(mmass3))])),mflux3,color="C2",alpha=0.5,ls="--")
-    ax2.set_yticks([])
-#    ax2.set_ylabel("Counts")
+    ax2.plot(10**(0.5*(mmass3[0:(len(mmass3)-1)]+mmass3[1:(len(mmass3))])),mflux3/n.max(mflux3),color="C2",alpha=0.5,ls="--")
+#    ax2.set_yticks([])
+    ax2.set_ylabel("Normalized density")
 #    ax.set_ylim([0,1.1*n.max(mflux)])
     ax.legend()
 #        ax.loglog(gmass, gcflux, c=cset.teal)
@@ -434,7 +434,7 @@ if __name__ == "__main__":
 
 
     ax.set_xlabel("Mass [kg]")
-    ax.set_ylabel("MAARSY detections")
+    ax.set_ylabel("Cumulative sum of\n MAARSY detections")
     ax.set_xlim([1e-14,1e11])
 #    ax.set_xlim((10**loglims[0], 10**loglims[1]))
  #   ax.set_xticks(
