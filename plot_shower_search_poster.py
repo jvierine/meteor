@@ -33,17 +33,23 @@ if False:
 
 plt.subplot(111)
 MFm=n.max(MF,axis=(0,1,3))
-#MFmed=n.mean(MF,axis=(0,1,3))
+#MFmed=n.median(MF,axis=(0,1,3))
 #peakc=n.copy(MFm)
 #for i in range(peakc.shape[0]):
  #   for j in range(peakc.shape[1]):
-  #      peakc[i,j]=MF
+        
+  #      this=MF[:,:,i,:,j]
+   #     peakc[i,j]=n.max(this)/(n.std(this[this != 0])+1)
+#        plt.pcolormesh(n.max(MF[:,:,i,:,j],axis=2))
+ #       plt.colorbar()
+  #      plt.show()
 
 cmap="viridis"
 plt.pcolormesh(pars[4],pars[2],n.log10(MFm+1),cmap=cmap)
+#plt.pcolormesh(pars[4],pars[2],(MFm-MFmed)/(MFmed+1),cmap=cmap,vmax=50)
 names={}
 for i in range(len(s.a)):
-    if ((s.code[i] in names.keys()) and (names[s.code[i]] < 2)) or (s.code[i] not in names.keys()):
+    if ((s.code[i] in names.keys()) and (names[s.code[i]] < 3)) or (s.code[i] not in names.keys()):
         if n.isnan(s.Om[i]) != True and n.isnan(s.inc[i])!= True:
             plt.plot(s.Om[i],s.inc[i],".",color="black",markersize=2)
             txt=plt.text(s.Om[i]+1,s.inc[i]+1,s.code[i],color="white",fontsize=8)
@@ -66,6 +72,7 @@ cb=plt.colorbar()
 cb.set_label(r"Count $\log_{10}$")
 plt.tight_layout()
 plt.show()
+exit(0)
 plt.subplot(222)
 MFm=n.max(MF,axis=(1,2,3))
 
