@@ -3,6 +3,12 @@ import matplotlib.pyplot as plt
 import h5py
 import level2_keps as l2k
 
+hi=h5py.File("interstellar/kresaks.h5","r")
+is_elong=hi["elong"][()]
+is_elong_s=hi["elong_std"][()]
+is_vg=hi["vg"][()]
+is_vg_s=hi["vg_std"][()]
+hi.close()
 r=l2k.merge_keps()
 
 slat=r["slat"]
@@ -30,7 +36,6 @@ efun=sint.interp1d(elongs,v_e)
 plt.subplot(121)
 isidx=n.where( (keps[:,1]-2*keps_std[:,1])>1 )[0]
 gidx=n.where( keps_std[:,1]<0.01 )[0]
-
 #isidx2=n.where( keps[:,1]>1 )[0]
 print(len(isidx))
 #isidx=n.where( (keps[:,1] > 1) & (keps_std[:,1]<0.1) )[0]
@@ -38,7 +43,6 @@ print(len(isidx))
 #bidx=n.where( keps[:,1]<1 )[0] 
 plt.hist(keps[:,1],bins=n.linspace(0,1.5,num=100),density=True,histtype='step', edgecolor='C0',label="all")
 plt.hist(keps[gidx,1],bins=n.linspace(0,1.5,num=100),density=True,histtype='step', edgecolor='C1',label=r"$\sigma_e < 0.01$")
-plt.title(r"%d interstellar candidates"%(46))
 plt.xlabel("Eccentricity")
 plt.legend()
 #plt.scatter(vg,elong,s=2,color="green",alpha=0.1)
@@ -53,6 +57,9 @@ plt.subplot(122)
 #plt.subplot(122)
 H,x,y=n.histogram2d(vg,elong,bins=200)
 plt.pcolormesh(x,y,H.T,cmap="turbo")
+plt.title(r"%d interstellar candidates"%(len(is_elong)))
+plt.errorbar(is_vg/1e3,is_elong,xerr=2*is_vg_s/1e3,yerr=2*is_elong_s,fmt=".",color="red",label="IS candidates",alpha=0.25)
+plt.legend()
 plt.xlim([8,75])
 plt.ylim([0,180])
 plt.xlabel("Geocentric velocity (km/s)")
