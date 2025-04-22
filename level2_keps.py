@@ -72,9 +72,6 @@ def merge_keps(fnames=[],data_dir="./data"):
         slat=n.concatenate((slat,ho["slat"][()]))
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
-<<<<<<< HEAD
-        msis_std=n.vstack((msis_std,ho["msis_std"][()]))
-=======
 
         if False:
             plt.plot(ho["slon"][()],ho["slat"][()],".")
@@ -82,7 +79,6 @@ def merge_keps(fnames=[],data_dir="./data"):
 
         msis_std=n.vstack((msis_std,ho["msis_std"][()]))
 
->>>>>>> d57ef6f50a9648e491d1167d500c9dc8f501ced6
         ho.close()
 
 #    dm=dd.energy_dist(keps)
@@ -96,7 +92,7 @@ def merge_keps(fnames=[],data_dir="./data"):
     
     gidx = n.where(vels>6)[0]
 
-    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
+#    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
 
     print("found %d orbits"%(keps.shape[0]))
     return({
@@ -171,6 +167,7 @@ if __name__ == "__main__":
    # ax.spines[['top', 'right']].set_visible(False)
     ax.set_xlabel("Date")
     ax.set_ylabel("Detections per day")
+    ax.set_title("%d meteors"%(len(r["t0"])))
     ax.legend(loc="upper left")
 
 
