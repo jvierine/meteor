@@ -80,8 +80,11 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     tau=r["tau"]
     mass=r["mass"]
     sun_lon=r["sun_lon"]
+    rcs=r["rcs"]
 
     vgs=vgs[gidx]
+    rcs=rcs[gidx]
+
     tau=tau[gidx]
     mass=mass[gidx]
 #    print(r["keps"].shape)
@@ -168,6 +171,22 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         #    plt.colorbar()
         plt.show()
 
+    do_mean_rcs=True
+    if do_mean_rcs:
+        mean_rcs=n.zeros(len(histogram))
+
+        for i in range(len(pixels)):
+            mean_rcs[pixels[i]]+=rcs[i]
+        mean_rcs=mean_rcs/histogram
+        mean_rcs[histogram<5]=n.nan
+
+        hp.mollview(mean_rcs, title=r"Radar cross-section", unit=r"dBsm",cmap="turbo",flip="astro",norm="linear",min=-37,max=-23,rot=(-90,0,0))
+        hp.projtext(180., 0., '180°', lonlat=True, coord='geo',color="white")
+        hp.projtext(0., 0., '0°', lonlat=True, coord='geo',color="white")
+        hp.projtext(-90., 0., '-90°', lonlat=True, coord='geo',color="white")
+        hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
+        plt.show()
+
 
     do_mean_inc=True
     if do_mean_inc:
@@ -178,7 +197,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_inc=mean_inc/histogram
         mean_inc[histogram<5]=n.nan
 
-        hp.mollview(mean_inc, title=r"Inclination", unit=r"deg",cmap="turbo",flip="geo",norm="linear",min=0,max=180,rot=(-90,0,0))
+        hp.mollview(mean_inc, title=r"Inclination", unit=r"deg",cmap="turbo",flip="astro",norm="linear",min=0,max=180,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -256,7 +275,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_e=mean_e/histogram
         mean_e[histogram<5]=n.nan
 
-        hp.mollview(mean_e, title=r"Eccentricity", unit=r"",cmap="turbo",flip="geo",norm="linear",min=0.0,max=1,rot=(-90,0,0))
+        hp.mollview(mean_e, title=r"Eccentricity", unit=r"",cmap="turbo",flip="astro",norm="linear",min=0.0,max=1,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -273,7 +292,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_tau=mean_tau/histogram
         mean_tau[histogram<5]=n.nan
 
-        hp.mollview(n.log10(mean_tau/3600/24/365), title=r"Poynting-Robertson lifetime", unit=r"$\log_{10}(\mathrm{year})$",cmap="turbo",flip="geo",norm="linear",min=3,max=6,rot=(-90,0,0))
+        hp.mollview(n.log10(mean_tau/3600/24/365), title=r"Poynting-Robertson lifetime", unit=r"$\log_{10}(\mathrm{year})$",cmap="turbo",flip="astro",norm="linear",min=3,max=6,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -290,7 +309,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         mean_vel=mean_vel/histogram
         mean_vel[histogram<5]=n.nan
 
-        hp.mollview(mean_vel, title=r"Geocentric velocity", unit="km/s",cmap="turbo",flip="geo",norm="linear",min=20,max=70,rot=(-90,0,0))
+        hp.mollview(mean_vel, title=r"Geocentric velocity", unit="km/s",cmap="turbo",flip="astro",norm="linear",min=20,max=70,rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -301,7 +320,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 #    histogram[histogram<5]=1
     # Plot the histogram as a HEALPix map
     if True:
-        hp.mollview(histogram, title=r"Flux", unit="Counts",cmap="turbo",flip="geo",norm="linear",rot=(-90,0,0))
+        hp.mollview(histogram, title=r"Flux", unit="Counts",cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
         hp.projtext(90., 0., '180°', lonlat=True, coord='geo',color="white")
         hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
         hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
@@ -330,7 +349,7 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 
 
 
-#    hp.newvisufunc.projview(histogram, title=r"$\lambda_{\mathrm{sun}}=%1.1f^{\circ}$ %s"%(slon,title), unit="Counts",cmap="turbo",flip="geo",norm="linear",projection_type="aitoff")
+#    hp.newvisufunc.projview(histogram, title=r"$\lambda_{\mathrm{sun}}=%1.1f^{\circ}$ %s"%(slon,title), unit="Counts",cmap="turbo",flip="astro",norm="linear",projection_type="aitoff")
     #hp.projtext(-90., 0., '0°', lonlat=True, coord='geo',color="white")
     #hp.projtext(0., 0., '270°', lonlat=True, coord='geo',color="white")
     #hp.projtext(90., 0., '90°', lonlat=True, coord='geo',color="white")
