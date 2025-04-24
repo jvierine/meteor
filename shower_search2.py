@@ -8,13 +8,13 @@ import scipy.constants as c
 
 # 1/a e i om Om 
 keplim = [
-    [0,2], # 1/a
+    [0,1.05], # 1/a
     [0,1.05], # e
     [0,180], # inc
     [0,360], # omega
     [0,360]  # Omega
 ]
-N = [40, 20, 180, 45, 360]
+N = [30, 15, 90, 40, 360]
 #N = [100, 60, 90, 90, 180]
 
 pars = []
@@ -34,7 +34,7 @@ print(MF.shape)
 # get level 2 data with keplerians and other info
 r=l2k.merge_keps()
 keps=r["keps"]
-keps[:,0]=1/(keps[:,0]/c.au)
+#keps[:,0]=1/(keps[:,0]/c.au)
 
 import time
 t0=time.time()
@@ -68,11 +68,14 @@ for Oi in range(N[4]):
             keps4=keps3[idx,:]
             
             for qi in range(N[0]):
-                #q2=keps4[:,0]*(1-keps4[:,1])/c.au
+                q2=keps4[:,0]*(1-keps4[:,1])/c.au
                 #a2=keps4[:,0]
 
-                center_a = 0.5*(pars[0][qi]+pars[0][qi+1])
-                idx=n.where( n.abs(keps4[:,0] - center_a) < dkep[0] )[0]
+#                center_a = 0.5*(pars[0][qi]+pars[0][qi+1])
+                center_q = 0.5*(pars[0][qi]+pars[0][qi+1])
+
+#                idx=n.where( n.abs(keps4[:,0] - center_a) < dkep[0] )[0]
+                idx=n.where( n.abs(q2 - center_q) < dkep[0] )[0]
 
                 if len(idx) == 0:
                     continue
