@@ -30,7 +30,7 @@ if False:
 #MFm=n.max(MF,axis=(0,1,3))
 
 
-
+plt.figure(figsize=(1.2*8,1.2*4.5))
 plt.subplot(111)
 MFm=n.max(MF,axis=(0,1,3))
 #MFmed=n.median(MF,axis=(0,1,3))
@@ -52,7 +52,7 @@ for i in range(len(s.a)):
     if ((s.code[i] in names.keys()) and (names[s.code[i]] < 3)) or (s.code[i] not in names.keys()):
         if n.isnan(s.Om[i]) != True and n.isnan(s.inc[i])!= True:
             plt.plot(s.Om[i],s.inc[i],".",color="black",markersize=2)
-            txt=plt.text(s.Om[i]+1,s.inc[i]+1,s.code[i],color="white",fontsize=8)
+            txt=plt.text(s.Om[i]+1,s.inc[i]+1,s.code[i],color="white",fontsize=5)
             # Add a black outline
             txt.set_path_effects([
                 path_effects.Stroke(linewidth=3, foreground='black'),
@@ -72,39 +72,102 @@ cb=plt.colorbar()
 cb.set_label(r"Count $\log_{10}$")
 plt.tight_layout()
 plt.show()
-exit(0)
-plt.subplot(222)
+
+plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.subplot(111)
+
+#exit(0)
+#plt.subplot(222)
 MFm=n.max(MF,axis=(1,2,3))
 
 plt.pcolormesh(pars[4],pars[0],n.log10(MFm+1),cmap=cmap)
-names=[]
-for i in range(len(s.a)):
-    if s.code[i] not in names:
-        plt.plot(s.Om[i],1/n.abs(s.a[i]),".",color="black")
-        plt.text(s.Om[i],1/n.abs(s.a[i]),s.code[i])
-        names.append(s.code[i])
-plt.xlabel("Node")
-plt.ylabel("1/a")
-plt.colorbar()
-#plt.show()
 
-plt.subplot(223)
+names={}
+for i in range(len(s.a)):
+    if ((s.code[i] in names.keys()) and (names[s.code[i]] < 3)) or (s.code[i] not in names.keys()):
+        if n.isnan(s.Om[i]) != True and n.isnan(s.inc[i])!= True:
+            plt.plot(s.Om[i],n.abs(s.q[i]),".",color="black",markersize=2)
+            txt=plt.text(s.Om[i],n.abs(s.q[i]),s.code[i],color="white",fontsize=5)
+            # Add a black outline
+            txt.set_path_effects([
+                path_effects.Stroke(linewidth=3, foreground='black'),
+                path_effects.Normal()
+            ])
+            if s.code[i] not in names.keys():
+                names[s.code[i]]=1
+            else:
+                names[s.code[i]]+=1
+    #            names[s.code[i]]=
+    #            names.append(s.code[i])
+
+#names=[]
+#for i in range(len(s.a)):
+#    if s.code[i] not in names:
+ #       plt.plot(s.Om[i],1/n.abs(s.a[i]),".",color="black")
+  #      plt.text(s.Om[i],1/n.abs(s.a[i]),s.code[i])
+   #     names.append(s.code[i])
+plt.xlabel("Node (deg)")
+plt.ylabel("Perihelion distance (AU)")
+plt.colorbar()
+plt.show()
+
+
+plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.subplot(111)
 MFm=n.max(MF,axis=(0,3,4))
 plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1),cmap=cmap)
+
+
+names={}
 for i in range(len(s.a)):
-    plt.plot(s.inc[i],s.e[i],".",color="black")
-    plt.text(s.inc[i],s.e[i],s.code[i])    
+    if ((s.code[i] in names.keys()) and (names[s.code[i]] < 3)) or (s.code[i] not in names.keys()):
+        if n.isnan(s.inc[i]) != True and n.isnan(s.inc[i])!= True:
+            plt.plot(s.inc[i],s.e[i],".",color="black",markersize=2)
+            txt=plt.text(s.inc[i],s.e[i],s.code[i],color="white",fontsize=5)
+            # Add a black outline
+            txt.set_path_effects([
+                path_effects.Stroke(linewidth=3, foreground='black'),
+                path_effects.Normal()
+            ])
+            if s.code[i] not in names.keys():
+                names[s.code[i]]=1
+            else:
+                names[s.code[i]]+=1
+    #            names[s.code[i]]=
+    #            names.append(s.code[i])
+
+#for i in range(len(s.a)):
+ #   plt.plot(s.inc[i],s.e[i],".",color="black")
+  #  plt.text(s.inc[i],s.e[i],s.code[i])    
 
 plt.xlabel("i")
 plt.ylabel("e")
 plt.colorbar()
+plt.show()
 
-plt.subplot(224)
+plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.subplot(111)
+
+#plt.subplot(224)
 MFm=n.max(MF,axis=(0,1,4))
 plt.pcolormesh(pars[3],pars[2],n.log10(MFm+1),cmap=cmap)
+names={}
 for i in range(len(s.a)):
-    plt.plot(s.om[i],s.inc[i],".",color="black")
-    plt.text(s.om[i],s.inc[i],s.code[i])    
+    if ((s.code[i] in names.keys()) and (names[s.code[i]] < 3)) or (s.code[i] not in names.keys()):
+        if n.isnan(s.om[i]) != True and n.isnan(s.inc[i])!= True:
+            plt.plot(s.om[i],s.inc[i],".",color="black",markersize=2)
+            txt=plt.text(s.om[i],s.inc[i],s.code[i],color="white",fontsize=5)
+            # Add a black outline
+            txt.set_path_effects([
+                path_effects.Stroke(linewidth=3, foreground='black'),
+                path_effects.Normal()
+            ])
+            if s.code[i] not in names.keys():
+                names[s.code[i]]=1
+            else:
+                names[s.code[i]]+=1
+    #            names[s.code[i]]=
+    #            names.append(s.code[i])
 
 plt.xlabel("aop")
 plt.ylabel("i")

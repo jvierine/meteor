@@ -8,7 +8,7 @@ import scipy.constants as c
 
 # 1/a e i om Om 
 keplim = [
-    [0,1.05], # 1/a
+    [0,1.05], # q
     [0,1.05], # e
     [0,180], # inc
     [0,360], # omega
