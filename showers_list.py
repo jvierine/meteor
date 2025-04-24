@@ -55,7 +55,7 @@ class iau_showers:
 #            print(p[25])
  #           print(p[25].find("Brown"))
  
-            if p[25].find("Brown") > 0:# or p[25].find("Jenniskens") > 0:
+            if True:#p[25].find("Brown") > 0 or p[25].find("Jenniskens") > 0:
  #               print("%s %s a %s q %s e %s om %s Om %s inc %s"%(p[3],p[4],p[13],p[14],p[15],p[16],p[17],p[18]))
                 if p[4] not in name:
                     name.append(p[4].strip("\""))

@@ -142,9 +142,9 @@ if __name__ == "__main__":
     n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
    # dt_all = n.array(t0s, dtype='datetime64[s]') 
     dt_all=t0s.astype('datetime64[s]')
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(8,4.5))
 
-    cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
+    cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all (total=%d)"%(len(t0s)),color="C0")
     axc=ax.twinx()
     #axc.spines[["top","left"]].set_visible(False)
     axc.plot(be[0:(len(be)-1)],n.cumsum(cnt),color="C0")
@@ -161,13 +161,13 @@ if __name__ == "__main__":
     print(n.max(r["t0"]))
 
     dt_good = n.array(r["t0"], dtype='datetime64[s]') 
-    cnt2,be2,ot2=ax.hist(dt_good,bins=n_days,label="high quality",color="C1")
+    cnt2,be2,ot2=ax.hist(dt_good,bins=n_days,label="high quality (total=%d)"%(len(r["t0"])),color="C1")
     axc.plot(be2[0:(len(be2)-1)],n.cumsum(cnt2),color="C1")
 
    # ax.spines[['top', 'right']].set_visible(False)
     ax.set_xlabel("Date")
     ax.set_ylabel("Detections per day")
-    ax.set_title("%d meteors"%(len(r["t0"])))
+#    ax.set_title("%d meteors"%(len(r["t0"])))
     ax.legend(loc="upper left")
 
 
