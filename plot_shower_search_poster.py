@@ -30,7 +30,7 @@ if False:
 #MFm=n.max(MF,axis=(0,1,3))
 
 
-plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.figure(figsize=(2*6.4*1.414,2*6.4))
 plt.subplot(111)
 MFm=n.max(MF,axis=(0,1,3))
 #MFmed=n.median(MF,axis=(0,1,3))
@@ -65,15 +65,17 @@ for i in range(len(s.a)):
     #            names[s.code[i]]=
     #            names.append(s.code[i])
 
-plt.title("%d established showers"%(len(names.keys())))
+#plt.title("%d established showers"%(len(names.keys())))
 plt.xlabel("Longitude of the ascending node (deg)")
 plt.ylabel("Inclination (deg)")
-cb=plt.colorbar()
-cb.set_label(r"Count $\log_{10}$")
+plt.title("MAARSY meteoroid distribution")
+#cb=plt.colorbar()
+#cb.set_label(r"Count ($\log_{10}$)")
 plt.tight_layout()
+plt.savefig("density0.png",dpi=300)
 plt.show()
 
-plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.figure(figsize=(2*6.4*1.414,2*6.4))#plt.figure(figsize=(1.2*8,1.2*4.5))
 plt.subplot(111)
 
 #exit(0)
@@ -108,11 +110,15 @@ for i in range(len(s.a)):
    #     names.append(s.code[i])
 plt.xlabel("Node (deg)")
 plt.ylabel("Perihelion distance (AU)")
-plt.colorbar()
+plt.title("MAARSY meteoroid distribution")
+#cb=plt.colorbar()
+#cb.set_label(r"Count ($\log_{10}$)")
+plt.tight_layout()
+plt.savefig("density1.png",dpi=300)
 plt.show()
 
 
-plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.figure(figsize=(2*6.4*1.414,2*6.4))
 plt.subplot(111)
 MFm=n.max(MF,axis=(0,3,4))
 plt.pcolormesh(pars[2],pars[1],n.log10(MFm+1),cmap=cmap)
@@ -140,12 +146,16 @@ for i in range(len(s.a)):
  #   plt.plot(s.inc[i],s.e[i],".",color="black")
   #  plt.text(s.inc[i],s.e[i],s.code[i])    
 
-plt.xlabel("i")
-plt.ylabel("e")
-plt.colorbar()
+plt.xlabel("Inclination (deg)")
+plt.ylabel("Eccentricity")
+plt.title("MAARSY meteoroid distribution")
+#cb=plt.colorbar()
+#cb.set_label(r"Count ($\log_{10}$)")
+plt.tight_layout()
+plt.savefig("density2.png",dpi=300)
 plt.show()
 
-plt.figure(figsize=(1.2*8,1.2*4.5))
+plt.figure(figsize=(2*6.4*1.414,2*6.4))
 plt.subplot(111)
 
 #plt.subplot(224)
@@ -169,8 +179,13 @@ for i in range(len(s.a)):
     #            names[s.code[i]]=
     #            names.append(s.code[i])
 
-plt.xlabel("aop")
-plt.ylabel("i")
-plt.colorbar()
+plt.xlabel("Argument of periapsis (deg)")
+plt.ylabel("Inclination (deg)")
+plt.title("MAARSY meteoroid distribution")
+#cb=plt.colorbar()
+#cb.set_label(r"Count ($\log_{10}$)")
+plt.tight_layout()
+plt.savefig("density3.png",dpi=300)
+
 
 plt.show()
