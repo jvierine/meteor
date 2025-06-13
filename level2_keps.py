@@ -95,6 +95,9 @@ def merge_keps(fnames=[],data_dir="./data"):
 #    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
 
     print("found %d orbits"%(keps.shape[0]))
+    lons=180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi
+    lons=(-(lons+90))-90
+    
     return({
         "keps":keps[gidx,:],
         "q":q[gidx],
@@ -110,7 +113,7 @@ def merge_keps(fnames=[],data_dir="./data"):
         "t0":t0s[gidx],
         "vg":vels[gidx],
         "slat":slat[gidx],
-        "slon":180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi,
+        "slon":lons,
         "sun_lon":sun_lon[gidx]
     })
 
