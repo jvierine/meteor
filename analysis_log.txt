@@ -2,4 +2,4 @@
 - redoing orbit det on everything to store epoch for hill sphere exit, 2016 done, 2017 ongoing
 - analyzing 2024 on avaruus done up to 06
 
-- Bad fits found in 201605 201606 (meso021 mode used instead of meso017!!!)
+- Bad fits found in 201605 201606 201607 (meso021 mode used instead of meso017!!!)

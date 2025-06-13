@@ -37,6 +37,10 @@ def get_sun_lon(t0):
     return(sun_pos.lon.deg)
 
 def get_radiant(kep,t0):
+    slon,slat,vg=get_radiant2(kep,t0)
+    return(slon,slat)
+
+def get_radiant2(kep,t0):
     epoch = Time(t0, scale="utc", format="unix")
     orb.update(a=kep[0],
                e=kep[1],
@@ -49,8 +53,9 @@ def get_radiant(kep,t0):
     aa=dasst.frames.cart_to_sph(-out[3:6,0])
 #    print(aa)
     slon=get_sun_lon(t0)
+    vg=n.linalg.norm(out[3:6,0])
  #   print(slon)
-    return(n.angle(n.exp(1j*aa[0])*n.exp(1j*(n.pi*slon/180 + n.pi))),aa[1])
+    return(n.angle(n.exp(1j*aa[0])*n.exp(1j*(n.pi*slon/180 + n.pi))),aa[1],vg)
 
 
 

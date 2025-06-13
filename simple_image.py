@@ -39,10 +39,9 @@ def image_file(f):
     if "pairs" not in h.keys():
         print("no xc data in file.")
         return
-    if not mc.opts.reanalyze and "anemone_mf" in h.keys():
+    if (mc.opts.reanalyze == False) and ("anemone_mf" in h.keys()):
         print("alreadying analyzed. skipping.")
         return
-
 
     # interferometry setup
     x,y=mc.antenna_pos()

@@ -81,7 +81,7 @@ def collect_keps(data_path):
                     h0=n.max(pos_u)
                     h0s.append(h0)
                     zenith_angles.append(za)
-                    print(za)
+#                    print(za)
      #               dist=n.sqrt(pos_e**2.0+pos_n**2+pos_u**2.0)
                     path_length=n.sqrt((pos_e[-1]-pos_e[0])**2.0+(pos_n[-1]-pos_n[0])**2.0+(pos_u[-1]-pos_u[0])**2.0)
                     path_lengths.append(path_length)
@@ -107,6 +107,7 @@ def collect_keps(data_path):
      #                   os.system("feh -dZ %sbest_fit.png"%(f))
 
         else:
+            print("no kepler %s"%(f))
             pass
     #        print("no kepler")
         h.close()
@@ -146,10 +147,12 @@ def collect_keps(data_path):
 # to be used for population studies
 #
 dirlist=glob.glob("/mnt/data/juha/maarsy/2*/??")
+dirlist.sort()
 print(dirlist)
 
-
+print(len(dirlist))
 
 for i in range(rank,len(dirlist),size):
     data_path=dirlist[i]
+    print(data_path)
     collect_keps(data_path)

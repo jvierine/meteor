@@ -130,6 +130,11 @@ def obs_modes():
 #        plt.show()
 
 if __name__ == "__main__":
+
+    r=merge_keps()
+    plt.plot(r["vg"],r["h0"],".",alpha=0.1)
+    plt.show()
+    
 #    obs_modes()
     t0s=merge_stats()
     #t0s=n.sort(t0s)
