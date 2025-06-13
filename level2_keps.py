@@ -11,6 +11,33 @@ import sys
 #import dynamic_dist as dd
 #import kep2cart
 
+def merge_traj(fnames=[],data_dir="./data"):
+    h0=[]
+    vels=[]
+    
+    if len(fnames) == 0:
+        print("list of collect.h5 files. trying default")
+        fnames=glob.glob("%s/2*/*/collect.h5"%(data_dir))
+        
+    ho=h5py.File(fnames[0],"r")
+    h0=ho["xhats"][()][:,2]
+    vels=ho["vels"][()] 
+    ho.close()
+    
+    #plt.plot(vels,h0,".")
+    #plt.show()
+    
+    for di in range(1,len(fnames)):
+        print(fnames[di])
+        ho=h5py.File(fnames[di],"r")
+        print(len(ho["xhats"][()]))
+        if "xhats" in ho.keys() and (len(ho["xhats"][()]) > 0) and (ho["xhats"][()].shape[1] == 7):
+            h0=n.concatenate((h0,ho["xhats"][()][:,2]))
+            vels=n.concatenate((vels,ho["vels"][()]))
+        ho.close()
+    return({"h0":h0,"vg":vels})
+
+
 def merge_stats(fnames=[],data_dir="./data"):
     if len(fnames) == 0:
         print("list of det_stats.h5 files. trying default")
@@ -26,12 +53,11 @@ def merge_stats(fnames=[],data_dir="./data"):
         ho.close()
     return(t0s)
 
-def merge_keps(fnames=[],data_dir="./data"):
+def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     #s=sl.iau_showers(verbose=True)
     #print(s.showers["GEM"]["keps"])
-
-    if len(fnames) == 0:
-        print("list of kep_collect.h5 files. trying default")
+    print("list of kep_collect.h5 files. trying default")
+    if len(fnames) == 0:        
         fnames=glob.glob("%s/2*/*/kep_collect.h5"%(data_dir))
     fnames.sort()
     ho=h5py.File(fnames[0],"r")
@@ -89,8 +115,9 @@ def merge_keps(fnames=[],data_dir="./data"):
     # Tisserand parameter (Jupiter)
     T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
 
-    
-    gidx = n.where(vels>6)[0]
+
+    # filter low velocities
+    gidx = n.where(vels>min_vel)[0]
 
 #    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
 
@@ -132,12 +159,48 @@ def obs_modes():
     plt.show()
 #        plt.show()
 
-if __name__ == "__main__":
 
-    r=merge_keps()
-    plt.plot(r["vg"],r["h0"],".",alpha=0.1)
+def compare_filters():
+    fnames=glob.glob("/mnt/data/juha/maarsy/2*/*/collect.h5")
+    fnames.sort()
+    r0=merge_traj(fnames=fnames)
+    
+
+    #plt.plot(r0["vg"],r0["h0"],".")
+    #plt.show()
+    
+    fnames=glob.glob("/mnt/data/juha/maarsy/2*/*/kep_collect.h5")
+    r1=merge_keps(fnames=fnames)
+    #plt.plot(r1["vg"],r1["h0"],".")
+    #plt.show()
+
+    plt.title("n_trajectory %d n_orbit %d"%(len(r0["h0"]),len(r1["h0"])))
+    from matplotlib.colors import LogNorm
+    plt.figure(figsize=(6.5/2,5/2))
+   # plt.subplot(211)
+   # plt.title("After trajectory fit (%d)"%(len(r0["h0"])))
+   # plt.hist2d(r0["vg"],r0["h0"]/1e3,bins=[n.linspace(0,80,num=100),n.linspace(70,132,num=100)],norm=LogNorm())
+  #  plt.xlabel("Geocentric velocity (km/s)")
+ #   plt.ylabel("Initial detection height (km)")
+#    plt.subplot(212)
+    #    plt.plot(r0["vg"],r0["h0"],".")
+#    plt.title("After filtering (%d)"%(len(r1["h0"])))
+    plt.hist2d(r1["vg"],r1["h0"]/1e3,bins=[n.linspace(0,80,num=100),n.linspace(70,132,num=100)],norm=LogNorm())
+    cb=plt.colorbar()
+    cb.set_label("Count")
+    plt.ylabel("Initial detection height (km)")    
+    plt.xlabel("Initial velocity (km/s)")
+    #    plt.hist2d(r1["vg"],r1["h0"],bins=100)
+    plt.tight_layout()
+#    plt.subplots_adjust(left=0.01,right=0.99,top=0.99,bottom=0.01)
+    plt.savefig("figs/before_after.png",dpi=300, bbox_inches="tight")
     plt.show()
     
+
+
+if __name__ == "__main__":
+    compare_filters()
+    exit(0)
 #    obs_modes()
     t0s=merge_stats()
     #t0s=n.sort(t0s)
