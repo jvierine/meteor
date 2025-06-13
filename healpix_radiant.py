@@ -50,15 +50,23 @@ def solar_ecliptic_longitude(unix_time):
     return(sun_pos.lon.deg)
 
 def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside=32):
-
-
     ho=h5py.File("data/obs_time.h5","r")
     n_hours=ho["n_eff_hours"][()]
+    n_hours_slon=ho["n_eff_hours_slon"][()]    
     n_real_hours=ho["n_hours"][()]    
     n_hours[n_hours<1]=n.nan
     n_hours_ns=ho["nsides"][()]
     ho.close()
+
+
+#    ho=h5py.File("data/obs_slon.h5","r")
+ #   n_hour_slon=ho["n_hours"][()]
+#    ho["slon_bins"]=hbins
+  #  ho.close()
+
+    
     n_hours=interpolate_healpix(n_hours,nside)
+
 
     if True:
         hp.mollview(n_real_hours,title="Observing time",unit="hours",flip="astro",rot=(-90,0,0))
@@ -67,7 +75,6 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
         hp.projtext(-90., 0., '-90 (apex)°', lonlat=True,color="white")
         hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
         plt.show()
-
     
     # Convert latitude to colatitude (theta) in radians
     inc=r["keps"][:,2]
@@ -91,10 +98,10 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     ainv=1/(r["keps"][gidx,0]/c.au)
     e=r["keps"][gidx,1]
     inc=inc[gidx]
-    
 
-
+    keps=r["keps"][gidx,:]
     
+    # pixel width in degrees
     pixel_deg=180*hp.nside2resol(nside, arcmin = False)/n.pi
     
     tv=tv[gidx]
@@ -139,20 +146,23 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
     slon=solar_ecliptic_longitude(tv[0])
 
     # Plot the histogram as a HEALPix map
-    if False:
+    n_hours_slon2=interpolate_healpix(n_hours_slon,32)                
+    if True:
         spixels = hp.ang2pix(32, theta, phi)
 
         for i in range(360):
 
             slidx=n.where(n.abs(n.angle(n.exp(1j*n.pi*sun_lon/180)*n.exp(1j*n.pi*i/180)))<(2*n.pi/180))[0]
-            print(i)
-            print(len(slidx))
+            
             # Create a HEALPix map and count occurrences in each pixel
             shistogram = np.bincount(spixels[slidx], minlength=hp.nside2npix(32))
-            hp.mollview(shistogram, title=r"MAARSY $%d^{\circ}$"%(i), unit="Counts/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear")
-            hp.projtext(90., 0., '90°', lonlat=True, coord='geo',color="white")
+
+            
+            
+            hp.mollview(shistogram/n_hours_slon2[i,:], title=r"MAARSY $\lambda_{\mathrm{sun}}=%d^{\circ}$"%(i), unit="Counts/hour/%1.2f deg pixel"%(pixel_deg),cmap="turbo",flip="astro",norm="linear",rot=(-90,0,0))
             hp.projtext(0., 0., '0°', lonlat=True, coord='geo',color="white")
-            hp.projtext(-90., 0., '-90° (apex)', lonlat=True, coord='geo',color="white")
+            hp.projtext(270., 0., '270°', lonlat=True, coord='geo',color="white")
+            hp.projtext(180., 0., '180°', lonlat=True, coord='geo',color="white")
             hp.graticule(color="white",alpha=0.2,dpar=10,verbose=True)
             plt.savefig("/tmp/radiant_anim_%03d.png"%(i))
             plt.close()
@@ -359,98 +369,6 @@ def radiant_dist(lats,lons,r,tv,title="Sun centered ecliptic",savefig=True,nside
 
 
 print("merging")
-if False:
-    r=l2k.merge_keps(fnames=["data/2016/02/kep_collect.h5",
-                            "data/2016/03/kep_collect.h5",
-                            "data/2016/04/kep_collect.h5",
-                            "data/2016/06/kep_collect.h5",
-                            "data/2016/07/kep_collect.h5",
-                            "data/2016/07/kep_collect.h5",
-                            "data/2016/08/kep_collect.h5",
-                            "data/2016/09/kep_collect.h5",
-                            "data/2016/10/kep_collect.h5",
-                            "data/2016/11/kep_collect.h5",
-                            "data/2016/12/kep_collect.h5",
-                            "data/2017/01/kep_collect.h5",
-                            "data/2017/02/kep_collect.h5",
-                            "data/2017/03/kep_collect.h5",
-                            "data/2017/04/kep_collect.h5",
-                            "data/2017/05/kep_collect.h5",
-                            "data/2017/06/kep_collect.h5",
-                            "data/2017/07/kep_collect.h5",
-                            "data/2017/08/kep_collect.h5",
-                            "data/2017/09/kep_collect.h5",
-                            "data/2017/10/kep_collect.h5",
-                            "data/2017/11/kep_collect.h5",
-                            "data/2017/12/kep_collect.h5",
-                            "data/2018/01/kep_collect.h5",
-                            "data/2018/02/kep_collect.h5",
-                            "data/2018/03/kep_collect.h5",
-                            "data/2018/04/kep_collect.h5",
-                            "data/2018/05/kep_collect.h5",
-                            "data/2018/09/kep_collect.h5",
-                            "data/2018/10/kep_collect.h5",
-                            "data/2018/11/kep_collect.h5",
-                            "data/2018/12/kep_collect.h5",
-                            "data/2019/01/kep_collect.h5",
-                            "data/2019/02/kep_collect.h5",
-                            "data/2019/03/kep_collect.h5",
-                            "data/2019/04/kep_collect.h5",
-                            "data/2019/05/kep_collect.h5",
-                            "data/2019/06/kep_collect.h5",
-                            "data/2019/07/kep_collect.h5",
-                            "data/2019/09/kep_collect.h5",
-                            "data/2019/10/kep_collect.h5",
-                            "data/2019/11/kep_collect.h5",
-                            "data/2019/12/kep_collect.h5",
-                            "data/2020/01/kep_collect.h5",
-                            "data/2020/03/kep_collect.h5",
-                            "data/2020/04/kep_collect.h5",
-                            "data/2020/05/kep_collect.h5",
-                            "data/2020/06/kep_collect.h5",
-                            "data/2020/07/kep_collect.h5",
-                            "data/2020/08/kep_collect.h5",
-                            "data/2020/09/kep_collect.h5",
-                            "data/2020/10/kep_collect.h5",
-                            "data/2020/11/kep_collect.h5",
-                            "data/2020/12/kep_collect.h5",
-                            "data/2021/01/kep_collect.h5",
-                            "data/2021/02/kep_collect.h5",
-                            "data/2021/03/kep_collect.h5",
-                            "data/2021/04/kep_collect.h5",
-                            "data/2021/05/kep_collect.h5",
-                            "data/2021/06/kep_collect.h5",
-                            "data/2021/07/kep_collect.h5",
-                            "data/2021/08/kep_collect.h5",
-                            "data/2021/09/kep_collect.h5",
-                            "data/2021/10/kep_collect.h5",
-                            "data/2022/11/kep_collect.h5",
-                            "data/2022/12/kep_collect.h5",
-                            "data/2023/01/kep_collect.h5",
-                            "data/2023/02/kep_collect.h5",
-                            "data/2023/03/kep_collect.h5",
-                            "data/2023/04/kep_collect.h5",
-                            "data/2023/05/kep_collect.h5",
-                            "data/2023/06/kep_collect.h5",
-                            "data/2023/07/kep_collect.h5",
-                            "data/2023/08/kep_collect.h5",
-                            "data/2023/09/kep_collect.h5",
-                            "data/2023/10/kep_collect.h5",
-                            "data/2023/11/kep_collect.h5",
-                            "data/2023/12/kep_collect.h5",
-                            "data/2024/01/kep_collect.h5",
-                            "data/2024/02/kep_collect.h5",
-                            "data/2024/03/kep_collect.h5",
-                            "data/2024/04/kep_collect.h5",
-                            "data/2024/05/kep_collect.h5",
-                            "data/2024/06/kep_collect.h5",
-                            "data/2024/07/kep_collect.h5",
-                            "data/2024/08/kep_collect.h5",
-                            "data/2024/09/kep_collect.h5",
-                            "data/2024/10/kep_collect.h5"])
-
-
-
 r=l2k.merge_keps()
 print(len(r["slat"]))
 def lambert(slat,slon,vg):
