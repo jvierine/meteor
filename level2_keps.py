@@ -300,7 +300,7 @@ def obs_stats():
 
     dt_all=t0s.astype('datetime64[s]')
     
-    fig, ax = plt.subplots(figsize=(488/72,3.4))
+    fig, ax = plt.subplots(figsize=(244/72,3.4))
     cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
     ax.set_yscale("log")
     ax.set_ylim([100,100000])
