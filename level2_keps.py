@@ -199,8 +199,8 @@ def compare_filters():
 
 
 if __name__ == "__main__":
-    compare_filters()
-    exit(0)
+    #compare_filters()
+    #exit(0)
 #    obs_modes()
     t0s=merge_stats()
     #t0s=n.sort(t0s)
