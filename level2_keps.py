@@ -6,6 +6,7 @@ import numpy as n
 import os
 import scipy.constants as c
 import sys
+from matplotlib.colors import LogNorm
 #import plot_keps_art as ka
 #import showers_list as sl
 #import dynamic_dist as dd
@@ -37,6 +38,54 @@ def merge_traj(fnames=[],data_dir="./data"):
         ho.close()
     return({"h0":h0,"vg":vels})
 
+def merge_std(fnames=[],data_dir="./data"):
+    h0=[]
+    vels=[]
+    
+    if len(fnames) == 0:
+        print("list of collect.h5 files. trying default")
+        fnames=glob.glob("%s/2*/*/collect.h5"%(data_dir))
+        
+    ho=h5py.File(fnames[0],"r")
+    slat_std=ho["slat_std"][()]
+    slon_std=ho["slon_std"][()]
+    snr=ho["snr"][()]
+    rcs=ho["rcs"][()]
+    vels=ho["vels"][()]    
+    zenith_angle=ho["zenith_angle"][()]
+    
+    print(len(slat_std))
+    print(len(slon_std))
+    print(len(snr))
+    print(len(rcs))
+    ho.close()
+    
+    #plt.plot(vels,h0,".")
+    #plt.show()
+    
+    for di in range(1,len(fnames)):
+        print(fnames[di])
+        ho=h5py.File(fnames[di],"r")
+#        print(len(ho["slon_std"][()]))
+        if "slon_std" in ho.keys() and (len(ho["slon_std"][()]) > 0):
+            slon_std=n.concatenate((slon_std,ho["slon_std"][()]))
+            slat_std=n.concatenate((slat_std,ho["slat_std"][()]))
+            snr=n.concatenate((snr,ho["snr"][()]))
+            rcs=n.concatenate((rcs,ho["rcs"][()]))
+            vels=n.concatenate((vels,ho["vels"][()]))
+            zenith_angle=n.concatenate((zenith_angle,ho["zenith_angle"][()]))
+        ho.close()
+    plt.hist(vels,bins=100)
+    plt.show()
+    gidx = n.where(vels>6)[0]
+    print(len(gidx))
+    return({"slon_std":slon_std[gidx],
+            "slat_std":slat_std[gidx],
+            "snr":snr[gidx],
+            "rcs":rcs[gidx],
+            "zenith_angle":zenith_angle[gidx],
+            "vels":vels[gidx]})
+
 
 def merge_stats(fnames=[],data_dir="./data"):
     if len(fnames) == 0:
@@ -56,7 +105,7 @@ def merge_stats(fnames=[],data_dir="./data"):
 def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     #s=sl.iau_showers(verbose=True)
     #print(s.showers["GEM"]["keps"])
-    print("list of kep_collect.h5 files. trying default")
+#    print("list of kep_collect.h5 files. trying default")
     if len(fnames) == 0:        
         fnames=glob.glob("%s/2*/*/kep_collect.h5"%(data_dir))
     fnames.sort()
@@ -74,10 +123,22 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     slat=ho["slat"][()]
     slon=ho["slon"][()]
     sun_lon=ho["sun_lon"][()]
-    msis_std=ho["msis_std"][()]    
+    msis_std=ho["msis_std"][()]
+
+    pose=ho["pose"][()]
+    posn=ho["posn"][()]
+    posu=ho["posu"][()]
+    slon_std=[]
+    slat_std=[]
+    snr=None
+    if "slon_std" in ho.keys():
+        slon_std=ho["slon_std"][()]
+        slat_std=ho["slat_std"][()]
+        snr=ho["snr"][()]
+        
 
     ho.close()
-
+    
     for di in range(1,len(fnames)):
         print(fnames[di])
         ho=h5py.File(fnames[di],"r")
@@ -99,6 +160,16 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
         slon=n.concatenate((slon,ho["slon"][()]))
         sun_lon=n.concatenate((sun_lon,ho["sun_lon"][()]))
 
+        pose=n.concatenate((pose,ho["pose"][()]))
+        posn=n.concatenate((posn,ho["posn"][()]))
+        posu=n.concatenate((posu,ho["posu"][()]))
+        if "slon_std" in ho.keys():
+            slon_std=n.concatenate((slon_std,ho["slon_std"][()]))
+            slat_std=n.concatenate((slat_std,ho["slat_std"][()]))
+            snr=n.concatenate((snr,ho["snr"][()]))
+#            slon_std=ho["slon_std"][()]
+ #           slat_std=ho["slat_std"][()]        
+
         if False:
             plt.plot(ho["slon"][()],ho["slat"][()],".")
             plt.show()
@@ -107,14 +178,26 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
 
         ho.close()
 
-#    dm=dd.energy_dist(keps)
- #   dE=dm.delta_E(s.showers["GEM"]["keps"])
+        #    dm=dd.energy_dist(keps)
+        #   dE=dm.delta_E(s.showers["GEM"]["keps"])
+    if len(h0)>0:
+        q=keps[:,0]*(1-keps[:,1])/c.au
+        # Tisserand parameter (Jupiter)
+        T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
 
-    q=keps[:,0]*(1-keps[:,1])/c.au
+    else:
+        q=n.array([])
+        T=n.array([])
+        keps=n.zeros([1,6])        
 
-    # Tisserand parameter (Jupiter)
-    T = (5.2/(keps[:,0]/c.au)) + 2.0*n.cos(n.pi*keps[:,2]/180)*n.sqrt( ((keps[:,0]/c.au)/5.2)*(1-keps[:,1]**2.0) )
-
+    # 2024
+    # PHASE_OFFSETS +103.1 -55.4 -51.2 -55.1 -49.1 -57.4 -54.1 -59.1 +3.7 +4.7 +8.2 +6.4 +3.2 +6.3 +10.0 +2.1 
+    # 2016 
+    # PHASE_OFFSETS +103.1 -55.4 -51.2 -55.1 -49.1 -57.4 -54.1 -59.1 -1.8 +4.7 +8.2 +6.4 +3.2 -50.6 +10.0 +2.1
+    # 2017
+    # PHASE_OFFSETS +103.1 -55.4 -51.2 -55.1 -49.1 -57.4 -54.1 -59.1 -1.8 +4.7 +8.2 +6.4 +3.2 -50.6 +10.0 +2.1 
+    # 2019
+    # PHASE_OFFSETS +103.1 -55.4 -51.2 -55.1 -49.1 -57.4 -54.1 -59.1 -1.8 +4.7 +8.2 +6.4 +3.2 -50.6 +10.0 +2.1 
 
     # filter low velocities
     gidx = n.where(vels>min_vel)[0]
@@ -124,8 +207,8 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     print("found %d orbits"%(keps.shape[0]))
     lons=180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi
     lons=(-(lons+90))-90
-    
-    return({
+
+    res={
         "keps":keps[gidx,:],
         "q":q[gidx],
         "rcs":rcs[gidx],
@@ -141,8 +224,20 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
         "vg":vels[gidx],
         "slat":slat[gidx],
         "slon":lons,
+        "pose":pose[gidx],
+        "posn":posn[gidx],
+        "posu":posu[gidx],  
         "sun_lon":sun_lon[gidx]
-    })
+    }
+    if len(slon_std)>0:
+        res["slon_std"]=slon_std[gidx]
+        res["slat_std"]=slat_std[gidx]
+        res["snr"]=snr[gidx]
+
+    return(res)
+    
+
+
 
 def obs_modes():
     t0s=merge_stats()
@@ -192,38 +287,28 @@ def compare_filters():
     plt.xlabel("Initial velocity (km/s)")
     #    plt.hist2d(r1["vg"],r1["h0"],bins=100)
     plt.tight_layout()
-#    plt.subplots_adjust(left=0.01,right=0.99,top=0.99,bottom=0.01)
+    #    plt.subplots_adjust(left=0.01,right=0.99,top=0.99,bottom=0.01)
     plt.savefig("figs/before_after.png",dpi=300, bbox_inches="tight")
     plt.show()
     
 
 
-if __name__ == "__main__":
-    #compare_filters()
-    #exit(0)
-#    obs_modes()
-    t0s=merge_stats()
-    #t0s=n.sort(t0s)
-    #plt.hist(n.diff(t0s),bins=n.linspace(0,1800,num=1800))
-    #plt.show()
-#    print(len(t0s))
- #   print(n.min(t0s))
-  #  print(n.max(t0s))
-
+def obs_stats():
+    fnames=glob.glob("/mnt/data/juha/maarsy/2*/*/det_stats.h5")
+    t0s=merge_stats(fnames=fnames)
     n_days=int(n.ceil((n.max(t0s)-n.min(t0s))/(24*3600)))
-   # dt_all = n.array(t0s, dtype='datetime64[s]') 
-    dt_all=t0s.astype('datetime64[s]')
-    fig, ax = plt.subplots(figsize=(8,4.5))
 
-    cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all (total=%d)"%(len(t0s)),color="C0")
+    dt_all=t0s.astype('datetime64[s]')
+    
+    fig, ax = plt.subplots(figsize=(488/72,3.4))
+    cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
+    ax.set_yscale("log")
+    ax.set_ylim([100,100000])
     axc=ax.twinx()
-    #axc.spines[["top","left"]].set_visible(False)
     axc.plot(be[0:(len(be)-1)],n.cumsum(cnt),color="C0")
     axc.set_ylabel("Cumulative detections")
- #   ax.hist(dt_all,bins=n_days,label="all")
-
-#    plt.show()
-
+    axc.set_yscale("log")
+    axc.set_ylim([100,1e8])    
     r=merge_keps()
     import estimate_beta as eb
     r=eb.pr_lifetime(r)
@@ -232,16 +317,87 @@ if __name__ == "__main__":
     print(n.max(r["t0"]))
 
     dt_good = n.array(r["t0"], dtype='datetime64[s]') 
-    cnt2,be2,ot2=ax.hist(dt_good,bins=n_days,label="high quality (total=%d)"%(len(r["t0"])),color="C1")
+    cnt2,be2,ot2=ax.hist(dt_good,bins=n_days,label="high quality",color="C1")
     axc.plot(be2[0:(len(be2)-1)],n.cumsum(cnt2),color="C1")
+    ax.text(n.datetime64("2022-04-01T00:00:00"),200,"computer failure",rotation=90)
 
    # ax.spines[['top', 'right']].set_visible(False)
     ax.set_xlabel("Date")
     ax.set_ylabel("Detections per day")
 #    ax.set_title("%d meteors"%(len(r["t0"])))
-    ax.legend(loc="upper left")
-
-
+    ax.legend(loc="upper left",frameon=False)
+    fig.autofmt_xdate(rotation=45)
+    plt.savefig("figs/obs_stats.png",dpi=300, bbox_inches="tight")
     plt.show()
     print("found %d meteor orbits in catalogue"%(r["keps"].shape[0]))
+
+
+def monthly_pos():
+    dl=glob.glob("/mnt/data/juha/maarsy/20*/??")
+    print(dl)
+    dl.sort()
+    di=0
+    for d in dl:
+        fl=glob.glob("%s/kep_collect.h5"%(d))
+        print(d)
+        if len(fl)>0:
+            r=merge_keps(fnames=fl)
+            if len(r["pose"])>370:
+                print("plotting")
+                plt.scatter(r["pose"],r["posn"],c=r["rcs"],s=1)
+                plt.grid()
+                
+                plt.colorbar()
+                plt.axis("equal")
+                plt.title(d)
+                plt.xlim([-12e3,12e3])
+                plt.ylim([-12e3,12e3])
+#                plt.show()
+                plt.savefig("figs/scatter-%03d.png"%(di))
+                plt.close()#show()
+                di+=1
+                
+
+
     
+if __name__ == "__main__":
+    obs_stats()
+    exit(0)
+#    monthly_pos()
+    fl=glob.glob("/mnt/data/juha/maarsy/20*/*/std_kep_collect.h5")
+    fl.sort()
+    print(fl)
+    #exit(0)
+    r=merge_keps(fnames=fl)
+    plt.scatter(r["slon_std"],r["slat_std"],c=r["keps_std"][:,3],s=1)
+#    plt.scatter(r["slon_std"],r["slat_std"],c=r[""],s=1)    
+    plt.colorbar()
+    plt.show()
+ #   widx=n.where(r["slat_std"]>25)[0]
+#    for wi in widx:
+  #      print("feh %sbest_fit.png"%(r["fn"][wi].decode("utf-8")))
+   #     os.system("feh %sbest_fit.png"%(r["fn"][wi].decode("utf-8")))
+    
+    plt.scatter(r["vg"],r["slon_std"],c=r["snr"],s=1)
+    plt.colorbar()
+    plt.show()
+    
+    plt.xlabel("Velocity (km/s)")
+    plt.ylabel("Radiant longitude error std (deg)")    
+    plt.show()
+    
+    plt.subplot(121)
+    plt.loglog(r["snr"],r["slon_std"],".",alpha=0.1)
+    plt.xlabel("SNR")
+    plt.ylabel("Radiant longitude error std (deg)")    
+    plt.subplot(122)
+    plt.loglog(r["snr"],r["slat_std"],".",alpha=0.1)
+    plt.xlabel("SNR")
+    plt.ylabel("Radiant latitude error std (deg)")
+    plt.tight_layout()
+    plt.savefig("figs/radiant_error.png",dpi=300, bbox_inches="tight")
+    plt.show()
+    
+    obs_stats()
+#    compare_filters()
+    exit(0)
