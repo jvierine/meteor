@@ -17,22 +17,24 @@ SMALL_SIZE = 9
 MEDIUM_SIZE = 9
 BIGGER_SIZE = 9
 
+
+import matplotlib.font_manager
+matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
+fpaths = matplotlib.font_manager.findSystemFonts()
+
+#for i in fpaths:
+ #   f = matplotlib.font_manager.get_font(i)
+  #  print(f.family_name)
+
+
+plt.rc('font', family="Nimbus Roman")
 plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
 plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
 plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
 plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
-plt.rc('figure', titlesize=BIGGER_SIZE)
-
-import matplotlib.font_manager
-matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
-fpaths = matplotlib.font_manager.findSystemFonts()
-
-for i in fpaths:
-    f = matplotlib.font_manager.get_font(i)
-    print(f.family_name)
-plt.rc('font', family='Nimbus Roman')
+plt.rc('figure', titlesize=BIGGER_SIZE)    
 
 def merge_traj(fnames=[],data_dir="./data"):
     h0=[]
@@ -322,7 +324,7 @@ def obs_stats():
 
     dt_all=t0s.astype('datetime64[s]')
     
-    fig, ax = plt.subplots(figsize=(244/72,3.4))
+    fig, ax = plt.subplots(figsize=(2*244/72,3.4))
     cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
     ax.set_yscale("log")
     ax.set_ylim([100,100000])
