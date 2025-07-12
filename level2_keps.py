@@ -12,6 +12,28 @@ from matplotlib.colors import LogNorm
 #import dynamic_dist as dd
 #import kep2cart
 
+# in points - start with the body text size and play around
+SMALL_SIZE = 9
+MEDIUM_SIZE = 9
+BIGGER_SIZE = 9
+
+plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
+plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
+plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
+plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
+plt.rc('figure', titlesize=BIGGER_SIZE)
+
+import matplotlib.font_manager
+matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
+fpaths = matplotlib.font_manager.findSystemFonts()
+
+for i in fpaths:
+    f = matplotlib.font_manager.get_font(i)
+    print(f.family_name)
+plt.rc('font', family='Nimbus Roman')
+
 def merge_traj(fnames=[],data_dir="./data"):
     h0=[]
     vels=[]
@@ -357,6 +379,8 @@ def monthly_pos():
                 plt.close()#show()
                 di+=1
                 
+
+
     
 if __name__ == "__main__":
     obs_stats()
