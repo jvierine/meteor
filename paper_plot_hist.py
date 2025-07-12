@@ -5,24 +5,49 @@ import matplotlib.pyplot as plt
 #import seaborn as sns
 import matplotlib.gridspec as gridspec
 import matplotlib.colors as mcolors
+
+# in points - start with the body text size and play around
+SMALL_SIZE = 9
+MEDIUM_SIZE = 9
+BIGGER_SIZE = 9
+
+
+import matplotlib.font_manager
+matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
+fpaths = matplotlib.font_manager.findSystemFonts()
+
+#for i in fpaths:
+ #   f = matplotlib.font_manager.get_font(i)
+  #  print(f.family_name)
+
+
+plt.rc('font', family="Nimbus Roman")
+plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
+plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
+plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
+plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
+plt.rc('figure', titlesize=BIGGER_SIZE)    
+
 # Generate some sample data
 r=l2k.merge_keps()
 
 # Create the 2D histogram with marginal histograms
 # kind='hist' specifies that the joint plot should be a 2D histogram
 # and the marginals should be 1D histograms.
-vel_bins=n.arange(5,80)
+vel_bins=n.arange(0,80)
 hgt_bins=n.linspace(70,135,num=70)
 vg = r["vg"]
 h0 = r["h0"]/1e3
 
-fig = plt.figure(figsize=(8, 6))
+fig = plt.figure(figsize=(244/72, 244/72))
 gs = gridspec.GridSpec(2, 1, height_ratios=[1, 2], hspace=0.0)
 ax2 = fig.add_subplot(gs[1])
 # Top 1D histogram (velocity only)
 ax1 = fig.add_subplot(gs[0],sharex=ax2)
 ax1.hist(vg, bins=vel_bins)#, color='skyblue', edgecolor='black')
-ax1.set_ylabel("Count/km")
+ax1.set_ylabel("Count per km/s")
 ax1.tick_params(labelbottom=False, bottom=False)
 #ax1.set_xticks([])  # Hide x-ticks to avoid redundancy
 # Middle (spacer)
@@ -32,11 +57,12 @@ ax1.tick_params(labelbottom=False, bottom=False)
 # Bottom 2D histogram (velocity vs. height)
 
 h = ax2.hist2d(vg, h0, bins=[vel_bins, hgt_bins], cmap='viridis',norm=mcolors.LogNorm())
+ax2.grid(True,linestyle='--', alpha=0.7)
 #fig.colorbar(h[3], ax=ax2, label="Count")
 ax2.set_xlabel("Initial detection velocity (km/s)")
 ax2.set_ylabel("Initial detection height (km)")
 
 plt.tight_layout()
-plt.savefig("figs/phists.png",dpi=300)
+plt.savefig("figs/phists.png",dpi=300,bbox_inches='tight')
 plt.show()
 
