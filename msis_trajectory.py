@@ -1,4 +1,5 @@
 from pymsis import msis
+from pymsis import utils
 import matplotlib
 import maarsy_config as mc
 if not mc.opts.interactive:
@@ -237,7 +238,12 @@ class msis_trajectory:
         set date and precalculate msis
         """
         h=n.linspace(10,200,num=200)
-        data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=-1)
+        
+        try:
+            data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
+        except:
+            utils.download_f107_ap()
+            data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
   #      print(data.shape)
         self.rho=data[0,0,0,:,0]
         self.rhof=interp.interp1d(h*1e3,self.rho)
@@ -485,7 +491,14 @@ class msis_trajectory:
                        rho_m=1000,
                        ):
         h=h5py.File(fname,"r")
-#        print(h.keys())
+        #        print(float(h["t0"][()]))
+        epoch=n.datetime64("1970-01-01T00:00:00Z")
+        time_delta=n.timedelta64(int(1e6*h["t0"][()]),"us")
+        date0=epoch+time_delta
+        print("setting msis time to")
+        print(date0)
+        self.set_date(date0)
+        #        print(h.keys())
         if "pos_e" not in h.keys():
             print("pos_e key not found. ignoring")
             h.close()
@@ -941,8 +954,9 @@ class msis_trajectory:
 
 if __name__ == "__main__":
     mt=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
-    mt.set_date(date0=n.datetime64("2023-09-01T12:00"))
-    if mc.opts.interactive:
+
+    if mc.opts.interactive and False:
+        mt.set_date(date0=n.datetime64("2023-09-01T12:00"))
         tf,pf,uf=mt.forward_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=0.5, plot=False)
         tr,pr,ur=mt.reverse_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=1.0,plot=False)
         plt.plot(tf,uf)
