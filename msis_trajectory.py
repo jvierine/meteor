@@ -207,6 +207,8 @@ class msis_trajectory:
         self.obs_alt=obs_alt        
         self.version=1.0
 
+        self.set_date(date0=n.datetime64("2023-09-01T12:00"))       
+
 #        self.p_0=jcoord.geodetic2ecef(obs_lat,obs_lon,95e3)
         
         # compute coefficients for fast polynomial conversion from ECEF to height
@@ -218,16 +220,30 @@ class msis_trajectory:
                                             self.obs_alt,
                                             dx=100e3)        
 
-        self.msisfile="msis_density-%1.1f-%1.1f.h5"%(self.obs_lat,self.obs_lon)
+#        self.msisfile="msis_density-%1.1f-%1.1f.h5"%(self.obs_lat,self.obs_lon)
         
-        if os.path.exists(self.msisfile) == False:
-            self.create_msis_file()
+ #       if os.path.exists(self.msisfile) == False:
+  #          self.create_msis_file()
             
-        ho=h5py.File(self.msisfile,"r")
-        hgt=n.copy(ho["hgt"][()])
-        rho=n.copy(ho["rho"][()])
-        self.rhof=interp.interp1d(hgt,rho)
-        ho.close()
+   #     ho=h5py.File(self.msisfile,"r")
+    #    hgt=n.copy(ho["hgt"][()])
+     #   rho=n.copy(ho["rho"][()])
+      #  self.rhof=interp.interp1d(hgt,rho)
+       # ho.close()
+
+
+    def set_date(self, date0=n.datetime64("2023-09-01T12:00")):
+        """
+        set date and precalculate msis
+        """
+        h=n.linspace(10,200,num=200)
+        data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=-1)
+  #      print(data.shape)
+        self.rho=data[0,0,0,:,0]
+        self.rhof=interp.interp1d(h*1e3,self.rho)
+#        plt.plot(h*1e3,self.rho)
+ #       plt.show()
+        
         
     def create_msis_file(self, plot=False):
         msis_dates = n.array([n.datetime64("2023-01-01T12:00"),n.datetime64("2023-04-01T12:00"),n.datetime64("2023-06-20T12:00"),n.datetime64("2023-09-01T12:00")])
@@ -261,23 +277,94 @@ class msis_trajectory:
             plt.savefig("figs/atmospheric_density.png",dpi=300)
             plt.show()
 
-    def rho_a(self,h):
+    def rho_a(self,h):#, date0=n.datetime64("2023-09-01T12:00")):
         """
         return atmospheric density
         hgt in meters
         restrict to 0..140 km
         """
-        if h>140e3:
-            h=140e3
-        if h<0:
+        if h < 0:
             h=0
-        return(self.rhof(h/1e3))
+        if h>200e3:
+            h=200e3
+        return(self.rhof(h))
+        #            mt=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
+
+   #     msis_dates = n.array([n.datetime64("2023-01-01T12:00"),n.datetime64("2023-04-01T12:00"),n.datetime64("2023-06-20T12:00"),n.datetime64("2023-09-01T12:00")])        
+#        data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],[h/1e3], geomagnetic_activity=-1)
+        
+#        print(data.shape)    
+ #       rho=data[0,0]
+  #      return(rho)
+    
+   #     if h>140e3:
+    #        return(1e-99)
+#            h=140e3            
+     #   if h<0:
+      #      h=0
+      #  return(self.rhof(h/1e3))
 
 
 
         
     
+    def reverse_model(self,
+                      p0=[0,0,120e3],  # initial position  
+                      v0=[0,0,-70e3],  # initial velocity
+                      rho_m_r=0.1,     # reduced meteoroid density * radius (mass/area)
+                      max_height=140e3, # maximum height. 
+                      dt=1e-3,         # time-step for evaluation of the trajectory
+                      max_t=0.5,
+                      plot=False       # plot the trajectory
+                      ):
+        """
+        propagate to the top of the atmosphere
+        """
+        ps = []
+        h=self.enu2h(p0)
+        # unit vector
+        u=n.linalg.norm(v0)
+        u0=v0/u
 
+        us = []
+        p_prev = p0
+        ts=[]
+        t=0
+        while( (n.abs(t) < max_t) and (p_prev[2]<max_height) ):
+#            print(t)
+            rho_m_r_t = rho_m_r
+            # propagate object backwards
+            # rho_m_r is meteoroid density multiplied with meteoroid radius
+            k = (3/8)*(self.rho_a(h)/rho_m_r)
+   #         print(self.rho_a(h))
+            # distance that we move forward in 1 ms
+            us.append(u)
+#            u = 1/((1/u)-k*dt)
+  #          print(u)
+ #           print(p_prev)
+            u = u/(1-u*k*dt)
+            x_1ms = -n.log(1-k*dt*u)/k
+#            print(x_1ms)
+            p_1ms = -u0*x_1ms + p_prev
+            ps.append(p_prev)
+            p_prev=p_1ms
+            ts.append(t)
+            t-=dt
+            # update height
+            h = self.enu2h(p_1ms)#[2]
+
+        ts=n.array(ts)
+        ps=n.array(ps)
+        us=n.array(us)
+#        r = rho_m_r/rho_m
+ #       mass = rho_m*(4/3)*n.pi*(r**3.0)
+        if plot:
+            plt.plot(ts,us/1e3)
+  #          plt.title("Dynamic mass: %1.2g kg  (assuming 1000 kg/m$^3$)\n $\\rho_m r$ = %1.2g (kg/m$^2$)"%(mass,rho_m_r))
+            plt.xlabel("Time (s)")
+            plt.ylabel("Velocity (km/s)")
+            plt.show()
+        return(ts,ps,us)
 
     
     def forward_model(self,
@@ -297,7 +384,7 @@ class msis_trajectory:
         # positions
         ps = []
         h=self.enu2h(p0)
-        # unit vector
+        # unit vector towards meteor direction 
         u=n.linalg.norm(v0)
         u0=v0/u
 
@@ -314,6 +401,7 @@ class msis_trajectory:
             us.append(u)
             u = 1/((1/u)+k*dt)
             x_1ms = n.log(k*dt*u + 1)/k
+            # move forward
             p_1ms = u0*x_1ms + p_prev
             ps.append(p_prev)
             p_prev=p_1ms
@@ -853,6 +941,15 @@ class msis_trajectory:
 
 if __name__ == "__main__":
     mt=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
+    mt.set_date(date0=n.datetime64("2023-09-01T12:00"))
+    if mc.opts.interactive:
+        tf,pf,uf=mt.forward_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=0.5, plot=False)
+        tr,pr,ur=mt.reverse_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=1.0,plot=False)
+        plt.plot(tf,uf)
+        plt.plot(tr,ur)
+        plt.plot(tf[0],uf[0],".")
+        plt.show()
+        
     import glob
     import traceback
     test=False
