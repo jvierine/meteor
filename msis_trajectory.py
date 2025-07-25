@@ -808,7 +808,7 @@ class msis_trajectory:
                     vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
                     ax22.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
-                    ax22.plot(rmodels[mi][0],rmodels[mi][2],color="red",alpha=0.5)
+                    ax22.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.5)
 
                 vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
                 vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
