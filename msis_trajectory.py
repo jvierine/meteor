@@ -221,34 +221,21 @@ class msis_trajectory:
                                             self.obs_alt,
                                             dx=100e3)        
 
-#        self.msisfile="msis_density-%1.1f-%1.1f.h5"%(self.obs_lat,self.obs_lon)
-        
- #       if os.path.exists(self.msisfile) == False:
-  #          self.create_msis_file()
-            
-   #     ho=h5py.File(self.msisfile,"r")
-    #    hgt=n.copy(ho["hgt"][()])
-     #   rho=n.copy(ho["rho"][()])
-      #  self.rhof=interp.interp1d(hgt,rho)
-       # ho.close()
-
-
     def set_date(self, date0=n.datetime64("2023-09-01T12:00")):
         """
-        set date and precalculate msis
+        set date and precalculate msis density profile for specific date
         """
         h=n.linspace(10,200,num=200)
         
         try:
             data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
         except:
+            # download indices if needed
             utils.download_f107_ap()
             data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
-  #      print(data.shape)
+
         self.rho=data[0,0,0,:,0]
         self.rhof=interp.interp1d(h*1e3,self.rho)
-#        plt.plot(h*1e3,self.rho)
- #       plt.show()
         
         
     def create_msis_file(self, plot=False):
@@ -287,29 +274,13 @@ class msis_trajectory:
         """
         return atmospheric density
         hgt in meters
-        restrict to 0..140 km
+        restrict to 0..200 km
         """
         if h < 0:
             h=0
         if h>200e3:
             h=200e3
         return(self.rhof(h))
-        #            mt=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
-
-   #     msis_dates = n.array([n.datetime64("2023-01-01T12:00"),n.datetime64("2023-04-01T12:00"),n.datetime64("2023-06-20T12:00"),n.datetime64("2023-09-01T12:00")])        
-#        data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],[h/1e3], geomagnetic_activity=-1)
-        
-#        print(data.shape)    
- #       rho=data[0,0]
-  #      return(rho)
-    
-   #     if h>140e3:
-    #        return(1e-99)
-#            h=140e3            
-     #   if h<0:
-      #      h=0
-      #  return(self.rhof(h/1e3))
-
 
 
         
@@ -320,7 +291,7 @@ class msis_trajectory:
                       rho_m_r=0.1,     # reduced meteoroid density * radius (mass/area)
                       max_height=140e3, # maximum height. 
                       dt=1e-3,         # time-step for evaluation of the trajectory
-                      max_t=0.5,
+                      max_t=10,
                       plot=False       # plot the trajectory
                       ):
         """
@@ -491,26 +462,30 @@ class msis_trajectory:
                        rho_m=1000,
                        ):
         h=h5py.File(fname,"r")
-        #        print(float(h["t0"][()]))
+
+        # if no position, then ignore.
+        if "pos_e" not in h.keys():
+            print("pos_e key not found. ignoring")
+            h.close()
+            return
+
+        # set msis density for this observation date
         epoch=n.datetime64("1970-01-01T00:00:00Z")
         time_delta=n.timedelta64(int(1e6*h["t0"][()]),"us")
         date0=epoch+time_delta
         print("setting msis time to")
         print(date0)
         self.set_date(date0)
-        #        print(h.keys())
-        if "pos_e" not in h.keys():
-            print("pos_e key not found. ignoring")
-            h.close()
-            return
 
+        # figure out what range resolution we have
         reso=300
         if "rvec" in h.keys():
             rv=h["rvec"][()]
             reso=rv[1]-rv[0]
-            
         print("resolution %1.2f"%(reso))
         
+        # if already analyzed, we might want to ignore.
+        # now: always reanalyze all!
         ignore_analyzed=False
         if ignore_analyzed:
             # tbd, reanalyze high res
@@ -519,38 +494,43 @@ class msis_trajectory:
                 h.close()
                 return
 
+        # match function
         mf=n.copy(h["anemone_mf"][()])
+        # good measurement indices
         gidx=n.copy(h["gidx"][()])
         
         # how many positions have a bad coherence
         bad_fraction=n.sum(mf<0.8)/len(mf)
         bad_coh_idx=n.where( mf < 0.8)[0]
         
+        # 
         if (len(gidx) < 5) or (bad_fraction > 0.3):
             print("too short or too many bad coherences. ignoring measurement")
             h.close()
             return
-        
+
+        # measured positions
         pos_e=h["pos_e"][()]
         pos_n=h["pos_n"][()]
         pos_u=h["pos_u"][()]
         
+        # are n and e flipped? 
         if flip_en:
             pe = n.copy(-pos_n)
             pn = n.copy(-pos_e)
             pos_e=pe
             pos_n=pn
         
+        # time and snr need to be indexed, positions are already indexed by aoa
         gidx=h["gidx"][()]
         t_idx=h["t_idx"][gidx]
         snr=h["snr"][gidx]
 
 #        cx0,cv0=cluster(pos_e, pos_n, pos_u, t_idx*mc.ipp, snr)
 
-        
         snr_weight=n.copy(snr)
         # do not overweight extremely high snr, as they are not as good as linearized
-        # error theory would indocate
+        # error theory would indicate
         snr_weight[snr_weight>100]=100
 
         zpp=n.copy(h["zpp"][()])
@@ -573,6 +553,8 @@ class msis_trajectory:
    #                              time_vec,                        
     #                             snr,
      #                            plot=False)
+
+        # cluster measurements that belong together
         idx,x0,v0=cluster(pos_e,
                           pos_n,
                           pos_u,
@@ -622,6 +604,7 @@ class msis_trajectory:
         #        global sprev
         #       sprev=1e99
         debug_ss=False
+
         def ss(x,est_std=False):
   #          global sprev
             pos0=x[0:3]
@@ -643,7 +626,6 @@ class msis_trajectory:
             if debug_ss:
                 print("sphase/s %1.2f"%(sphase/s))
             s+=sphase
-
             
             # also fit for smoothness of snr, as mismatched range gates affect snr
             if reso > 290:#mc.sampling_rate == 500e3:
@@ -668,13 +650,14 @@ class msis_trajectory:
 
             return(s)
 
-#        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])
-#        xhat=so.fmin(ss,xhat)
-#        xhat,o1,o2=so.fmin_l_bfgs_b(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,10)],approx_grad=True)
-
-        ores=so.minimize(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,1)],method="Nelder-Mead")
+        #        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])
+        #        xhat=so.fmin(ss,xhat)
+        #        xhat,o1,o2=so.fmin_l_bfgs_b(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,10)],approx_grad=True)
+        # 
+        # 700 km/s is the maximum Doppler shift in 500 kHz band
+        ores=so.minimize(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-700e3,700e3),(-700e3,700e3),(-1000e3,1000e3),(1e-4,1)],method="Nelder-Mead")
         xhat=ores.x
-        ores=so.minimize(ss,xhat,bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,1)],method="Nelder-Mead")
+        ores=so.minimize(ss,xhat,bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-700e3,700e3),(-700e3,700e3),(-700e3,700e3),(1e-4,1)],method="Nelder-Mead")
         xhat=ores.x
 #        xhat=so.fmin(ss,xhat)
 #        print(xhat)
@@ -760,9 +743,12 @@ class msis_trajectory:
 
                 n_models=95
                 models=[]
+                rmodels=[]
                 for mi in range(n_models):
                     xhat2=n.copy(xhat)+n.random.multivariate_normal(n.zeros(7), C)
                     models.append(self.forward_model_maarsy(xhat2[0:3],xhat2[3:6],xhat2[6],time_vec))
+                    rmodels.append(self.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6]))
+
 
                     #                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
                     #               plt.subplot(231)
@@ -822,6 +808,7 @@ class msis_trajectory:
                     vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
                     ax22.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
+                    ax22.plot(rmodels[mi][0],rmodels[mi][2],color="red",alpha=0.5)
 
                 vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
                 vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
