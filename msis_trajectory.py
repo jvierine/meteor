@@ -776,7 +776,7 @@ class msis_trajectory:
                 fig=plt.figure(figsize=(7.05,4.7))
                 #fig,((ax11,ax12),(ax21,ax22))=plt.subplots(2,2,figsize=(7.05,7.05))
                 ax11 = fig.add_subplot(111)
-                plot_w=0.27
+                plot_w=0.25
                 plot_h=0.4
                 ax11.set_position([0.08,0.54,plot_w,plot_h])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
