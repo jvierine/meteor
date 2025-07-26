@@ -787,7 +787,7 @@ class msis_trajectory:
                 ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 
                 ax12 = fig.add_subplot(111)
-                ax12.set_position([0.4,0.54,plot_w,plot_h])
+                ax12.set_position([0.41,0.54,plot_w,plot_h])
 
                 ax12.plot(time_vec, pos_u/1e3,".",color="black")
 
@@ -803,7 +803,7 @@ class msis_trajectory:
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
 
                 ax13 = fig.add_subplot(111)
-                ax13.set_position([0.72,0.54,plot_w,plot_h])
+                ax13.set_position([0.73,0.54,plot_w,plot_h])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
