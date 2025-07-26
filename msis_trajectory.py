@@ -790,7 +790,7 @@ class msis_trajectory:
                 for mi in range(n_models):
                     ax11.plot(rmodels[mi][1][:,0]/1e3,rmodels[mi][1][:,1]/1e3,color="red",alpha=0.1)
 
-                ax11.contourf(u_f*100,u_f*100,20.0*n.log10(g_f),cmap="grey",zorder=1)
+                ax11.contourf(u_f*100,u_f*100,20.0*n.log10(g_f),cmap="gray",zorder=1)
 
 
                 ax11.set_xlim([-0.11*100,0.11*100])
