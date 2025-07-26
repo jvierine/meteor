@@ -749,14 +749,22 @@ class msis_trajectory:
 
                 u_f, g_f=mc.get_beam_pattern_full()
 
-
-                fig,((ax11,ax12),(ax21,ax22))=plt.subplots(2,2,figsize=(7.05,7.05))
+                fig=plt.figure(figsize=(7.05,7.05))
+                #fig,((ax11,ax12),(ax21,ax22))=plt.subplots(2,2,figsize=(7.05,7.05))
+                ax11 = fig.add_subplot(111)
+                ax11.set_position([0.01,0.45,0.45,0.45])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
                 ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 
+                ax12 = fig.add_subplot(111)
+                ax12.set_position([0.51,0.45,0.45,0.45])
+
                 ax12.plot(time_vec, pos_u/1e3,".",color="black")
+                ax12.set_xlim([-0.11*100,0.11*100])
+                ax12.set_ylim([-0.11*100,0.11*100])
+
 #                for mi in range(n_models):
  #                   ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
 #
