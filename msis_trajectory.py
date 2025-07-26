@@ -844,6 +844,19 @@ class msis_trajectory:
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
 
+                ax21 = fig.add_subplot(111)
+                ax21.set_position([0.74,0.1,plot_w,plot_h])
+
+                ax23.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
+                ax23.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
+                ax23.set_xlabel("Time (s)")
+                ax23.set_ylabel("RCS (dBsm)")        
+                #ax23.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
+                ax232 = ax33.twinx()
+                ax232.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
+                ax232.set_ylabel("SNR (dB)")
+
+
 
                 plt.show()
 
