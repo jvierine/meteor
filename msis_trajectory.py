@@ -756,7 +756,7 @@ class msis_trajectory:
                 ax11.set_ylabel("North (km)")
                 ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 
-                ax12.plot(time_vec, pos_n/1e3,".",color="black")
+                ax12.plot(time_vec, pos_u/1e3,".",color="black")
 #                for mi in range(n_models):
  #                   ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
 #
