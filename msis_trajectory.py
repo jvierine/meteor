@@ -751,7 +751,7 @@ class msis_trajectory:
 
 
                 fig,((ax11,ax12),(ax21,ax22))=plt.subplots(3,3,figsize=(7.05,7.05))
-                ax11.plot(pos_e/1e3, pos_n/1e3, ,".",color="black")
+                ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
                 ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
