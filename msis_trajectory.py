@@ -818,6 +818,9 @@ class msis_trajectory:
 
                 ax13.set_xlabel("Time (s)")
                 ax13.set_ylabel("Doppler phase (rad/ipp)")
+                fig.text(0.09+0.66666,0.6,"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                
+
                # ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
 
