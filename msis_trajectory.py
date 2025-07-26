@@ -794,8 +794,8 @@ class msis_trajectory:
                 #ax11.contour(u_f*100,u_f*100,20.0*n.log10(g_f),cmap="gray",zorder=1)
                 #ax11.contour(u_f*100,u_f*100,20.0*n.log10(g_f),zorder=1)
 
-                ax11.set_xlim([-0.11*100,0.11*100])
-                ax11.set_ylim([-0.11*100,0.11*100])
+                ax11.set_xlim([-0.11*5*100,0.11*5*100])
+                ax11.set_ylim([-0.11*5*100,0.11*5*100])
                 fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.95,"a)")
                 fig.text(0.34,0.95,"b)")
