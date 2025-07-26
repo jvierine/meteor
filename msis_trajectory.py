@@ -813,7 +813,8 @@ class msis_trajectory:
 
                 for mi in range(n_models):
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
-                ax12.set_ylim([n.min(pos_u/1e3)-5,5+n.max(pos_u/1e3)])
+                ax12.set_ylim([n.min(pos_u/1e3)-2,2+n.max(pos_u/1e3)])
+                ax12.set_xlim([n.min(time_vec)-0.05,n.max(time_vec)+0.05])
 
                 ax13 = fig.add_subplot(111)
                 ax13.set_position([0.74,0.6,plot_w,plot_h])
