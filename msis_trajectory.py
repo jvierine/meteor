@@ -803,7 +803,7 @@ class msis_trajectory:
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
 
                 ax13 = fig.add_subplot(111)
-                ax13.set_position([0.73,0.54,plot_w,plot_h])
+                ax13.set_position([0.74,0.54,plot_w,plot_h])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
