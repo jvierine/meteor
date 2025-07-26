@@ -789,6 +789,10 @@ class msis_trajectory:
                 fig.text(0.34,0.95,"b)")
                 fig.text(0.69,0.95,"c)")
 
+                fig.text(0.01,0.45,"d)")
+                fig.text(0.34,0.45,"e)")
+                fig.text(0.69,0.45,"f)")
+
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.58,plot_w,plot_h])
 
@@ -813,7 +817,7 @@ class msis_trajectory:
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
 
                 ax13.set_xlabel("Time (s)")
-                ax13.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
+                ax13.set_ylabel("Doppler phase (rad/ipp)")
                # ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
 
