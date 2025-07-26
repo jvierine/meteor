@@ -782,7 +782,7 @@ class msis_trajectory:
                 plot_w=0.25
                 plot_h=0.38
                 ax11.set_position([0.08,0.6,plot_w,plot_h])
-                ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=1,color="black")
+                ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=2,color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
                 ax11.set_xlim([-0.11*100,0.11*100])
@@ -864,7 +864,7 @@ class msis_trajectory:
                 #ax232.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
                 #ax232.set_ylabel("SNR (dB)")
 
-
+                plt.savefig("tmp.png",dpi=300,bbox_inches='tight')
 
                 plt.show()
 
