@@ -783,7 +783,7 @@ class msis_trajectory:
                 plot_h=0.38
                 marks=2
                 ax11.set_position([0.08,0.6,plot_w,plot_h])
-                ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=marks,color="blue",zorder=2)
+                ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=marks,color="blue",zorder=5)
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
 
@@ -808,7 +808,7 @@ class msis_trajectory:
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.6,plot_w,plot_h])
 
-                ax12.plot(time_vec, pos_u/1e3,".",markersize=marks,color="blue",zorder=1)
+                ax12.plot(time_vec, pos_u/1e3,".",markersize=marks,color="blue",zorder=5)
 
 #                for mi in range(n_models):
  #                   ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
@@ -829,7 +829,7 @@ class msis_trajectory:
                 ax13 = fig.add_subplot(111)
                 ax13.set_position([0.74,0.6,plot_w,plot_h])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
-                ax13.plot(time_vec, n.angle(zpp[0,:]),".",markersize=marks,color="blue",zorder=1)
+                ax13.plot(time_vec, n.angle(zpp[0,:]),".",markersize=marks,color="blue",zorder=5)
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="black")                
 
                 for mi in range(n_models):
