@@ -814,7 +814,7 @@ class msis_trajectory:
 
 
                 ax21 = fig.add_subplot(111)
-                ax21.set_position([0.08,0.01,plot_w,plot_h])
+                ax21.set_position([0.08,0.1,plot_w,plot_h])
 
                                 #plt.subplot(235)
                 for mi in range(n_models):
@@ -830,7 +830,7 @@ class msis_trajectory:
                 ax21.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Velocity (km/s)")            
-                ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+                #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
 
 
