@@ -818,7 +818,7 @@ class msis_trajectory:
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
-                ax13.set_ylim([-4,n.pi])
+                ax13.set_ylim([-4-0.1,n.pi+0.1])
                 ax13.set_xlabel("Time (s)")
                 ax13.set_ylabel("Doppler phase (rad/ipp)")
                 fig.text(0.09+0.66666,0.6,"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
