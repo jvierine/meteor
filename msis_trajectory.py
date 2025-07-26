@@ -786,6 +786,8 @@ class msis_trajectory:
                 ax11.set_ylim([-0.11*100,0.11*100])
                 fig.text(0.09,0.6,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.95,"a)")
+                fig.text(0.34,0.95,"b)")
+                fig.text(0.59,0.95,"c)")
 
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.58,plot_w,plot_h])
