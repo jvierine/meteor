@@ -786,6 +786,10 @@ class msis_trajectory:
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=marks,color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
+
+                for mi in range(n_models):
+                    ax11.plot(rmodels[mi][1][:,0]/1e3,rmodels[mi][1][:,1]/1e3,color="red",alpha=0.1)
+
                 ax11.set_xlim([-0.11*100,0.11*100])
                 ax11.set_ylim([-0.11*100,0.11*100])
                 fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
@@ -812,7 +816,7 @@ class msis_trajectory:
 #                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
-                    ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
+                    ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
                 ax12.set_ylim([n.min(pos_u/1e3)-2,2+n.max(pos_u/1e3)])
                 ax12.set_xlim([n.min(time_vec)-0.05,n.max(time_vec)+0.05])
 
