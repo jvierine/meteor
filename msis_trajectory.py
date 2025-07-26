@@ -852,7 +852,7 @@ class msis_trajectory:
                 ax23.set_xlabel("Time (s)")
                 ax23.set_ylabel("RCS (dBsm)")        
                 #ax23.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
-                ax232 = ax33.twinx()
+                ax232 = ax23.twinx()
                 ax232.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
                 ax232.set_ylabel("SNR (dB)")
 
