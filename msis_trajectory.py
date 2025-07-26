@@ -773,7 +773,7 @@ class msis_trajectory:
 
                 u_f, g_f=mc.get_beam_pattern_full()
 
-                fig=plt.figure(figsize=(7.05,7.05))
+                fig=plt.figure(figsize=(7.05,4.7))
                 #fig,((ax11,ax12),(ax21,ax22))=plt.subplots(2,2,figsize=(7.05,7.05))
                 ax11 = fig.add_subplot(111)
                 plot_w=0.27
@@ -786,7 +786,7 @@ class msis_trajectory:
                 ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 
                 ax12 = fig.add_subplot(111)
-                ax12.set_position([0.28,0.54,plot_w,plot_w])
+                ax12.set_position([0.31,0.54,plot_w,plot_w])
 
                 ax12.plot(time_vec, pos_u/1e3,".",color="black")
 
@@ -802,7 +802,7 @@ class msis_trajectory:
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
 
                 ax13 = fig.add_subplot(111)
-                ax13.set_position([0.7,0.54,plot_w,plot_w])
+                ax13.set_position([0.72,0.54,plot_w,plot_w])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
