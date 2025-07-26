@@ -778,16 +778,16 @@ class msis_trajectory:
                 ax11 = fig.add_subplot(111)
                 plot_w=0.25
                 plot_h=0.35
-                ax11.set_position([0.08,0.54,plot_w,plot_h])
+                ax11.set_position([0.08,0.58,plot_w,plot_h])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
                 ax11.set_xlim([-0.11*100,0.11*100])
                 ax11.set_ylim([-0.11*100,0.11*100])
-                ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                #ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 
                 ax12 = fig.add_subplot(111)
-                ax12.set_position([0.41,0.54,plot_w,plot_h])
+                ax12.set_position([0.41,0.58,plot_w,plot_h])
 
                 ax12.plot(time_vec, pos_u/1e3,".",color="black")
 
@@ -797,20 +797,20 @@ class msis_trajectory:
   #              ax12.plot(pos_e/1e3, pos_n/1e3, ,".",color="red")
                 ax12.set_xlabel("Time (s)")
                 ax12.set_ylabel("Up (km)")
-                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
+#                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
 
                 ax13 = fig.add_subplot(111)
-                ax13.set_position([0.74,0.54,plot_w,plot_h])
+                ax13.set_position([0.74,0.58,plot_w,plot_h])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
 
                 ax13.set_xlabel("Time (s)")
                 ax13.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
-                ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+               # ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
 
                 ax21 = fig.add_subplot(111)
