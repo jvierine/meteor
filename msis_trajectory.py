@@ -813,6 +813,27 @@ class msis_trajectory:
                 ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
 
+                ax21 = fig.add_subplot(111)
+                ax21.set_position([0.08,0.01,plot_w,plot_h])
+
+                                #plt.subplot(235)
+                for mi in range(n_models):
+                    vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
+                    vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
+                    vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                    ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
+                    ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.5)
+
+                vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
+                vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
+                vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
+                ax21.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
+                ax21.set_xlabel("Time (s)")
+                ax21.set_ylabel("Velocity (km/s)")            
+                ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+
+
+
                 plt.show()
 
                 fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
