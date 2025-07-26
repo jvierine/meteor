@@ -784,7 +784,8 @@ class msis_trajectory:
                 ax11.set_ylabel("North (km)")
                 ax11.set_xlim([-0.11*100,0.11*100])
                 ax11.set_ylim([-0.11*100,0.11*100])
-                #ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.1,0.7,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.1,0.9,"a)")
 
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.58,plot_w,plot_h])
