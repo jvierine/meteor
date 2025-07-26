@@ -787,7 +787,7 @@ class msis_trajectory:
                 ax11.set_ylabel("North (km)")
                 ax11.set_xlim([-0.11*100,0.11*100])
                 ax11.set_ylim([-0.11*100,0.11*100])
-                fig.text(0.09,0.6,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.95,"a)")
                 fig.text(0.34,0.95,"b)")
                 fig.text(0.69,0.95,"c)")
@@ -807,7 +807,7 @@ class msis_trajectory:
   #              ax12.plot(pos_e/1e3, pos_n/1e3, ,".",color="red")
                 ax12.set_xlabel("Time (s)")
                 ax12.set_ylabel("Up (km)")
-                fig.text(0.09+0.333,0.6,"$\sigma_U=%1.0f$ (m)"%(u_std))#"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.09+0.333,0.61,"$\sigma_U=%1.0f$ (m)"%(u_std))#"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 #                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
@@ -821,7 +821,7 @@ class msis_trajectory:
                 ax13.set_ylim([-4-0.1,n.pi+0.1])
                 ax13.set_xlabel("Time (s)")
                 ax13.set_ylabel("Doppler phase (rad/ipp)")
-                fig.text(0.09+0.66666,0.6,"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                fig.text(0.09+0.66666,0.61,"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
                 
 
                # ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
