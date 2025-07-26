@@ -778,7 +778,7 @@ class msis_trajectory:
                 ax11 = fig.add_subplot(111)
                 plot_w=0.25
                 plot_h=0.38
-                ax11.set_position([0.08,0.58,plot_w,plot_h])
+                ax11.set_position([0.08,0.59,plot_w,plot_h])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
@@ -794,7 +794,7 @@ class msis_trajectory:
                 fig.text(0.69,0.45,"f)")
 
                 ax12 = fig.add_subplot(111)
-                ax12.set_position([0.41,0.58,plot_w,plot_h])
+                ax12.set_position([0.41,0.59,plot_w,plot_h])
 
                 ax12.plot(time_vec, pos_u/1e3,".",color="black")
 
@@ -811,7 +811,7 @@ class msis_trajectory:
                     ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
 
                 ax13 = fig.add_subplot(111)
-                ax13.set_position([0.74,0.58,plot_w,plot_h])
+                ax13.set_position([0.74,0.59,plot_w,plot_h])
 #                ax13.plot(time_vec, pos_u/1e3,".",color="black")
                 ax13.plot(time_vec, n.angle(zpp[0,:]),".",color="black")
                 ax13.plot(time_vec, n.angle(model["zpp"][0,:]),color="blue")                
