@@ -739,8 +739,6 @@ class msis_trajectory:
             plot_overview=True
             if (vel_std < 10) and (plot_overview):
 
-                fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
-
                 n_models=95
                 models=[]
                 rmodels=[]
@@ -748,6 +746,32 @@ class msis_trajectory:
                     xhat2=n.copy(xhat)+n.random.multivariate_normal(n.zeros(7), C)
                     models.append(self.forward_model_maarsy(xhat2[0:3],xhat2[3:6],xhat2[6],time_vec))
                     rmodels.append(self.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6]))
+
+                u_f, g_f=mc.get_beam_pattern_full()
+
+
+                fig,((ax11,ax12),(ax21,ax22))=plt.subplots(3,3,figsize=(7.05,7.05))
+                ax11.plot(pos_e/1e3, pos_n/1e3, ,".",color="black")
+                ax11.set_xlabel("East (km)")
+                ax11.set_ylabel("North (km)")
+                ax11.set_title("$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+
+                ax12.plot(time_vec, pos_n/1e3,".",color="black")
+#                for mi in range(n_models):
+ #                   ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
+#
+  #              ax12.plot(pos_e/1e3, pos_n/1e3, ,".",color="red")
+                ax12.set_xlabel("Time (s)")
+                ax12.set_ylabel("Up (km)")
+                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
+
+                for mi in range(n_models):
+                    ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.5)
+
+                plt.show()
+
+                fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
+
 
 
                     #                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
@@ -842,9 +866,7 @@ class msis_trajectory:
 
 
                 # null at 0.08
-                u_f, g_f=mc.get_beam_pattern_full()
                 ax31.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray",zorder=1)
-
                 ax31.plot(hex_lo,hex_mo,".",label="hex",color="blue",zorder=2)
                 ax31.plot(anemone_lo,anemone_mo,".",label="hex",color="blue",zorder=2)                                
                 ax31.plot(hex_l,hex_m,".",label="hex",color="orange",zorder=3)
