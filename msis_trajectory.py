@@ -750,7 +750,7 @@ class msis_trajectory:
                 u_f, g_f=mc.get_beam_pattern_full()
 
 
-                fig,((ax11,ax12),(ax21,ax22))=plt.subplots(3,3,figsize=(7.05,7.05))
+                fig,((ax11,ax12),(ax21,ax22))=plt.subplots(2,2,figsize=(7.05,7.05))
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
