@@ -767,7 +767,10 @@ class msis_trajectory:
                 models=[]
                 rmodels=[]
                 for mi in range(n_models):
-                    xhat2=n.copy(xhat)+n.random.multivariate_normal(n.zeros(7), C)
+                    if mi == 0:
+                        xhat2=n.copy(xhat)#+n.random.multivariate_normal(n.zeros(7), C)
+                    else:
+                        xhat2=n.copy(xhat)+n.random.multivariate_normal(n.zeros(7), C)
                     models.append(self.forward_model_maarsy(xhat2[0:3],xhat2[3:6],xhat2[6],time_vec))
                     rmodels.append(self.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6]))
 
@@ -832,13 +835,18 @@ class msis_trajectory:
                     vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
                     vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
-                    ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
-                    ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.5)
+                    ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.2)
+                    ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.2)
+
+                #rmodels.append(self.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6]))
+
 
                 vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
                 vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
                 vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
                 ax21.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
+                ax21.plot(rmodels[0][0],rmodels[0][2]/1e3,color="black")
+
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Velocity (km/s)")            
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
