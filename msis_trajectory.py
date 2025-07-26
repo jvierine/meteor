@@ -782,7 +782,7 @@ class msis_trajectory:
                 plot_w=0.25
                 plot_h=0.38
                 ax11.set_position([0.08,0.6,plot_w,plot_h])
-                ax11.plot(pos_e/1e3, pos_n/1e3,".",color="black")
+                ax11.plot(pos_e/1e3, pos_n/1e3,".",ms=6,color="black")
                 ax11.set_xlabel("East (km)")
                 ax11.set_ylabel("North (km)")
                 ax11.set_xlim([-0.11*100,0.11*100])
@@ -997,11 +997,6 @@ class msis_trajectory:
                 ax32.set_ylim([-0.11,0.11])
                 ax32.set_xlabel("East-West (dcos)")
                 ax32.set_ylabel("North-South (dcos)")                
-
-
-
-
-
 
                 ax33.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
                 ax33.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
