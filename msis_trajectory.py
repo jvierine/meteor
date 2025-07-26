@@ -787,7 +787,7 @@ class msis_trajectory:
                 fig.text(0.09,0.6,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.95,"a)")
                 fig.text(0.34,0.95,"b)")
-                fig.text(0.59,0.95,"c)")
+                fig.text(0.69,0.95,"c)")
 
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.58,plot_w,plot_h])
@@ -800,6 +800,7 @@ class msis_trajectory:
   #              ax12.plot(pos_e/1e3, pos_n/1e3, ,".",color="red")
                 ax12.set_xlabel("Time (s)")
                 ax12.set_ylabel("Up (km)")
+                fig.text(0.09+0.333,0.6,"$\sigma_U=%1.0f$ (m)"%(u_std))#"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 #                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
