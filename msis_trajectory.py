@@ -893,9 +893,15 @@ class msis_trajectory:
                 #ax22 = fig.add_subplot(111)
                 #ax22.set_position([0.08,0.6,plot_w,plot_h])
                 for mi in range(n_models):
-                    ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
-                    ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+                    if mi == 0:
+                        ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=1,label="observed")
+                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="unobserved")
+                    else:
+                        ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
+                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+
                 ax22.set_xlabel("Time (s)")
+                ax22.legend()
                 ax22.set_ylabel("Velocity (km/s)")            
 
 
