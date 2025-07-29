@@ -891,7 +891,7 @@ class msis_trajectory:
                 vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
                 #ax21.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
                 #ax21.plot(rmodels[0][0],rmodels[0][2]/1e3,color="black")
-
+                ax21.legend()
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Velocity (km/s)")            
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
