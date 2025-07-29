@@ -248,7 +248,7 @@ class msis_trajectory:
     def set_date_unix(self, t0):#date0=n.datetime64("2023-09-01T12:00")):
         # set msis density for this observation date
         epoch=n.datetime64("1970-01-01T00:00:00Z")
-        time_delta=n.timedelta64(int(1e6*t0,"us"))
+        time_delta=n.timedelta64(int(1e6*t0),"us")
         date0=epoch+time_delta
         #print("setting msis time to")
         self.set_date(date0)
