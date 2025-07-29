@@ -822,7 +822,7 @@ class msis_trajectory:
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.6,plot_w,plot_h])
 
-                ax12.plot(time_vec, pos_u/1e3,".",markersize=marks,color="blue",zorder=5)
+                ax12.plot(time_vec, pos_u/1e3,".",markersize=marks,color="blue",zorder=5,label="measurement")
                 #ax12.errorbar(time_vec, pos_u/1e3, yerr=2*u_std/1e3,fmt="none", color="blue",zorder=5)
 
 #                for mi in range(n_models):
@@ -836,10 +836,14 @@ class msis_trajectory:
 
                 for mi in range(n_models):
                     #ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
-                    ax12.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+                    if mi == 0:
+                        ax12.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray",label="fit")
+                    else:
+                        ax12.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
                 ax12.set_ylim([n.min(pos_u/1e3)-1,1+n.max(pos_u/1e3)])
                 ax12.set_xlim([n.min(time_vec)-0.02,n.max(time_vec)+0.02])
+                ax12.legend()
 
                 ax13 = fig.add_subplot(111)
                 ax13.set_position([0.74,0.6,plot_w,plot_h])
