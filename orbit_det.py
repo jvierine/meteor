@@ -177,7 +177,7 @@ def od_file(fname="",n_samps=1):
 
         # orbit determination with rebound
         results_hat_dx = dasst.orbit_determination.rebound_od(
-            states_ecef_hat_dx,
+            states_ecef_hatp,
             epoch,
             kernel,  #
             kepler_out_frame=kepler_out_frame,     # frame that you want orbit elements in
