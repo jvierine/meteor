@@ -811,13 +811,13 @@ class msis_trajectory:
 #                ax11.set_xlim([-0.11*5*100,0.11*5*100])
  #               ax11.set_ylim([-0.11*5*100,0.11*5*100])
                 fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
-                fig.text(0.01,0.95,"a)")
-                fig.text(0.34,0.95,"b)")
-                fig.text(0.69,0.95,"c)")
+                fig.text(0.01,0.97,"a)")
+                fig.text(0.34,0.97,"b)")
+                fig.text(0.69,0.97,"c)")
 
-                fig.text(0.01,0.45,"d)")
-                fig.text(0.34,0.45,"e)")
-                fig.text(0.69,0.45,"f)")
+                fig.text(0.01,0.47,"d)")
+                fig.text(0.34,0.47,"e)")
+                fig.text(0.69,0.47,"f)")
 
                 ax12 = fig.add_subplot(111)
                 ax12.set_position([0.41,0.6,plot_w,plot_h])
@@ -916,7 +916,7 @@ class msis_trajectory:
 
                 ax22.set_xlabel("Time (s)")
                 ax22.legend()
-                ax22.set_ylabel("Velocity (km/s)")            
+                ax22.set_ylabel("Up (km)")            
 
 
                 ax23 = fig.add_subplot(111)
