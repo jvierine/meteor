@@ -906,10 +906,13 @@ class msis_trajectory:
                 #ax232 = ax23.twinx()
                 #ax232.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
                 #ax232.set_ylabel("SNR (dB)")
-
-                plt.savefig("tmp.png",dpi=300,bbox_inches='tight')
-
-                plt.show()
+                if not mc.opts.interactive:
+                    plt.savefig("%sbest_fit.png"%(fname),dpi=150)
+                    plt.close()
+                    plt.clf()
+                else:
+                    #plt.savefig("tmp.png",dpi=300,bbox_inches='tight')
+                    plt.show()
 
                 if False: # old style plot
                     fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
