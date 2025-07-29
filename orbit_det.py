@@ -24,6 +24,7 @@ from tqdm import tqdm
 import h5py
 from astropy.time import Time, TimeDelta
 import numpy as np
+import numpy as n
 import scipy.stats as st
 import glob
 import traceback
