@@ -860,9 +860,7 @@ class msis_trajectory:
 
                 ax21 = fig.add_subplot(111)
                 ax21.set_position([0.08,0.1,plot_w,plot_h])
-                for mi in range(n_models):
-                    ax21.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
-                    ax21.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Up (km)")
                                 #plt.subplot(235)
@@ -886,10 +884,13 @@ class msis_trajectory:
                 ax21.set_ylabel("Velocity (km/s)")            
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
-
+                ax22 = fig.add_subplot(111)
+                ax22.set_position([0.41,0.1,plot_w,plot_h])
                 #ax22 = fig.add_subplot(111)
                 #ax22.set_position([0.08,0.6,plot_w,plot_h])
-
+                for mi in range(n_models):
+                    ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
+                    ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
                 ax23 = fig.add_subplot(111)
                 ax23.set_position([0.74,0.1,plot_w,plot_h])
