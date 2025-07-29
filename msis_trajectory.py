@@ -887,8 +887,8 @@ class msis_trajectory:
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
 
-                ax22 = fig.add_subplot(111)
-                ax22.set_position([0.08,0.6,plot_w,plot_h])
+                #ax22 = fig.add_subplot(111)
+                #ax22.set_position([0.08,0.6,plot_w,plot_h])
 
 
                 ax23 = fig.add_subplot(111)
