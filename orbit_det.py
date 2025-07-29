@@ -161,7 +161,7 @@ def od_file(fname="",n_samps=1):
         rtpos0p=rpp[-1,:]
         # initial velocity above atmosphere
         rtvel0p=rvp[-1]*ru0p
-
+        statesp=np.zeros([6,1])
         statesp[0:3,0]=rtpos0p#xhat[0:6]
         statesp[3:6,0]=rtvel0p#xhat[0:6]
 
