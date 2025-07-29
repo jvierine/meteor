@@ -822,7 +822,7 @@ class msis_trajectory:
                 ax12.set_position([0.41,0.6,plot_w,plot_h])
 
                 ax12.plot(time_vec, pos_u/1e3,".",markersize=marks,color="blue",zorder=5)
-                ax12.plot(time_vec, pos_u/1e3, yerr=u_std/1e3,color="blue",zorder=5)
+                ax12.errorbar(time_vec, pos_u/1e3, yerr=u_std/1e3,color="blue",zorder=5)
 
 #                for mi in range(n_models):
  #                   ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
