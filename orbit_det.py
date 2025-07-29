@@ -65,6 +65,7 @@ def od_file(fname="",n_samps=1):
         h.close()
         return
 
+    print("orbit det")
     # atmospheric drag propagator to propagate from initial detection to above atmosphere
     mt=mtr.msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])  
     mt.set_date_unix(h["t0"][()])
@@ -232,7 +233,7 @@ def od_file(fname="",n_samps=1):
     h.close()
 
 if __name__ == "__main__":
-
+    print(mc.data_path)
     fl=glob.glob("%s/2*.h5"%(mc.data_path))
     fl.sort()
     for fi in range(rank,len(fl),size):
