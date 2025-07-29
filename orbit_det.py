@@ -33,7 +33,7 @@ import dasst
 import pyant
 import maarsy_config as mc
 import msis_trajectory as mtr
-
+import scipy.constants as c
 
 from mpi4py import MPI
 
@@ -134,6 +134,7 @@ def od_file(fname="",n_samps=1):
     print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
     print("Kepler")
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
+#    keps[0]=keps[0]/c.au
 
     # I need to store these keys too...
     #ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
@@ -144,7 +145,7 @@ def od_file(fname="",n_samps=1):
     # linearized error calculations
     dxs=n.array([100,100,100,100,100,100,0.01*xhat[6]])
     J=np.zeros([6,7])
-    print(rtmax)
+    #print(rtmax)
     for i in range(7):
         # FIX!!! perturb initial detection,
         xhatp = n.copy(xhat)
@@ -191,7 +192,7 @@ def od_file(fname="",n_samps=1):
         results_hat_dx["t"] = results_hat_dx["t"].sec    # astropy time delta, seconds since epoch
         keps_dx=results_hat_dx["kepler_HeliocentricMeanEcliptic"][:,-1,0]
         # unwrap 360 deg!!!
-        J[0,i]=(keps_dx[0]-keps[0])/dxs[i]
+        J[0,i]=(keps_dx[0]-keps[0])/dxs[i]/c.au
         J[1,i]=(keps_dx[1]-keps[1])/dxs[i]
         J[2,i]=(keps_dx[2]-keps[2])/dxs[i]
         J[3,i]=angle_diff(keps_dx[3],keps[3])/dxs[i]
