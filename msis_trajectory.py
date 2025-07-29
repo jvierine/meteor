@@ -245,10 +245,22 @@ class msis_trajectory:
                                             self.obs_alt,
                                             dx=100e3)        
 
-    def set_date(self, date0=n.datetime64("2023-09-01T12:00")):
+    def set_date_unix(self, t0):#date0=n.datetime64("2023-09-01T12:00")):
+        # set msis density for this observation date
+        epoch=n.datetime64("1970-01-01T00:00:00Z")
+        time_delta=n.timedelta64(int(1e6*t0,"us"))
+        date0=epoch+time_delta
+        #print("setting msis time to")
+        self.set_date(date0)
+#        print(date0)
+
+    def set_date(self, date0=n.datetime64("2023-09-01T12:00"),debug_date=True):
         """
         set date and precalculate msis density profile for specific date
         """
+        if debug_date:
+            print("setting msis time to")
+            print(date0)
         h=n.linspace(10,200,num=200)
         
         try:
@@ -331,7 +343,7 @@ class msis_trajectory:
         p_prev = p0
         ts=[]
         t=0
-        while( (n.abs(t) < max_t) and (p_prev[2]<max_height) ):
+        while( (n.abs(t) <= max_t) and (p_prev[2]<max_height) ):
 #            print(t)
             rho_m_r_t = rho_m_r
             # propagate object backwards
@@ -365,7 +377,7 @@ class msis_trajectory:
             plt.xlabel("Time (s)")
             plt.ylabel("Velocity (km/s)")
             plt.show()
-        return(ts,ps,us)
+        return(ts,ps,us,u0)
 
     
     def forward_model(self,
@@ -493,13 +505,14 @@ class msis_trajectory:
             h.close()
             return
 
+        self.set_date_unix(h["t0"][()])#_unix(self, t0)
         # set msis density for this observation date
-        epoch=n.datetime64("1970-01-01T00:00:00Z")
-        time_delta=n.timedelta64(int(1e6*h["t0"][()]),"us")
-        date0=epoch+time_delta
-        print("setting msis time to")
-        print(date0)
-        self.set_date(date0)
+        #epoch=n.datetime64("1970-01-01T00:00:00Z")
+        #time_delta=n.timedelta64(int(1e6*h["t0"][()]),"us")
+        #date0=epoch+time_delta
+        #print("setting msis time to")
+        #print(date0)
+        #self.set_date(date0)
 
         # figure out what range resolution we have
         reso=300
@@ -1078,7 +1091,7 @@ if __name__ == "__main__":
     if mc.opts.interactive and False:
         mt.set_date(date0=n.datetime64("2023-09-01T12:00"))
         tf,pf,uf=mt.forward_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=0.5, plot=False)
-        tr,pr,ur=mt.reverse_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=1.0,plot=False)
+        tr,pr,ur,u0=mt.reverse_model(p0=[0,0,120e3],v0=[0,0,-70e3], rho_m_r=0.1, max_t=1.0,plot=False)
         plt.plot(tf,uf)
         plt.plot(tr,ur)
         plt.plot(tf[0],uf[0],".")
