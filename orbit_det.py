@@ -150,8 +150,8 @@ def od_file(fname="",n_samps=1):
         xhatp = n.copy(xhat)
         xhatp[i]+=dxs[i]
         # terminate atmospheric propagator after same amount of time, not based on height
-        rtmp,rpp,rvp,ru0p=mt.reverse_model(xhat[0:3],xhat[3:6],xhat[6],max_t=n.abs(rtmax),max_height=200e3)#=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
-        print(rtmp)
+        rtmp,rpp,rvp,ru0p=mt.reverse_model(xhatp[0:3],xhatp[3:6],xhatp[6],max_t=n.abs(rtmax),max_height=200e3)#=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
+        #print(rtmp)
         if rtmp[-1] != rtmax:
             print("not the same time in atmospheric propagator!")
             exit(0)
