@@ -801,14 +801,14 @@ class msis_trajectory:
                 ax11.set_ylabel("North (km)")
 
                 for mi in range(n_models):
-                    ax11.plot(rmodels[mi][1][:,0]/1e3,rmodels[mi][1][:,1]/1e3,color="red",alpha=0.1)
+#                    ax11.plot(rmodels[mi][1][:,0]/1e3,rmodels[mi][1][:,1]/1e3,color="red",alpha=0.1)
                     ax11.plot(models[mi]["pos_e"]/1e3, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
 
                 #ax11.contour(u_f*100,u_f*100,20.0*n.log10(g_f),cmap="gray",zorder=1)
                 #ax11.contour(u_f*100,u_f*100,20.0*n.log10(g_f),zorder=1)
 
-                ax11.set_xlim([-0.11*5*100,0.11*5*100])
-                ax11.set_ylim([-0.11*5*100,0.11*5*100])
+#                ax11.set_xlim([-0.11*5*100,0.11*5*100])
+ #               ax11.set_ylim([-0.11*5*100,0.11*5*100])
                 fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.95,"a)")
                 fig.text(0.34,0.95,"b)")
@@ -833,7 +833,7 @@ class msis_trajectory:
 #                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
-                    ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
+                    #ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
                     ax12.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
                 ax12.set_ylim([n.min(pos_u/1e3)-2,2+n.max(pos_u/1e3)])
