@@ -909,7 +909,7 @@ class msis_trajectory:
                 for mi in range(n_models):
                     if mi == 0:
                         ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=1,label="extrapolated")
-                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="observed")
+                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="fit")
                     else:
                         ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
                         ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
