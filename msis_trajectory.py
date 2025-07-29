@@ -907,154 +907,155 @@ class msis_trajectory:
 
                 plt.show()
 
-                fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
+                if False: # old style plot
+                    fig,((ax11,ax12,ax13),(ax21,ax22,ax23),(ax31,ax32,ax33))=plt.subplots(3,3,figsize=(12,9))
 
 
 
-                    #                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
-                    #               plt.subplot(231)
-                # all measurements
-                ax11.plot(time_veco, pos_eo/1e3,".",color="blue")
-                # clustered measurements
-                ax11.plot(time_vec, pos_e/1e3,".",color="red")
-                
-                # best fit model plus uncertainty
-                for mi in range(n_models):
-                    ax11.plot(time_vec, models[mi]["pos_e"]/1e3,alpha=0.5,color="gray")
-                # best fit model 
-                ax11.plot(time_vec, model["pos_e"]/1e3,color="black")
-                ax11.set_title("$\sigma_E=%1.0f$ (m)"%(e_std))
-                ax11.set_xlabel("Time (s)")
-                ax11.set_ylabel("East (km)")
+                        #                plt.figure(figsize=(3*8*0.6,2*6.4*0.6))                
+                        #               plt.subplot(231)
+                    # all measurements
+                    ax11.plot(time_veco, pos_eo/1e3,".",color="blue")
+                    # clustered measurements
+                    ax11.plot(time_vec, pos_e/1e3,".",color="red")
+                    
+                    # best fit model plus uncertainty
+                    for mi in range(n_models):
+                        ax11.plot(time_vec, models[mi]["pos_e"]/1e3,alpha=0.5,color="gray")
+                    # best fit model 
+                    ax11.plot(time_vec, model["pos_e"]/1e3,color="black")
+                    ax11.set_title("$\sigma_E=%1.0f$ (m)"%(e_std))
+                    ax11.set_xlabel("Time (s)")
+                    ax11.set_ylabel("East (km)")
 
-                #                plt.subplot(232)
-                ax12.plot(time_veco, pos_no/1e3,".",color="blue")                            
-                ax12.plot(time_vec, pos_n/1e3,".",color="red")            
-                for mi in range(n_models):
-                    ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
+                    #                plt.subplot(232)
+                    ax12.plot(time_veco, pos_no/1e3,".",color="blue")                            
+                    ax12.plot(time_vec, pos_n/1e3,".",color="red")            
+                    for mi in range(n_models):
+                        ax12.plot(time_vec, models[mi]["pos_n"]/1e3,alpha=0.5,color="gray")
 
-                ax12.plot(time_vec, model["pos_n"]/1e3,color="black")            
+                    ax12.plot(time_vec, model["pos_n"]/1e3,color="black")            
 
-                ax12.set_title("$\sigma_N=%1.0f$ (m)"%(n_std))                
-                ax12.set_xlabel("Time (s)")
-                ax12.set_ylabel("North (km)")            
+                    ax12.set_title("$\sigma_N=%1.0f$ (m)"%(n_std))                
+                    ax12.set_xlabel("Time (s)")
+                    ax12.set_ylabel("North (km)")            
 
-                #                plt.subplot(233)
-                ax13.plot(time_veco, pos_uo/1e3,".",color="blue")                                            
-                ax13.plot(time_vec, pos_u/1e3,".",color="red")            
-                for mi in range(n_models):
-                    ax13.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+                    #                plt.subplot(233)
+                    ax13.plot(time_veco, pos_uo/1e3,".",color="blue")                                            
+                    ax13.plot(time_vec, pos_u/1e3,".",color="red")            
+                    for mi in range(n_models):
+                        ax13.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
-                ax13.plot(time_vec, model["pos_u"]/1e3,color="black")
-                ax13.set_xlabel("Time (s)")
-                ax13.set_ylabel("Up (km)")            
-                ax13.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
+                    ax13.plot(time_vec, model["pos_u"]/1e3,color="black")
+                    ax13.set_xlabel("Time (s)")
+                    ax13.set_ylabel("Up (km)")            
+                    ax13.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
-                # plt.subplot(234)
-                ax21.plot(time_veco, n.angle(zppo[0,:]),".",color="blue")
-                for mi in range(n_models):
-                    ax21.plot(time_vec, n.angle(models[mi]["zpp"][0,:]),alpha=0.5,color="gray")
+                    # plt.subplot(234)
+                    ax21.plot(time_veco, n.angle(zppo[0,:]),".",color="blue")
+                    for mi in range(n_models):
+                        ax21.plot(time_vec, n.angle(models[mi]["zpp"][0,:]),alpha=0.5,color="gray")
 
 
-                ax21.plot(time_vec, n.angle(zpp[0,:]),".",color="red")
-                ax21.plot(time_vec, n.angle(model["zpp"][0,:]),color="black")                
+                    ax21.plot(time_vec, n.angle(zpp[0,:]),".",color="red")
+                    ax21.plot(time_vec, n.angle(model["zpp"][0,:]),color="black")                
 
-                ax21.set_xlabel("Time (s)")
-                ax21.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
-                ax21.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                    ax21.set_xlabel("Time (s)")
+                    ax21.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
+                    ax21.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
-                #plt.subplot(235)
-                for mi in range(n_models):
-                    vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
-                    ax22.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
-                    ax22.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.5)
+                    #plt.subplot(235)
+                    for mi in range(n_models):
+                        vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                        ax22.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.5)
+                        ax22.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.5)
 
-                vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
-                vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
-                vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
-                ax22.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
-                ax22.set_xlabel("Time (s)")
-                ax22.set_ylabel("Velocity (km/s)")            
-                ax22.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+                    vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
+                    vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
+                    vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
+                    ax22.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
+                    ax22.set_xlabel("Time (s)")
+                    ax22.set_ylabel("Velocity (km/s)")            
+                    ax22.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
-                #                plt.subplot(236)
+                    #                plt.subplot(236)
 
-                for mi in range(n_models):
-                    vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                    for mi in range(n_models):
+                        vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                        acc_e=n.gradient(vel_e,1e-3)
+                        acc_n=n.gradient(vel_n,1e-3)
+                        acc_u=n.gradient(vel_u,1e-3)
+                        ax23.plot(models[mi]["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="gray",alpha=0.5)
+                    vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
+                    vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
+                    vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
                     acc_e=n.gradient(vel_e,1e-3)
                     acc_n=n.gradient(vel_n,1e-3)
                     acc_u=n.gradient(vel_u,1e-3)
-                    ax23.plot(models[mi]["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="gray",alpha=0.5)
-                vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
-                vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
-                vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)            
-                acc_e=n.gradient(vel_e,1e-3)
-                acc_n=n.gradient(vel_n,1e-3)
-                acc_u=n.gradient(vel_u,1e-3)
 
-                ax23.plot(model["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="black")
-                ax23.set_xlabel("Time (s)")
-                ax23.set_title("$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
-                ax23.set_ylabel("Deceleration (km/s$^2$)")
+                    ax23.plot(model["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="black")
+                    ax23.set_xlabel("Time (s)")
+                    ax23.set_title("$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
+                    ax23.set_ylabel("Deceleration (km/s$^2$)")
 
 
-                # null at 0.08
-                ax31.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray",zorder=1)
-                ax31.plot(hex_lo,hex_mo,".",label="hex",color="blue",zorder=2)
-                ax31.plot(anemone_lo,anemone_mo,".",label="hex",color="blue",zorder=2)                                
-                ax31.plot(hex_l,hex_m,".",label="hex",color="orange",zorder=3)
-                ax31.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=4,s=4)                
-                ax31.set_aspect("equal")
-                om=n.linspace(0,2*n.pi,num=200)
-                ax31.set_xlabel("East-West (dcos)")
-                ax31.set_ylabel("North-South (dcos)")
-                # anemone aliasing
-                ax31.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")
-                # hexagon aliasing
-                ax31.plot(0.3*n.cos(om),0.31*n.sin(om),color="orange",label="hexagon unambiguous")
-                # tx main lobe
-                ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
-                # L = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
-                # L*n.sin(elang)=n.arcsin(pos[0,2]/L)
-                #L0 = n.sqrt( vel_model[0,0]**2.0 + vel_model[0,1]**2.0 + vel_model[0,2]**2.0 )
-                #initial_elevation=180.0*n.arcsin(-vel_model[0,2]/L0)/n.pi
-                #ax31.set_title("el=%1.2f$^{\circ}$"%(initial_elevation))
-                ax31.set_xlim([-0.35,0.35])
-                ax31.set_ylim([-0.35,0.35])
+                    # null at 0.08
+                    ax31.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray",zorder=1)
+                    ax31.plot(hex_lo,hex_mo,".",label="hex",color="blue",zorder=2)
+                    ax31.plot(anemone_lo,anemone_mo,".",label="hex",color="blue",zorder=2)                                
+                    ax31.plot(hex_l,hex_m,".",label="hex",color="orange",zorder=3)
+                    ax31.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=4,s=4)                
+                    ax31.set_aspect("equal")
+                    om=n.linspace(0,2*n.pi,num=200)
+                    ax31.set_xlabel("East-West (dcos)")
+                    ax31.set_ylabel("North-South (dcos)")
+                    # anemone aliasing
+                    ax31.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")
+                    # hexagon aliasing
+                    ax31.plot(0.3*n.cos(om),0.31*n.sin(om),color="orange",label="hexagon unambiguous")
+                    # tx main lobe
+                    ax31.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+                    # L = n.sqrt( pos[0,0]**2.0 + pos[0,1]**2.0 + pos[0,2]**2.0 )
+                    # L*n.sin(elang)=n.arcsin(pos[0,2]/L)
+                    #L0 = n.sqrt( vel_model[0,0]**2.0 + vel_model[0,1]**2.0 + vel_model[0,2]**2.0 )
+                    #initial_elevation=180.0*n.arcsin(-vel_model[0,2]/L0)/n.pi
+                    #ax31.set_title("el=%1.2f$^{\circ}$"%(initial_elevation))
+                    ax31.set_xlim([-0.35,0.35])
+                    ax31.set_ylim([-0.35,0.35])
 
-                ax32.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=2,s=4)
-                ax32.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray")
-                ax32.set_aspect("equal")
-                ax32.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")        
-                ax32.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
-                ax32.plot(0.05*n.cos(om),0.05*n.sin(om),color="green",label="rcs region")                             
-                ax32.set_xlim([-0.11,0.11])
-                ax32.set_ylim([-0.11,0.11])
-                ax32.set_xlabel("East-West (dcos)")
-                ax32.set_ylabel("North-South (dcos)")                
+                    ax32.scatter(anemone_l,anemone_m,c=10.0*n.log10(snr),zorder=2,s=4)
+                    ax32.contourf(u_f,u_f,20.0*n.log10(g_f),cmap="gray")
+                    ax32.set_aspect("equal")
+                    ax32.plot(0.11*n.cos(om),0.105*n.sin(om),color="blue",label="anomony unambiguous")        
+                    ax32.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")
+                    ax32.plot(0.05*n.cos(om),0.05*n.sin(om),color="green",label="rcs region")                             
+                    ax32.set_xlim([-0.11,0.11])
+                    ax32.set_ylim([-0.11,0.11])
+                    ax32.set_xlabel("East-West (dcos)")
+                    ax32.set_ylabel("North-South (dcos)")                
 
-                ax33.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
-                ax33.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
-                ax33.set_xlabel("Time (s)")
-                ax33.set_ylabel("RCS (dBsm)")
-        
+                    ax33.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
+                    ax33.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
+                    ax33.set_xlabel("Time (s)")
+                    ax33.set_ylabel("RCS (dBsm)")
             
-                ax33.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
-                ax332 = ax33.twinx()
-                ax332.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
-                ax332.set_ylabel("SNR (dB)")
                 
-                plt.tight_layout()
-                if not mc.opts.interactive:
-                    plt.savefig("%sbest_fit.png"%(fname),dpi=150)
-                    plt.close()
-                    plt.clf()
-                else:
-                    plt.show()
+                    ax33.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
+                    ax332 = ax33.twinx()
+                    ax332.plot(time_vec,10.0*n.log10(snr),".",color="lightblue")
+                    ax332.set_ylabel("SNR (dB)")
+                    
+                    plt.tight_layout()
+                    if not mc.opts.interactive:
+                        plt.savefig("%sbest_fit.png"%(fname),dpi=150)
+                        plt.close()
+                        plt.clf()
+                    else:
+                        plt.show()
   
         h.close()
 
