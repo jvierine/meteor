@@ -869,11 +869,19 @@ class msis_trajectory:
                 ax21.set_ylabel("Up (km)")
                                 #plt.subplot(235)
                 for mi in range(n_models):
-                    vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
-                    vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
-                    ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.2)
-                    ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.2)
+                    if mi == 0:
+                        vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                        ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=1,label="observed")
+                        ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=1,label="extrapolated")
+
+                    else:
+                        vel_e=n.gradient(models[mi]["posfun_e"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_n=n.gradient(models[mi]["posfun_n"](models[mi]["model_t"]),1e-3,edge_order=2)
+                        vel_u=n.gradient(models[mi]["posfun_u"](models[mi]["model_t"]),1e-3,edge_order=2)            
+                        ax21.plot(models[mi]["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="gray",alpha=0.2)
+                        ax21.plot(rmodels[mi][0],rmodels[mi][2]/1e3,color="red",alpha=0.2)
 
                 #rmodels.append(self.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6]))
 
@@ -894,8 +902,8 @@ class msis_trajectory:
                 #ax22.set_position([0.08,0.6,plot_w,plot_h])
                 for mi in range(n_models):
                     if mi == 0:
-                        ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=1,label="observed")
-                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="unobserved")
+                        ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=1,label="extrapolated")
+                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="observed")
                     else:
                         ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
                         ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
