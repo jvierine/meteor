@@ -836,8 +836,8 @@ class msis_trajectory:
                     #ax12.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
                     ax12.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
-                ax12.set_ylim([n.min(pos_u/1e3)-2,2+n.max(pos_u/1e3)])
-                ax12.set_xlim([n.min(time_vec)-0.05,n.max(time_vec)+0.05])
+                ax12.set_ylim([n.min(pos_u/1e3)-1,1+n.max(pos_u/1e3)])
+                ax12.set_xlim([n.min(time_vec)-0.02,n.max(time_vec)+0.02])
 
                 ax13 = fig.add_subplot(111)
                 ax13.set_position([0.74,0.6,plot_w,plot_h])
