@@ -898,6 +898,8 @@ class msis_trajectory:
                 ax21.legend()
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Velocity (km/s)")            
+
+                fig.text(0.09,0.09,"$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
                 ax22 = fig.add_subplot(111)
@@ -913,7 +915,7 @@ class msis_trajectory:
                         ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
 
                 ax22.set_xlabel("Time (s)")
-                ax22.legend()
+                #ax22.legend()
                 ax22.set_ylabel("Velocity (km/s)")            
 
 
