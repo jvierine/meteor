@@ -236,7 +236,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     # take into account the uncertainty of the initial detection for the keplerian elements.
     # 
     kep_cov=np.dot(np.dot(J,C),J.T)
-    print("Kepler")
+    print("Kepler q=%1.2f"%(keps[0]*(1-keps[1])))
     print(keps[0:6])
 
     print("kepcov")
