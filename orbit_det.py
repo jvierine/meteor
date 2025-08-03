@@ -102,7 +102,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         rtmax=rtm[-1]
         # initial position above atmosphere
         rtpos0=rp[-1,:]
-        print(rtpos0)
+        print("rtpos0",rtpos0)
         # initial velocity above atmosphere
         rtvel0=rv[-1]*ru0
 
@@ -154,7 +154,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     #print(results_hat.keys())
 
     # linearized error calculations
-    dxs=n.array([100,100,100,100,100,100,0.01*xhat[6]])
+    dxs=n.array([100,100,100,100,100,100,0.1*xhat[6]])
     J=np.zeros([6,7])
     #print(rtmax)
     for i in range(7):
@@ -214,6 +214,8 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         J[3,i]=angle_diff(keps_dx[3],keps[3])/dxs[i]
         J[4,i]=angle_diff(keps_dx[4],keps[4])/dxs[i]
         J[5,i]=angle_diff(keps_dx[5],keps[5])/dxs[i]
+        print("J")
+        print(J)
 
     # x_kep = f(x_obs_ml) + J (x_obs_ml-x_obs) + J xi_err
     # pos, vel, ballistic coefficient
