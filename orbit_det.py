@@ -143,10 +143,9 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
     #print(results_hat["t"][-1])
     #print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
-    print("Kepler")
+  
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
     keps[0]=keps[0]/c.au
-    print(keps[0:6])
 
 
 
@@ -237,7 +236,9 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     # take into account the uncertainty of the initial detection for the keplerian elements.
     # 
     kep_cov=np.dot(np.dot(J,C),J.T)
-    
+    print("Kepler")
+    print(keps[0:6])
+
     print("kepcov")
     print(np.sqrt(np.diag(kep_cov)))
 
