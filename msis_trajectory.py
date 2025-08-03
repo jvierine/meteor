@@ -254,7 +254,7 @@ class msis_trajectory:
         self.set_date(date0)
 #        print(date0)
 
-    def set_date(self, date0=n.datetime64("2023-09-01T12:00"),debug_date=True):
+    def set_date(self, date0=n.datetime64("2023-09-01T12:00"),debug_date=False):
         """
         set date and precalculate msis density profile for specific date
         """
