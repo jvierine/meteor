@@ -154,7 +154,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     #print(results_hat.keys())
 
     # linearized error calculations
-    dxs=n.array([100,100,100,100,100,100,0.1*xhat[6]])
+    dxs=n.array([1000,1000,1000,1000,1000,1000,0.1*xhat[6]])
     J=np.zeros([6,7])
     #print(rtmax)
     for i in range(7):
