@@ -154,7 +154,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     #print(results_hat.keys())
 
     # linearized error calculations
-    dxs=n.array([1000,1000,1000,1000,1000,1000,0.1*xhat[6]])
+    dxs=n.array([100,100,100,100,100,100,0.01*xhat[6]])
     J=np.zeros([6,7])
     #print(rtmax)
     for i in range(7):
@@ -179,7 +179,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
             statesp[0:3,0]=rtpos0p#xhat[0:6]
             statesp[3:6,0]=rtvel0p#xhat[0:6]
         else:
-            statesp[0:6,0]=xhat[0:6]
+            statesp[0:6,0]=xhatp[0:6]
 
         # rotate and translate to itrs (ecef)
         states_ecef_hatp = statesp[:,0].copy()
