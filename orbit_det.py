@@ -141,12 +141,15 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         progress_bar=False,
     )
     results_hat["t"] = results_hat["t"].sec    # astropy time delta, seconds since epoch
-    print(results_hat["t"][-1])
-    print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
+    #print(results_hat["t"][-1])
+    #print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
     print("Kepler")
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
     keps[0]=keps[0]/c.au
     print(keps[0:6])
+
+
+
 
     # I need to store these keys too...
     #ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
@@ -216,8 +219,9 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         J[3,i]=angle_diff(keps_dx[3],keps[3])/dxs[i]
         J[4,i]=angle_diff(keps_dx[4],keps[4])/dxs[i]
         J[5,i]=angle_diff(keps_dx[5],keps[5])/dxs[i]
-    print("J")
-    print(J)
+    #
+    #print("J")
+    #print(J)
 
     # x_kep = f(x_obs_ml) + J (x_obs_ml-x_obs) + J xi_err
     # pos, vel, ballistic coefficient
