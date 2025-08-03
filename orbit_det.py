@@ -270,6 +270,10 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     h.close()
 
 if __name__ == "__main__":
+
+    print(angle_diff(359,1))
+    print(angle_diff(1,350))
+
     print(mc.data_path)
     fl=glob.glob("%s/2*.h5"%(mc.data_path))
     fl.sort()
