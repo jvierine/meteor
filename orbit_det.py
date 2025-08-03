@@ -102,6 +102,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         rtmax=rtm[-1]
         # initial position above atmosphere
         rtpos0=rp[-1,:]
+        print(rtpos0)
         # initial velocity above atmosphere
         rtvel0=rv[-1]*ru0
 
@@ -235,15 +236,15 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     h.close()
     h=h5py.File(fname,"a")
     if extrapolate_atmospheric_entry:
-        if "kepler_above" in h.keys():
-            del h["kepler_above"]
-        h["kepler_above"]=keps
-        if "kepler_cov_above" in h.keys():
-            del h["kepler_cov_above"]    
-        h["kepler_cov_above"]=kep_cov
-        if "kepler_epoch_unix_above" in h.keys():
-            del h["kepler_epoch_unix_above"]
-        h["kepler_epoch_unix_above"]=h["t0"][()]+results_hat["t"][-1]
+        if "above_atmos_kepler" in h.keys():
+            del h["above_atmos_kepler"]
+        h["above_atmos_kepler"]=keps
+        if "above_atmos_kepler_cov" in h.keys():
+            del h["above_atmos_kepler_cov"]    
+        h["above_atmos_kepler_cov"]=kep_cov
+        if "above_atmos_kepler_epoch_unix" in h.keys():
+            del h["above_atmos_kepler_epoch_unix"]
+        h["above_atmos_kepler_epoch_unix"]=h["t0"][()]+results_hat["t"][-1]
 
         # state above atmosphere
         if "above_atmos_state" in h.keys():
@@ -273,7 +274,8 @@ if __name__ == "__main__":
     for fi in range(rank,len(fl),size):
         print(fl[fi])
         try:
-            od_file(fname=fl[fi])
+            od_file(fname=fl[fi],extrapolate_atmospheric_entry=False)
+            od_file(fname=fl[fi],extrapolate_atmospheric_entry=True)
         except:
             traceback.print_exc()
                 
