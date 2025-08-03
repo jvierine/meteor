@@ -273,7 +273,7 @@ if __name__ == "__main__":
 
     print(angle_diff(359,1))
     print(angle_diff(1,350))
-
+    exit(0)
     print(mc.data_path)
     fl=glob.glob("%s/2*.h5"%(mc.data_path))
     fl.sort()
