@@ -145,8 +145,8 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
     print("Kepler")
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
-    print(keps[0:6])
     keps[0]=keps[0]/c.au
+    print(keps[0:6])
 
     # I need to store these keys too...
     #ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
