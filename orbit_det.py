@@ -102,7 +102,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         rtmax=rtm[-1]
         # initial position above atmosphere
         rtpos0=rp[-1,:]
-        print("rtpos0",rtpos0)
+#        print("rtpos0",rtpos0)
         # initial velocity above atmosphere
         rtvel0=rv[-1]*ru0
 
