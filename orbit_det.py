@@ -214,8 +214,8 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         J[3,i]=angle_diff(keps_dx[3],keps[3])/dxs[i]
         J[4,i]=angle_diff(keps_dx[4],keps[4])/dxs[i]
         J[5,i]=angle_diff(keps_dx[5],keps[5])/dxs[i]
-        print("J")
-        print(J)
+    print("J")
+    print(J)
 
     # x_kep = f(x_obs_ml) + J (x_obs_ml-x_obs) + J xi_err
     # pos, vel, ballistic coefficient
