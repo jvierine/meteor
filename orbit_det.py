@@ -145,7 +145,8 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
     print(results_hat["kepler_HeliocentricMeanEcliptic"].shape)
     print("Kepler")
     keps[0:6]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
-#    keps[0]=keps[0]/c.au
+    print(keps[0:6])
+    keps[0]=keps[0]/c.au
 
     # I need to store these keys too...
     #ra_orb_ecliptic = hf["radiant_orbit_ra_GeocentricMeanEcliptic"][()]
@@ -205,9 +206,10 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True):
         )
         results_hat_dx["t"] = results_hat_dx["t"].sec    # astropy time delta, seconds since epoch
         keps_dx=results_hat_dx["kepler_HeliocentricMeanEcliptic"][:,-1,0]
+        keps_dx[0]=keps_dx[0]/c.au
         # unwrap 360 deg!!!
         # normalize semi-major axis to au!!!
-        J[0,i]=(keps_dx[0]-keps[0])/dxs[i]/c.au
+        J[0,i]=(keps_dx[0]-keps[0])/dxs[i]
         J[1,i]=(keps_dx[1]-keps[1])/dxs[i]
         J[2,i]=(keps_dx[2]-keps[2])/dxs[i]
         # unwrap angle difference!
