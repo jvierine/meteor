@@ -46,7 +46,14 @@ gs = gridspec.GridSpec(2, 1, height_ratios=[1, 2], hspace=0.0)
 ax2 = fig.add_subplot(gs[1])
 # Top 1D histogram (velocity only)
 ax1 = fig.add_subplot(gs[0],sharex=ax2)
-ax1.hist(vg, bins=vel_bins)#, color='skyblue', edgecolor='black')
+counts,bins=n.histogram(vg,bins=vel_bins)
+ax1.stairs(counts,bins,label="normal")#, color='skyblue', edgecolor='black')
+bin_vel=0.5*(bins[0:(len(bins)-1)]+bins[1:len(bins)])
+#
+# 1/(bin_vel**3)
+#
+ax1.stairs(counts*(60**3/(bin_vel**3)),bins,label=r"$v^{-3}$ scaled")
+ax1.legend()
 ax1.set_ylabel("Count per km/s")
 ax1.tick_params(labelbottom=False, bottom=False)
 #ax1.set_xticks([])  # Hide x-ticks to avoid redundancy
