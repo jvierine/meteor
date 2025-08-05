@@ -48,6 +48,7 @@ ax2 = fig.add_subplot(gs[1])
 ax1 = fig.add_subplot(gs[0],sharex=ax2)
 counts,bins=n.histogram(vg,bins=vel_bins)
 ax1.stairs(counts,bins,label="normal")#, color='skyblue', edgecolor='black')
+ax1.set_yscale("log")
 bin_vel=0.5*(bins[0:(len(bins)-1)]+bins[1:len(bins)])
 #
 # 1/(bin_vel**3)
