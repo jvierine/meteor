@@ -74,7 +74,6 @@ for fi in range(len(fl)):
             vhor=n.sqrt(xhat[3]**2.0 + xhat[4]**2.0)
             vz=xhat[5]
             za=180*n.arctan(n.abs(vz)/vhor)/n.pi
-
             
             vg=n.linalg.norm(xhat[3:6])/1e3
             
@@ -177,23 +176,40 @@ pose=n.array(pose)
 posn=n.array(posn)
 posu=n.array(posu)
 
-ho=h5py.File("%s/kep_collect.h5"%(mc.data_path),"w")
+ho=h5py.File("%s/kep_collect_std.h5"%(mc.data_path),"w")
+# time of initial detection (unix seconds)
 ho["t0"]=t0s
+# keplerian parameters from rebound (after zenithal attraction
+# semimajor axis (m), eccentricity, inclination (deg), angle of periapsis (deg), 
 ho["kepler"]=keps
 ho["kepler_std"]=kep_std
+# initial pos, vel, ballistic coeff
 ho["msis_xhat"]=msis_xhat
+# std estimate for above
 ho["msis_std"]=msis_std
+# epoch for keplerian (outside of Earth-Sun Hill sphere)
 ho["kep_t0"]=kep_t0s
+# ballistic coeff kg/m^2
 ho["bc"]=bcs
+# vg
 ho["vels"]=vels
+# peak rcs
 ho["rcs"]=rcss
+# path length
 ho["path_length"]=path_lengths
+# initial height
 ho["h0"]=h0s
+# filename for datafile
 ho["fn"]=fn
+# zenith angle
 ho["zenith_angle"]=zenith_angles
+# sun-centered ecliptic longitude
 ho["slon"]=slons
+# sun-centered ecliptic latitude
 ho["slat"]=slats
+# eclipting longitude of the center (earth centered ecliptic true mean)
 ho["sun_lon"]=sun_lons
+# position of meteor at maximum rcs
 ho["pose"]=pose
 ho["posn"]=posn
 ho["posu"]=posu
