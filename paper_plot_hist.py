@@ -47,17 +47,19 @@ ax2 = fig.add_subplot(gs[1])
 # Top 1D histogram (velocity only)
 ax1 = fig.add_subplot(gs[0],sharex=ax2)
 counts,bins=n.histogram(vg,bins=vel_bins)
-ax1.stairs(counts,bins,label="normal")#, color='skyblue', edgecolor='black')
+ax1.stairs(counts,bins,label="w=1")#, color='skyblue', edgecolor='black')
 ax1.set_yscale("log")
 ax1.set_ylim([1e3,1e6])
 bin_vel=0.5*(bins[0:(len(bins)-1)]+bins[1:len(bins)])
 #
 # 1/(bin_vel**3)
 #
-ax1.stairs(counts*(60**3/(bin_vel**3)),bins,label=r"$v^{-3}$")
-ax1.legend(frameon=False,ncol=2,loc="upper right",borderpad=0.1,labelspacing=0.1,columnspacing=0.25)
+ax1.stairs(counts*(60**3/(bin_vel**3)),bins,label=r"$w=v^{-3}$")
+ax1.legend(frameon=False,ncol=2,loc="upper right",handlelength=0.8,borderpad=0.1,labelspacing=0.1,columnspacing=0.5)
 ax1.set_ylabel("Count per km/s")
 ax1.tick_params(labelbottom=False, bottom=False)
+ax1.grid(True,linestyle='--', alpha=0.7)
+
 #ax1.set_xticks([])  # Hide x-ticks to avoid redundancy
 # Middle (spacer)
 #ax1_spacer = fig.add_subplot(gs[1])
