@@ -324,15 +324,17 @@ def obs_stats():
 
     dt_all=t0s.astype('datetime64[s]')
     
-    fig, ax = plt.subplots(figsize=(2*244/72,3.4))
+    fig = plt.figure(figsize=(2*244/72,3))
+    ax = fig.add_subplot(111)
+    ax.set_position([0.0,0.0,1,2])
     cnt,be,ot=ax.hist(dt_all,bins=n_days,label="all",color="C0")
     ax.set_yscale("log")
-    ax.set_ylim([100,100000])
+    ax.set_ylim([100,5e4])
     axc=ax.twinx()
     axc.plot(be[0:(len(be)-1)],n.cumsum(cnt),color="C0")
     axc.set_ylabel("Cumulative detections")
     axc.set_yscale("log")
-    axc.set_ylim([100,1e8])    
+    axc.set_ylim([100,5e7])    
     r=merge_keps()
     import estimate_beta as eb
     r=eb.pr_lifetime(r)
@@ -349,8 +351,9 @@ def obs_stats():
     ax.set_xlabel("Date")
     ax.set_ylabel("Detections per day")
 #    ax.set_title("%d meteors"%(len(r["t0"])))
-    ax.legend(loc="upper left",frameon=False)
-    fig.autofmt_xdate(rotation=45)
+    ax.legend(loc="upper left",frameon=False,ncol=2,handlelength=0.8,borderpad=0.1,labelspacing=0.1,columnspacing=0.5)
+    
+    fig.autofmt_xdate(rotation=25)
     plt.savefig("figs/obs_stats.png",dpi=300, bbox_inches="tight")
     plt.show()
     print("found %d meteor orbits in catalogue"%(r["keps"].shape[0]))
