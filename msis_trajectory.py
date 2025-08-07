@@ -14,7 +14,7 @@ import scipy.interpolate as interp
 import os
 import scipy.optimize as so
 import scipy.constants as c
-
+import scipy.interpolate as sint
 
 import fastecef2h
 import jcoord
@@ -774,6 +774,7 @@ class msis_trajectory:
                 max_rcs_est=n.max(rcs_est)
             
             plot_overview=True
+
             if (vel_std < 10) and (plot_overview):
 
                 n_models=95
@@ -794,7 +795,7 @@ class msis_trajectory:
                 ax11 = fig.add_subplot(111)
                 plot_w=0.25
                 plot_h=0.38
-                marks=2
+                marks=1
                 ax11.set_position([0.08,0.6,plot_w,plot_h])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=marks,color="blue",zorder=5)
                 #ax11.errorbar(pos_e/1e3, pos_n/1e3, xerr=2*e_std/1e3, yerr=2*n_std/1e3, fmt="none", color="blue",zorder=5)
@@ -922,8 +923,16 @@ class msis_trajectory:
                 ax23 = fig.add_subplot(111)
                 ax23.set_position([0.74,0.1,plot_w,plot_h])
 
-                ax23.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
-                ax23.plot(time_vec[rcs_idx],10.0*n.log10(rcs_est[rcs_idx]),".",color="green")            
+#                ax23.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
+                ax23.plot(time_vec,10.0*n.log10(rcs_est),".",markersize=marks,color="blue") 
+                rcsdbm=10.0*n.log10(rcs_est)         
+                n_knots=32
+                if len(time_vec)  < 32:
+                    n_knots=int(len(time_vec)/2)
+                t_knots=n.linspace(n.min(time_vec),n.max(time_vec),n_knots)
+                rcs_spline=sint.make_lsq_spline(time_vec,rcsdbm,t_knots)
+                tint_vec=n.linspace(n.min(time_vec),n.max(time_vec),200)
+                ax23.plot(time_vec,rcs_spline(tint_vec),color="gray",zorder=5)
                 ax23.set_xlabel("Time (s)")
                 ax23.set_ylabel("RCS (dBsm)")        
                 #ax23.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
@@ -1089,6 +1098,9 @@ class msis_trajectory:
                         plt.show()
   
         h.close()
+#        vel_e=n.gradient(model["posfun_e"](model["model_t"]),1e-3,edge_order=2)
+ #       vel_n=n.gradient(model["posfun_n"](model["model_t"]),1e-3,edge_order=2)
+  #      vel_u=n.gradient(model["posfun_u"](model["model_t"]),1e-3,edge_order=2)   
 
         h=h5py.File(fname,"a")
         if "msis_xhat" in h.keys():
