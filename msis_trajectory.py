@@ -795,7 +795,7 @@ class msis_trajectory:
                 ax11 = fig.add_subplot(111)
                 plot_w=0.25
                 plot_h=0.38
-                marks=1
+                marks=2
                 ax11.set_position([0.08,0.6,plot_w,plot_h])
                 ax11.plot(pos_e/1e3, pos_n/1e3,".",markersize=marks,color="blue",zorder=5)
                 #ax11.errorbar(pos_e/1e3, pos_n/1e3, xerr=2*e_std/1e3, yerr=2*n_std/1e3, fmt="none", color="blue",zorder=5)
