@@ -908,12 +908,17 @@ class msis_trajectory:
                 #ax22 = fig.add_subplot(111)
                 #ax22.set_position([0.08,0.6,plot_w,plot_h])
                 for mi in range(n_models):
+                    mp_t=models[mi]["model_t"]
+                    mp_e=models[mi]["posfun_e"](mp_t)
+                    mp_n=models[mi]["posfun_n"](mp_t)
+                    mp_u=models[mi]["posfun_u"](mp_t)            
+
                     if mi == 0:
                         ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=1,label="extrapolated")
-                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=1,color="gray",label="fit")
+                        ax22.plot(mp_t, mp_u/1e3,alpha=1,color="gray",label="fit")
                     else:
                         ax22.plot(rmodels[mi][0],rmodels[mi][1][:,2]/1e3,color="red",alpha=0.1)
-                        ax22.plot(time_vec, models[mi]["pos_u"]/1e3,alpha=0.5,color="gray")
+                        ax22.plot(mp_t, mp_u/1e3,alpha=0.5,color="gray")
 
                 ax22.set_xlabel("Time (s)")
                 ax22.legend()
