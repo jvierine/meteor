@@ -930,9 +930,9 @@ class msis_trajectory:
   #              if len(time_vec)  < 32:
  #                   n_knots=int(len(time_vec)/2)
 #                t_knots=n.linspace(n.min(time_vec)-2,n.max(time_vec)+2,n_knots)
-                rcs_spline=sint.make_splrep(time_vec,rcsdbm,k=1)
+                rcs_spline=sint.splrep(time_vec,rcsdbm,k=1)
                 tint_vec=n.linspace(n.min(time_vec),n.max(time_vec),200)
-                ax23.plot(tint_vec,rcs_spline(tint_vec),color="gray",zorder=5)
+                ax23.plot(tint_vec,sint.splev(tint_vec,rcs_spline),color="gray",zorder=5)
                 ax23.set_xlabel("Time (s)")
                 ax23.set_ylabel("RCS (dBsm)")        
                 #ax23.set_title("RCS=%1.2f (dBsm)"%(10.0*n.log10(max_rcs_est)))
