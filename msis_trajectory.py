@@ -926,11 +926,11 @@ class msis_trajectory:
 #                ax23.plot(time_vec,10.0*n.log10(rcs_est),".",color="red")
                 ax23.plot(time_vec,10.0*n.log10(rcs_est),".",markersize=marks,color="blue") 
                 rcsdbm=10.0*n.log10(rcs_est)         
-                n_knots=32
-                if len(time_vec)  < 32:
-                    n_knots=int(len(time_vec)/2)
-                t_knots=n.linspace(n.min(time_vec)-2,n.max(time_vec)+2,n_knots)
-                rcs_spline=sint.make_lsq_spline(time_vec,rcsdbm,t_knots,k=1)
+   #             n_knots=32
+  #              if len(time_vec)  < 32:
+ #                   n_knots=int(len(time_vec)/2)
+#                t_knots=n.linspace(n.min(time_vec)-2,n.max(time_vec)+2,n_knots)
+                rcs_spline=sint.make_splrep(time_vec,rcsdbm,k=1)
                 tint_vec=n.linspace(n.min(time_vec),n.max(time_vec),200)
                 ax23.plot(tint_vec,rcs_spline(tint_vec),color="gray",zorder=5)
                 ax23.set_xlabel("Time (s)")
