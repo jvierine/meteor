@@ -137,7 +137,7 @@ for fi in range(len(fl)):
 
                 a_keps.append(h["above_atmos_kepler"][()])
                 a_kep_std.append(n.sqrt(n.diag(h["above_atmos_kepler_cov"][()])))
-                a_kep_t0s.append(n.sqrt(n.diag(h["above_atmos_kepler_epoch_unix"][()])))
+                a_kep_t0s.append(h["above_atmos_kepler_epoch_unix"][()])
 
                 pos_e=h["msis_pos_e"][()]
                 pos_n=h["msis_pos_n"][()]
