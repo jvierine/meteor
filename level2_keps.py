@@ -17,7 +17,6 @@ SMALL_SIZE = 9
 MEDIUM_SIZE = 9
 BIGGER_SIZE = 9
 
-
 import matplotlib.font_manager
 matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
 fpaths = matplotlib.font_manager.findSystemFonts()
@@ -62,7 +61,7 @@ def merge_traj(fnames=[],data_dir="./data"):
         ho.close()
     return({"h0":h0,"vg":vels})
 
-def merge_std(fnames=[],data_dir="./data"):
+def merge_std(fnames=[],data_dir="/mnt/data/juha/maarsy/"):
     h0=[]
     vels=[]
     
@@ -126,7 +125,7 @@ def merge_stats(fnames=[],data_dir="./data"):
         ho.close()
     return(t0s)
 
-def merge_keps(fnames=[],data_dir="./data", min_vel=6):
+def merge_keps(fnames=[],data_dir="/mnt/data/juha/maarsy", min_vel=6):
     #s=sl.iau_showers(verbose=True)
     #print(s.showers["GEM"]["keps"])
 #    print("list of kep_collect.h5 files. trying default")
@@ -134,8 +133,11 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
         fnames=glob.glob("%s/2*/*/kep_collect.h5"%(data_dir))
     fnames.sort()
     ho=h5py.File(fnames[0],"r")
+    print(fnames[0])
     t0s=ho["t0"][()]
     keps=ho["kepler"][()]
+    a_keps=ho["above_atmos_kepler"][()]
+    a_kep_std=ho["above_atmos_kepler_std"][()]        
     kep_std=ho["kepler_std"][()]
     bc=n.log10(ho["bc"][()])
     rcs=10.0*n.log10(ho["rcs"][()])
@@ -154,6 +156,12 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     posu=ho["posu"][()]
     slon_std=[]
     slat_std=[]
+
+
+    posu=ho["posu"][()]
+    posu=ho["posu"][()]
+    posu=ho["posu"][()]    
+    
     snr=None
     if "slon_std" in ho.keys():
         slon_std=ho["slon_std"][()]
@@ -166,13 +174,15 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
     for di in range(1,len(fnames)):
         print(fnames[di])
         ho=h5py.File(fnames[di],"r")
-        if "t0" not in ho.keys() or len(ho["t0"][()]) == 0 or "slat" not in ho.keys():
+        if ("t0" not in ho.keys()) or (len(ho["t0"][()]) == 0) or ("slat" not in ho.keys()) or ("above_atmos_kepler" not in ho.keys()):
             print("no slat,slon %s"%(fnames[di]))
             ho.close()
             continue
         t0s=n.concatenate((t0s,ho["t0"][()]))
         keps=n.vstack((keps,ho["kepler"][()]))
+        a_keps=n.vstack((a_keps,ho["above_atmos_kepler"][()]))        
         kep_std=n.vstack((kep_std,ho["kepler_std"][()]))
+        a_kep_std=n.vstack((a_kep_std,ho["above_atmos_kepler_std"][()]))
         bc=n.concatenate((bc,n.log10(ho["bc"][()])))
         rcs=n.concatenate((rcs,10.0*n.log10(ho["rcs"][()])))
         vels=n.concatenate((vels,ho["vels"][()]))
@@ -229,11 +239,13 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
 #    slon=180*n.angle(n.exp(1j*n.pi*slon/180)*n.exp(-1j*n.pi/2))/n.pi
 
     print("found %d orbits"%(keps.shape[0]))
+    # looks like the angle needs to be shifted towards the sun
     lons=180*n.angle(n.exp(1j*n.pi*slon[gidx]/180)*n.exp(-1j*n.pi/2))/n.pi
     lons=(-(lons+90))-90
 
     res={
         "keps":keps[gidx,:],
+        "a_keps":a_keps[gidx,:],        
         "q":q[gidx],
         "rcs":rcs[gidx],
         "bc":bc[gidx],
@@ -243,6 +255,7 @@ def merge_keps(fnames=[],data_dir="./data", min_vel=6):
         "zenith_angle":zenith_angle[gidx],
         "Tisserand": T[gidx],
         "keps_std": kep_std[gidx],
+        "a_keps_std":a_kep_std[gidx,:],                
         "msis_std": msis_std[gidx],        
         "t0":t0s[gidx],
         "vg":vels[gidx],
