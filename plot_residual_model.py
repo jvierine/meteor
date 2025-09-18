@@ -32,7 +32,7 @@ e_snr=[]
 for si in range(eh.shape[0]):
     eh[si,:]=eh[si,:]/n.max(eh[si,:])
     idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
-    low,med,high)n.percentile(e_resid[idx],[33,50,67])
+    low,med,high=n.percentile(e_resid[idx],[33,50,67])
     #e_model.append(n.std(e_resid[idx]))
     e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
     #n.std(e_resid[idx]))
