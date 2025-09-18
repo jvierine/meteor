@@ -48,6 +48,7 @@ for f in fl:
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
 max_snr=40
+fig = plt.figure(figsize=(244/72, 244/72))
 plt.subplot(221)
 snr_dB=10.0*n.log10(resid_snr)
 eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
@@ -103,7 +104,7 @@ plt.ylabel("North-South residual (m)")
 #plt.title("East-West fit residuals")
 plt.subplot(223)
 #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,500,num=100)))
+uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,300,num=100)))
 u_model=[]
 u_snr=[]
 
@@ -153,7 +154,7 @@ plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
-plt.ylabel("Pulse-to-pulse Doppler phase residual (m/s)")
+plt.ylabel("Doppler residual (m/s)")
 plt.tight_layout()
 plt.savefig("figs/resid_model.png",dpi=300,bbox_inches='tight')
 plt.show()
