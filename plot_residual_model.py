@@ -67,18 +67,22 @@ for f in fl:
     h.close()
 
 
-def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png",uplim=300):
+def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname="figs/resid_model.png",uplim=300):
     max_snr=40
     fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
+    
     plt.subplot(221)
-    snr_dB=10.0*n.log10(resid_snr)
-    eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
+    snr_dB=10.0*n.log10(n.concatenate((resid_snr,resid_snr))
+    eeres=n.concateante((e_resid,n_resid))
+
+    eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(eeres),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
     e_model=[]
     e_snr=[]
+
     for si in range(eh.shape[0]):
         eh[si,:]=eh[si,:]/n.max(eh[si,:])
         idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
-        low,med,high=n.percentile(e_resid[idx],[16,50,84])
+        low,med,high=n.percentile(eeres[idx],[16,50,84])
         #e_model.append(n.std(e_resid[idx]))
         e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
         #n.std(e_resid[idx]))
@@ -92,40 +96,14 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
 
     #plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
     plt.xlabel("SNR (dB)")
-    plt.ylabel("East-West residual (m)")
+    plt.ylabel("EW & NW residual (m)")
     plt.colorbar()
     #plt.title("East-West fit residuals")
 
     plt.subplot(222)
-    #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+    snr_dB=10.0*n.log10(n.concatenate((resid_snr))
 
-    nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
-    n_model=[]
-    n_snr=[]
-
-    for si in range(nh.shape[0]):
-        nh[si,:]=nh[si,:]/n.max(nh[si,:])
-        idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
-        low,med,high=n.percentile(n_resid[idx],[16,50,84])
-        #e_model.append(n.std(e_resid[idx]))
-        n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-
-        #n_model.append(n.std(n_resid[idx]))
-        n_snr.append(0.5*(nx[si]+nx[si+1]))
-
-    plt.pcolormesh(nx,ny,nh.T)
-    plt.plot(e_snr,e_model,color="red",linewidth=3)
-
-    plt.colorbar()
-    ##print(nh.shape)
-    #plt.pcolormesh()
-    plt.xlabel("SNR (dB)")
-    plt.ylabel("North-South residual (m)")
-    #plt.colorbar()
-    #plt.title("East-West fit residuals")
-    plt.subplot(223)
-    #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,uplim,num=100)))
+    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
     u_model=[]
     u_snr=[]
 
@@ -144,7 +122,58 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
     plt.plot(u_snr,u_model,color="red",linewidth=3)
 
     plt.xlabel("SNR (dB)")
-    plt.ylabel("Up residual (m)")
+    plt.ylabel("0.5 MHz Up residual (m)")
+    plt.colorbar()
+
+    if False:
+        nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
+        n_model=[]
+        n_snr=[]
+
+        for si in range(nh.shape[0]):
+            nh[si,:]=nh[si,:]/n.max(nh[si,:])
+            idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
+            low,med,high=n.percentile(n_resid[idx],[16,50,84])
+            #e_model.append(n.std(e_resid[idx]))
+            n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+
+            #n_model.append(n.std(n_resid[idx]))
+            n_snr.append(0.5*(nx[si]+nx[si+1]))
+
+        plt.pcolormesh(nx,ny,nh.T)
+        plt.plot(e_snr,e_model,color="red",linewidth=3)
+
+        plt.colorbar()
+        ##print(nh.shape)
+        #plt.pcolormesh()
+        plt.xlabel("SNR (dB)")
+        plt.ylabel("North-South residual (m)")
+    #plt.colorbar()
+    #plt.title("East-West fit residuals")
+    plt.subplot(223)
+    snr_dB2=10.0*n.log10(n.concatenate((resid_snr2))
+
+    #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
+    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr2),n.abs(u_resid2),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,60,num=100)))
+    u_model=[]
+    u_snr=[]
+
+    for si in range(uh.shape[0]):
+        uh[si,:]=uh[si,:]/n.max(uh[si,:])
+        idx=n.where( (snr_dB2 > ux[si]) & (snr_dB2< ux[si+1]))[0]
+        low,med,high=n.percentile(u_resid[idx],[16,50,84])
+        #e_model.append(n.std(e_resid[idx]))
+        u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+
+    # u_model.append(n.std(u_resid[idx]))
+        u_snr.append(0.5*(ux[si]+ux[si+1]))
+
+    plt.pcolormesh(ux,uy,uh.T)
+    #plt.colorbar()
+    plt.plot(u_snr,u_model,color="red",linewidth=3)
+
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("1 MHz Up residual  (m)")
     plt.colorbar()
 
     plt.subplot(224)
@@ -181,7 +210,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
     plt.savefig(fname,dpi=300,bbox_inches='tight')
     plt.show()
 
-plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png")
+plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname="figs/resid_model.png")
 
 
-plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png",uplim=60)
+#plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png",uplim=60)
