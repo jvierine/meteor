@@ -3,6 +3,30 @@ import numpy as n
 import matplotlib.pyplot as plt 
 import h5py
 import maarsy_config as mc
+
+import matplotlib.font_manager
+matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
+fpaths = matplotlib.font_manager.findSystemFonts()
+
+#for i in fpaths:
+ #   f = matplotlib.font_manager.get_font(i)
+  #  print(f.family_name)
+
+# in points - start with the body text size and play around
+SMALL_SIZE = 9
+MEDIUM_SIZE = 9
+BIGGER_SIZE = 9
+
+#plt.rc('font', family="Nimbus Roman")
+plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
+plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
+plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
+plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
+plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
+plt.rc('figure', titlesize=BIGGER_SIZE)    
+
+
 fl=glob.glob("%s/20231201*.h5"%(mc.data_path))
 fl.sort()
 
@@ -131,6 +155,7 @@ plt.colorbar()
 plt.xlabel("SNR (dB)")
 plt.ylabel("Pulse-to-pulse Doppler phase residual (m/s)")
 plt.tight_layout()
+plt.savefig("figs/resid_model.png",dpi=300,bbox_inches='tight')
 plt.show()
 
             
