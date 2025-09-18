@@ -110,7 +110,7 @@ for si in range(ah.shape[0]):
     a_snr.append(0.5*(ax[si]+ax[si+1]))
 
 plt.pcolormesh(ax,ay,ah.T)
-plt.plot(a_snr,a_model,color="white")
+plt.plot(a_snr,ph2vel*n.array(a_model),color="white")
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
