@@ -49,4 +49,16 @@ orbit_det.py -c config.ini
 orbit_propagate.py -c config.ini
 </code>
 
+# Stuff to do
+
+[https://onlinelibrary.wiley.com/doi/epdf/10.1111/j.1945-5100.2005.tb00363.x]
+
+<img width="413" height="177" alt="Screenshot 2025-09-18 at 15 35 33" src="https://github.com/user-attachments/assets/ffb200d5-5107-4fcd-85ff-0e03c9f479d8" />
+
+# dm/dt \propto c(v) * dn/dt = cp(v) \sigma 
+# v = dx/dt
+# dn/dt * (dt/dx) = dn/dx
+# cp(v)\sigma / v = c(v)* dn/dt * (dt/dx) = c(v)*dn/dz
+
+
 
