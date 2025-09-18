@@ -51,7 +51,7 @@ max_snr=40
 fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
 plt.subplot(221)
 snr_dB=10.0*n.log10(resid_snr)
-eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
+eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
 e_model=[]
 e_snr=[]
 for si in range(eh.shape[0]):
@@ -78,7 +78,7 @@ plt.colorbar()
 plt.subplot(222)
 #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 
-nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
+nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
 n_model=[]
 n_snr=[]
 
@@ -136,7 +136,7 @@ plt.subplot(224)
 
 ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
 
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,ph2vel*0.7,num=100)))
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,0.5*ph2vel*0.7,num=100)))
 a_model=[]
 a_snr=[]
 
