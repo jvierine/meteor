@@ -12,6 +12,10 @@ fpaths = matplotlib.font_manager.findSystemFonts()
  #   f = matplotlib.font_manager.get_font(i)
   #  print(f.family_name)
 
+  #
+  #
+  # 
+
 # in points - start with the body text size and play around
 SMALL_SIZE = 9
 MEDIUM_SIZE = 9
@@ -36,6 +40,12 @@ u_resid=n.array([])
 a_resid=n.array([])
 resid_snr=n.array([])
 
+e_resid2=n.array([])
+n_resid2=n.array([])
+u_resid2=n.array([])
+a_resid2=n.array([])
+resid_snr2=n.array([])
+
 for f in fl:
     h=h5py.File(f,"r")
     print(f)
@@ -46,118 +56,132 @@ for f in fl:
             u_resid=n.concatenate( (u_resid, h["u_resid"][()]))
             a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
+        else:
+            # high res
+            e_resid2=n.concatenate( (e_resid2, h["e_resid"][()]))
+            n_resid2=n.concatenate( (n_resid2, h["n_resid"][()]))
+            u_resid2=n.concatenate( (u_resid2, h["u_resid"][()]))
+            a_resid2=n.concatenate( (a_resid2, h["a_resid"][()]))
+            resid_snr2=n.concatenate( (resid_snr2, h["resid_snr"][()]))
+
     h.close()
-max_snr=40
-fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
-plt.subplot(221)
-snr_dB=10.0*n.log10(resid_snr)
-eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
-e_model=[]
-e_snr=[]
-for si in range(eh.shape[0]):
-    eh[si,:]=eh[si,:]/n.max(eh[si,:])
-    idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
-    low,med,high=n.percentile(e_resid[idx],[16,50,84])
-    #e_model.append(n.std(e_resid[idx]))
-    e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-    #n.std(e_resid[idx]))
-    e_snr.append(0.5*(ex[si]+ex[si+1]))
 
-plt.pcolormesh(ex,ey,eh.T)
-plt.plot(e_snr,e_model,color="red",linewidth=3,label="Error model")
-plt.legend()
 
-#plt.colorbar()
+def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png"):
+    max_snr=40
+    fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
+    plt.subplot(221)
+    snr_dB=10.0*n.log10(resid_snr)
+    eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
+    e_model=[]
+    e_snr=[]
+    for si in range(eh.shape[0]):
+        eh[si,:]=eh[si,:]/n.max(eh[si,:])
+        idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
+        low,med,high=n.percentile(e_resid[idx],[16,50,84])
+        #e_model.append(n.std(e_resid[idx]))
+        e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+        #n.std(e_resid[idx]))
+        e_snr.append(0.5*(ex[si]+ex[si+1]))
 
-#plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
-plt.xlabel("SNR (dB)")
-plt.ylabel("East-West residual (m)")
-plt.colorbar()
-#plt.title("East-West fit residuals")
+    plt.pcolormesh(ex,ey,eh.T)
+    plt.plot(e_snr,e_model,color="red",linewidth=3,label="Error model")
+    plt.legend()
 
-plt.subplot(222)
-#plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+    #plt.colorbar()
 
-nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
-n_model=[]
-n_snr=[]
+    #plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("East-West residual (m)")
+    plt.colorbar()
+    #plt.title("East-West fit residuals")
 
-for si in range(nh.shape[0]):
-    nh[si,:]=nh[si,:]/n.max(nh[si,:])
-    idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
-    low,med,high=n.percentile(n_resid[idx],[16,50,84])
-    #e_model.append(n.std(e_resid[idx]))
-    n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+    plt.subplot(222)
+    #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 
-    #n_model.append(n.std(n_resid[idx]))
-    n_snr.append(0.5*(nx[si]+nx[si+1]))
+    nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
+    n_model=[]
+    n_snr=[]
 
-plt.pcolormesh(nx,ny,nh.T)
-plt.plot(e_snr,e_model,color="red",linewidth=3)
+    for si in range(nh.shape[0]):
+        nh[si,:]=nh[si,:]/n.max(nh[si,:])
+        idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
+        low,med,high=n.percentile(n_resid[idx],[16,50,84])
+        #e_model.append(n.std(e_resid[idx]))
+        n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
-plt.colorbar()
-##print(nh.shape)
-#plt.pcolormesh()
-plt.xlabel("SNR (dB)")
-plt.ylabel("North-South residual (m)")
-#plt.colorbar()
-#plt.title("East-West fit residuals")
-plt.subplot(223)
-#plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,300,num=100)))
-u_model=[]
-u_snr=[]
+        #n_model.append(n.std(n_resid[idx]))
+        n_snr.append(0.5*(nx[si]+nx[si+1]))
 
-for si in range(uh.shape[0]):
-    uh[si,:]=uh[si,:]/n.max(uh[si,:])
-    idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
-    low,med,high=n.percentile(u_resid[idx],[16,50,84])
-    #e_model.append(n.std(e_resid[idx]))
-    u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+    plt.pcolormesh(nx,ny,nh.T)
+    plt.plot(e_snr,e_model,color="red",linewidth=3)
 
-   # u_model.append(n.std(u_resid[idx]))
-    u_snr.append(0.5*(ux[si]+ux[si+1]))
+    plt.colorbar()
+    ##print(nh.shape)
+    #plt.pcolormesh()
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("North-South residual (m)")
+    #plt.colorbar()
+    #plt.title("East-West fit residuals")
+    plt.subplot(223)
+    #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
+    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,300,num=100)))
+    u_model=[]
+    u_snr=[]
 
-plt.pcolormesh(ux,uy,uh.T)
-#plt.colorbar()
-plt.plot(u_snr,u_model,color="red",linewidth=3)
+    for si in range(uh.shape[0]):
+        uh[si,:]=uh[si,:]/n.max(uh[si,:])
+        idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
+        low,med,high=n.percentile(u_resid[idx],[16,50,84])
+        #e_model.append(n.std(e_resid[idx]))
+        u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
-plt.xlabel("SNR (dB)")
-plt.ylabel("Up residual (m)")
-plt.colorbar()
+    # u_model.append(n.std(u_resid[idx]))
+        u_snr.append(0.5*(ux[si]+ux[si+1]))
 
-plt.subplot(224)
-# 2*n.pi*2*f*v/3e8 = 2*n.pi*df (rad/s)
-# 1e-3*2*n.pi*2*f*v/3e8 = 2*n.pi*df*1e-3 (rad/ipp)
-# 1e-3*2*n.pi*2*f*v/3e8 = dph (rad/ipp)
-# 3e8*dph/1e-3/2/2/n.pi/53.5e6 = dv
-#
-#plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
+    plt.pcolormesh(ux,uy,uh.T)
+    #plt.colorbar()
+    plt.plot(u_snr,u_model,color="red",linewidth=3)
 
-ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("Up residual (m)")
+    plt.colorbar()
 
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
-a_model=[]
-a_snr=[]
+    plt.subplot(224)
+    # 2*n.pi*2*f*v/3e8 = 2*n.pi*df (rad/s)
+    # 1e-3*2*n.pi*2*f*v/3e8 = 2*n.pi*df*1e-3 (rad/ipp)
+    # 1e-3*2*n.pi*2*f*v/3e8 = dph (rad/ipp)
+    # 3e8*dph/1e-3/2/2/n.pi/53.5e6 = dv
+    #
+    #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
 
-for si in range(ah.shape[0]):
-    ah[si,:]=ah[si,:]/n.max(ah[si,:])
-    idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
-    low,med,high=n.percentile(a_resid[idx],[16,50,84])
-    #e_model.append(n.std(e_resid[idx]))
-    a_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-    #a_model.append(n.std(a_resid[idx]))
-    a_snr.append(0.5*(ax[si]+ax[si+1]))
+    ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
 
-plt.pcolormesh(ax,ay,ah.T)
-plt.ylim([0,300])
-plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
+    ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
+    a_model=[]
+    a_snr=[]
 
-plt.colorbar()
-plt.xlabel("SNR (dB)")
-plt.ylabel("Doppler residual (m/s)")
-plt.tight_layout()
-plt.savefig("figs/resid_model.png",dpi=300,bbox_inches='tight')
-plt.show()
+    for si in range(ah.shape[0]):
+        ah[si,:]=ah[si,:]/n.max(ah[si,:])
+        idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
+        low,med,high=n.percentile(a_resid[idx],[16,50,84])
+        #e_model.append(n.std(e_resid[idx]))
+        a_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+        #a_model.append(n.std(a_resid[idx]))
+        a_snr.append(0.5*(ax[si]+ax[si+1]))
 
-            
+    plt.pcolormesh(ax,ay,ah.T)
+    plt.ylim([0,300])
+    plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
+
+    plt.colorbar()
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("Doppler residual (m/s)")
+    plt.tight_layout()
+    plt.savefig(fname,dpi=300,bbox_inches='tight')
+    plt.show()
+
+plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png")
+
+
+plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png")
