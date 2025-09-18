@@ -171,7 +171,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
         a_snr.append(0.5*(ax[si]+ax[si+1]))
 
     plt.pcolormesh(ax,ay,ah.T)
-    plt.ylim([0,300])
+    plt.ylim([0,150])
     plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
 
     plt.colorbar()
