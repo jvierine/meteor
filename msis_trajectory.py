@@ -469,7 +469,6 @@ class msis_trajectory:
 
         # iterate to include approximate speed of light propagation time
         model_pos = n.vstack([posfun_e(time_vec+L/c.c),posfun_n(time_vec+L/c.c),posfun_u(time_vec+L/c.c)])
-
         model_pos_tau = n.vstack([posfun_e(time_vec+tau),posfun_n(time_vec+tau),posfun_u(time_vec+tau)])
         
         # distance from transmitter to meteor
@@ -576,7 +575,7 @@ class msis_trajectory:
         time_vec = t_idx*mc.ipp
         
         # guess for position uncertainty
-        global e_std, n_std, u_std, a_std
+        global e_std, n_std, u_std, a_std, e_resid, n_resid, u_resid, a_resid, resid_snr
         e_std=1e3
         n_std=1e3
         u_std=1e3
@@ -677,13 +676,16 @@ class msis_trajectory:
 
 #            print(s)
             if est_std:
-                global e_std, n_std, u_std, a_std
-                e_std=n.std( model["pos_e"]-pos_e )
-                n_std=n.std( model["pos_n"]-pos_n )
-                u_std=n.std( model["pos_u"]-pos_u )
-                a_std=n.std(n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:]))))
-                
-#                sprev=s
+                global e_std, n_std, u_std, a_std, e_resid, n_resid, u_resid, a_resid,resid_snr
+                e_resid=model["pos_e"]-pos_e
+                n_resid=model["pos_n"]-pos_n
+                u_resid=model["pos_u"]-pos_u
+                a_resid=n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))
+                e_std=n.std( e_resid )#model["pos_e"]-pos_e )
+                n_std=n.std( n_resid )
+                u_std=n.std( u_resid )
+                a_std=n.std( a_resid )
+                resid_snr = snr
 
             return(s)
 
@@ -1139,7 +1141,26 @@ class msis_trajectory:
         if "msis_pos_u" in h.keys():
             del(h["msis_pos_u"])
         h["msis_pos_u"]=model["pos_u"]
-        
+
+        if "a_resid" in h.keys():
+            del(h["a_resid"])
+        h["a_resid"]=a_resid
+        if "n_resid" in h.keys():
+            del(h["n_resid"])
+        h["n_resid"]=n_resid
+
+        if "e_resid" in h.keys():
+            del(h["e_resid"])
+        h["e_resid"]=e_resid
+
+        if "u_resid" in h.keys():
+            del(h["u_resid"])
+        h["u_resid"]=u_resid
+
+        if "resid_snr" in h.keys():
+            del(h["resid_snr"])
+        h["resid_snr"]=resid_snr
+
         h.close()
 
 if __name__ == "__main__":
