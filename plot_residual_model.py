@@ -16,7 +16,7 @@ for f in fl:
     h=h5py.File(f,"r")
     print(f)
     if "e_resid" in h.keys():
-        if h["reso"] > 280:
+        if h["reso"][()] > 280:
             e_resid=n.concatenate( (e_resid, h["e_resid"][()]))
             n_resid=n.concatenate( (n_resid, h["n_resid"][()]))
             u_resid=n.concatenate( (u_resid, h["u_resid"][()]))
