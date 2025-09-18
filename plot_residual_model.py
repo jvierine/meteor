@@ -3,7 +3,7 @@ import numpy as n
 import matplotlib.pyplot as plt 
 import h5py
 import maarsy_config as mc
-fl=glob.glob("%s/2*.h5"%(mc.data_path))
+fl=glob.glob("%s/20231201*.h5"%(mc.data_path))
 fl.sort()
 
 e_resid=n.array([])
