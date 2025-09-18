@@ -101,6 +101,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     #plt.title("East-West fit residuals")
 
     plt.subplot(222)
+
     snr_dB=10.0*n.log10(resid_snr)
 
     uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
@@ -151,7 +152,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     #plt.colorbar()
     #plt.title("East-West fit residuals")
     plt.subplot(223)
-    snr_dB2=10.0*n.log10(n.concatenate((resid_snr2))
+    snr_dB2=10.0*n.log10(esid_snr2)
 
     #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
     uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr2),n.abs(u_resid2),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,60,num=100)))
