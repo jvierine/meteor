@@ -129,7 +129,7 @@ plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
-plt.ylabel("Doppler phase fit residual (m/s)")
+plt.ylabel("Pulse-to-pulse Doppler phase residual (m/s)")
 plt.tight_layout()
 plt.show()
 
