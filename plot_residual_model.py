@@ -73,7 +73,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     
     plt.subplot(221)
     snr_dB=10.0*n.log10(n.concatenate((resid_snr,resid_snr)))
-    eeres=n.concateante((e_resid,n_resid))
+    eeres=n.concatenate((e_resid,n_resid))
 
     eh,ex,ey=n.histogram2d(10.0*n.log10(n.concatenate((resid_snr,resid_snr))),n.abs(eeres),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
     e_model=[]
