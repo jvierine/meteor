@@ -136,7 +136,7 @@ plt.subplot(224)
 
 ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
 
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,0.5*ph2vel*0.7,num=100)))
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
 a_model=[]
 a_snr=[]
 
@@ -150,6 +150,7 @@ for si in range(ah.shape[0]):
     a_snr.append(0.5*(ax[si]+ax[si+1]))
 
 plt.pcolormesh(ax,ay,ah.T)
+plt.ylim([0,300])
 plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
 
 plt.colorbar()
