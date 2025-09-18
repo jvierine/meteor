@@ -39,7 +39,7 @@ for si in range(eh.shape[0]):
     e_snr.append(0.5*(ex[si]+ex[si+1]))
 
 plt.pcolormesh(ex,ey,eh.T)
-plt.plot(e_snr,e_model,color="white")
+plt.plot(e_snr,e_model,color="red")
 
 #plt.colorbar()
 
@@ -59,11 +59,15 @@ n_snr=[]
 for si in range(nh.shape[0]):
     nh[si,:]=nh[si,:]/n.max(nh[si,:])
     idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
-    n_model.append(n.std(n_resid[idx]))
+    low,med,high=n.percentile(n_resid[idx],[33,50,67])
+    #e_model.append(n.std(e_resid[idx]))
+    n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+
+    #n_model.append(n.std(n_resid[idx]))
     n_snr.append(0.5*(nx[si]+nx[si+1]))
 
 plt.pcolormesh(nx,ny,nh.T)
-plt.plot(e_snr,e_model,color="white")
+plt.plot(e_snr,e_model,color="red")
 
 plt.colorbar()
 ##print(nh.shape)
@@ -81,12 +85,16 @@ u_snr=[]
 for si in range(uh.shape[0]):
     uh[si,:]=uh[si,:]/n.max(uh[si,:])
     idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
-    u_model.append(n.std(u_resid[idx]))
+    low,med,high=n.percentile(u_resid[idx],[33,50,67])
+    #e_model.append(n.std(e_resid[idx]))
+    u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+
+   # u_model.append(n.std(u_resid[idx]))
     u_snr.append(0.5*(ux[si]+ux[si+1]))
 
 plt.pcolormesh(ux,uy,uh.T)
 #plt.colorbar()
-plt.plot(u_snr,u_model,color="white")
+plt.plot(u_snr,u_model,color="red")
 
 plt.xlabel("SNR (dB)")
 plt.ylabel("Up residual (m)")
@@ -109,11 +117,14 @@ a_snr=[]
 for si in range(ah.shape[0]):
     ah[si,:]=ah[si,:]/n.max(ah[si,:])
     idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
-    a_model.append(n.std(a_resid[idx]))
+    low,med,high=n.percentile(a_resid[idx],[33,50,67])
+    #e_model.append(n.std(e_resid[idx]))
+    a_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+    #a_model.append(n.std(a_resid[idx]))
     a_snr.append(0.5*(ax[si]+ax[si+1]))
 
 plt.pcolormesh(ax,ay,ah.T)
-plt.plot(a_snr,ph2vel*n.array(a_model),color="white")
+plt.plot(a_snr,ph2vel*n.array(a_model),color="red")
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
