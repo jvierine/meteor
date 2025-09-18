@@ -1160,6 +1160,9 @@ class msis_trajectory:
         if "resid_snr" in h.keys():
             del(h["resid_snr"])
         h["resid_snr"]=resid_snr
+        if "reso" in h.keys():
+            del(h["reso"])
+        h["reso"]=reso
 
         h.close()
 
