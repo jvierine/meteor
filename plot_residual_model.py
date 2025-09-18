@@ -67,7 +67,7 @@ for f in fl:
     h.close()
 
 
-def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png"):
+def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png",uplim=300):
     max_snr=40
     fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
     plt.subplot(221)
@@ -125,7 +125,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
     #plt.title("East-West fit residuals")
     plt.subplot(223)
     #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,300,num=100)))
+    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,uplim,num=100)))
     u_model=[]
     u_snr=[]
 
@@ -157,7 +157,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
 
     ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
 
-    ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
+    ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,150,num=100)))
     a_model=[]
     a_snr=[]
 
@@ -184,4 +184,4 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.p
 plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,fname="figs/resid_model.png")
 
 
-plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png")
+plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png",uplim=60)
