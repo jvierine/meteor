@@ -90,8 +90,16 @@ plt.ylabel("Up residual (m)")
 plt.colorbar()
 
 plt.subplot(224)
+# 2*n.pi*2*f*v/3e8 = 2*n.pi*df (rad/s)
+# 1e-3*2*n.pi*2*f*v/3e8 = 2*n.pi*df*1e-3 (rad/ipp)
+# 1e-3*2*n.pi*2*f*v/3e8 = dph (rad/ipp)
+# 3e8*dph/1e-3/2/2/n.pi/53.5e6 = dv
+#
 #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,0.7,num=100)))
+
+ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
+
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,ph2vel*0.7,num=100)))
 a_model=[]
 a_snr=[]
 
@@ -106,7 +114,8 @@ plt.plot(a_snr,a_model,color="white")
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
-plt.ylabel("Phase fit residual (rad/IPP)")
+plt.ylabel("Doppler phase fit residual (m/s)")
+plt.tight_layout()
 plt.show()
 
             
