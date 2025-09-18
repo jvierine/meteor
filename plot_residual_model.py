@@ -31,7 +31,15 @@ plt.colorbar()
 #plt.title("East-West fit residuals")
 
 plt.subplot(222)
-plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+#plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+
+nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
+for si in range(nh.shape[0]):
+    nh[si,:]=nh[si,:]/n.max(nh[si,:])
+plt.pcolormesh(nx,ny,nh)
+plt.colorbar()
+##print(nh.shape)
+#plt.pcolormesh()
 plt.xlabel("SNR (dB)")
 plt.ylabel("North-South residual (m)")
 plt.colorbar()
