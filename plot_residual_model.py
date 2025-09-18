@@ -17,10 +17,10 @@ for f in fl:
     print(f)
     if "e_resid" in h.keys():
         if h["reso"][()] > 280:
-            e_resid=n.concatenate( (e_resid, h["e_resid"][()]))
-            n_resid=n.concatenate( (n_resid, h["n_resid"][()]))
-            u_resid=n.concatenate( (u_resid, h["u_resid"][()]))
-            a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
+            e_resid=n.concatenate( (e_resid, n.abs(h["e_resid"][()])))
+            n_resid=n.concatenate( (n_resid, n.abs(h["n_resid"][()])))
+            u_resid=n.concatenate( (u_resid, n.abs(h["u_resid"][()])))
+            a_resid=n.concatenate( (a_resid, n.abs(h["a_resid"][()])))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
 plt.hist2d(10.0*n.log10(resid_snr),n.log10(e_resid),bins=(n.linspace(0,50,num=50),n.log10(n.linspace(10,10000,num=50))))
