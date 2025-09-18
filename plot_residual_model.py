@@ -39,7 +39,8 @@ for si in range(eh.shape[0]):
     e_snr.append(0.5*(ex[si]+ex[si+1]))
 
 plt.pcolormesh(ex,ey,eh.T)
-plt.plot(e_snr,e_model,color="red")
+plt.plot(e_snr,e_model,color="red",linewidth=3,label="Error model")
+plt.legend()
 
 #plt.colorbar()
 
@@ -67,7 +68,7 @@ for si in range(nh.shape[0]):
     n_snr.append(0.5*(nx[si]+nx[si+1]))
 
 plt.pcolormesh(nx,ny,nh.T)
-plt.plot(e_snr,e_model,color="red")
+plt.plot(e_snr,e_model,color="red",linewidth=3)
 
 plt.colorbar()
 ##print(nh.shape)
@@ -94,7 +95,7 @@ for si in range(uh.shape[0]):
 
 plt.pcolormesh(ux,uy,uh.T)
 #plt.colorbar()
-plt.plot(u_snr,u_model,color="red")
+plt.plot(u_snr,u_model,color="red",linewidth=3)
 
 plt.xlabel("SNR (dB)")
 plt.ylabel("Up residual (m)")
@@ -124,7 +125,7 @@ for si in range(ah.shape[0]):
     a_snr.append(0.5*(ax[si]+ax[si+1]))
 
 plt.pcolormesh(ax,ay,ah.T)
-plt.plot(a_snr,ph2vel*n.array(a_model),color="red")
+plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
