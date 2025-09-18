@@ -17,7 +17,7 @@ SMALL_SIZE = 9
 MEDIUM_SIZE = 9
 BIGGER_SIZE = 9
 
-#plt.rc('font', family="Nimbus Roman")
+plt.rc('font', family="Nimbus Roman")
 plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
 plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
 plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
