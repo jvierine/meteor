@@ -23,9 +23,10 @@ for f in fl:
             a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
+max_snr=50
 plt.subplot(221)
 snr_dB=10.0*n.log10(resid_snr)
-eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
 e_model=[]
 e_snr=[]
 for si in range(eh.shape[0]):
@@ -48,7 +49,7 @@ plt.colorbar()
 plt.subplot(222)
 #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 
-nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
 n_model=[]
 n_snr=[]
 
@@ -70,7 +71,7 @@ plt.ylabel("North-South residual (m)")
 #plt.title("East-West fit residuals")
 plt.subplot(223)
 #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
+uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,500,num=100)))
 u_model=[]
 u_snr=[]
 
@@ -90,7 +91,7 @@ plt.colorbar()
 
 plt.subplot(224)
 #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,40,num=25),n.linspace(0,0.7,num=100)))
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,0.7,num=100)))
 a_model=[]
 a_snr=[]
 
