@@ -43,7 +43,7 @@ plt.ylabel("Up residual (m)")
 plt.colorbar("Counts")
 
 plt.subplot(224)
-plt.hist2d(10.0*n.log10(resid_snr),n.log10(a_resid),bins=(n.linspace(0,40,num=25),n.linspace(,n.pi/2,num=100)))
+plt.hist2d(10.0*n.log10(resid_snr),n.log10(a_resid),bins=(n.linspace(0,40,num=25),n.linspace(0,n.pi/2,num=100)))
 plt.xlabel("SNR (dB)")
 plt.ylabel("Phase fit residual (rad/IPP)")
 plt.colorbar("Counts")
