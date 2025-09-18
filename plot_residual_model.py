@@ -17,18 +17,27 @@ for f in fl:
     print(f)
     if "e_resid" in h.keys():
         if h["reso"][()] > 280:
-            e_resid=n.concatenate( (e_resid, n.abs(h["e_resid"][()])))
-            n_resid=n.concatenate( (n_resid, n.abs(h["n_resid"][()])))
-            u_resid=n.concatenate( (u_resid, n.abs(h["u_resid"][()])))
-            a_resid=n.concatenate( (a_resid, n.abs(h["a_resid"][()])))
+            e_resid=n.concatenate( (e_resid, h["e_resid"][()]))
+            n_resid=n.concatenate( (n_resid, h["n_resid"][()]))
+            u_resid=n.concatenate( (u_resid, h["u_resid"][()]))
+            a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
 plt.subplot(221)
-eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+snr_dB=10.0*n.log10(resid_snr)
+eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+e_model=[]
+e_snr=[]
+
 for si in range(eh.shape[0]):
     eh[si,:]=eh[si,:]/n.max(eh[si,:])
+    idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
+    e_model.append(n.std(e_resid[idx]))
+    e_snr.append(0.5*(ex[si]+ex[si+1]))
+
 plt.pcolormesh(ex,ey,eh.T)
-plt.colorbar()
+plt.plot(e_snr,e_model,color="white")
+#plt.colorbar()
 
 #plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 plt.xlabel("SNR (dB)")
@@ -39,7 +48,7 @@ plt.colorbar()
 plt.subplot(222)
 #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 
-nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
 for si in range(nh.shape[0]):
     nh[si,:]=nh[si,:]/n.max(nh[si,:])
 plt.pcolormesh(nx,ny,nh.T)
@@ -52,7 +61,7 @@ plt.ylabel("North-South residual (m)")
 #plt.title("East-West fit residuals")
 plt.subplot(223)
 #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
+uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
 for si in range(uh.shape[0]):
     uh[si,:]=uh[si,:]/n.max(uh[si,:])
 plt.pcolormesh(ux,uy,uh.T)
@@ -64,7 +73,7 @@ plt.colorbar()
 
 plt.subplot(224)
 #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
 for si in range(ah.shape[0]):
     ah[si,:]=ah[si,:]/n.max(ah[si,:])
 plt.pcolormesh(ax,ay,ah.T)
