@@ -27,7 +27,7 @@ plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)    
 
 
-fl=glob.glob("%s/2023120[1-6]*.h5"%(mc.data_path))
+fl=glob.glob("%s/202312[0-1][0-9]*.h5"%(mc.data_path))
 fl.sort()
 
 e_resid=n.array([])
