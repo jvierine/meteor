@@ -101,7 +101,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     #plt.title("East-West fit residuals")
 
     plt.subplot(222)
-    snr_dB=10.0*n.log10(n.concatenate((resid_snr))
+    snr_dB=10.0*n.log10(resid_snr)
 
     uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
     u_model=[]
