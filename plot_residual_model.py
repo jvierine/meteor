@@ -48,7 +48,7 @@ for f in fl:
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
 max_snr=40
-fig = plt.figure(figsize=(2*244/72, 2*244/72))
+fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
 plt.subplot(221)
 snr_dB=10.0*n.log10(resid_snr)
 eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(10,1000,num=100)))
