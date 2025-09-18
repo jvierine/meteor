@@ -23,12 +23,30 @@ for f in fl:
             a_resid=n.concatenate( (a_resid, n.abs(h["a_resid"][()])))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
-plt.hist2d(10.0*n.log10(resid_snr),n.log10(e_resid),bins=(n.linspace(0,40,num=25),n.log10(n.linspace(10,10000,num=50))))
-yticks = [1, 2, 3, 4]   # corresponds to log10(10), log10(100), etc.
-plt.yticks(yticks, [f"$10^{y}$" for y in yticks])
-
+plt.subplot(221)
+plt.hist2d(10.0*n.log10(resid_snr),n.log10(e_resid),bins=(n.linspace(0,40,num=25),n.linspace(10,5000,num=100)))
 plt.xlabel("SNR (dB)")
-plt.ylabel("East-West residual (log 10 m)")
+plt.ylabel("East-West residual (m)")
+plt.colorbar("Counts")
+#plt.title("East-West fit residuals")
+
+plt.subplot(222)
+plt.hist2d(10.0*n.log10(resid_snr),n.log10(n_resid),bins=(n.linspace(0,40,num=25),n.linspace(10,5000,num=100)))
+plt.xlabel("SNR (dB)")
+plt.ylabel("North-South residual (m)")
+plt.colorbar("Counts")
+#plt.title("East-West fit residuals")
+plt.subplot(223)
+plt.hist2d(10.0*n.log10(resid_snr),n.log10(u_resid),bins=(n.linspace(0,40,num=25),n.linspace(10,5000,num=100)))
+plt.xlabel("SNR (dB)")
+plt.ylabel("Up residual (m)")
+plt.colorbar("Counts")
+
+plt.subplot(224)
+plt.hist2d(10.0*n.log10(resid_snr),n.log10(a_resid),bins=(n.linspace(0,40,num=25),n.linspace(,n.pi/2,num=100)))
+plt.xlabel("SNR (dB)")
+plt.ylabel("Phase fit residual (rad/IPP)")
+plt.colorbar("Counts")
 plt.show()
 
             
