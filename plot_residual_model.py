@@ -162,7 +162,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     for si in range(uh.shape[0]):
         uh[si,:]=uh[si,:]/n.max(uh[si,:])
         idx=n.where( (snr_dB2 > ux[si]) & (snr_dB2< ux[si+1]))[0]
-        low,med,high=n.percentile(u_resid[idx],[16,50,84])
+        low,med,high=n.percentile(u_resid2[idx],[16,50,84])
         #e_model.append(n.std(e_resid[idx]))
         u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
