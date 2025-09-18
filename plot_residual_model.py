@@ -28,7 +28,6 @@ snr_dB=10.0*n.log10(resid_snr)
 eh,ex,ey=n.histogram2d(10.0*n.log10(resid_snr),n.abs(e_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
 e_model=[]
 e_snr=[]
-
 for si in range(eh.shape[0]):
     eh[si,:]=eh[si,:]/n.max(eh[si,:])
     idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
@@ -37,6 +36,7 @@ for si in range(eh.shape[0]):
 
 plt.pcolormesh(ex,ey,eh.T)
 plt.plot(e_snr,e_model,color="white")
+
 #plt.colorbar()
 
 #plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
@@ -49,9 +49,18 @@ plt.subplot(222)
 #plt.hist2d(10.0*n.log10(resid_snr),n_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
 
 nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,1000,num=100)))
+n_model=[]
+n_snr=[]
+
 for si in range(nh.shape[0]):
     nh[si,:]=nh[si,:]/n.max(nh[si,:])
+    idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
+    n_model.append(n.std(n_resid[idx]))
+    n_snr.append(0.5*(nx[si]+nx[si+1]))
+
 plt.pcolormesh(nx,ny,nh.T)
+plt.plot(e_snr,e_model,color="white")
+
 plt.colorbar()
 ##print(nh.shape)
 #plt.pcolormesh()
@@ -62,10 +71,18 @@ plt.ylabel("North-South residual (m)")
 plt.subplot(223)
 #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
 uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
+u_model=[]
+u_snr=[]
+
 for si in range(uh.shape[0]):
     uh[si,:]=uh[si,:]/n.max(uh[si,:])
+    idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
+    u_model.append(n.std(u_resid[idx]))
+    u_snr.append(0.5*(ux[si]+ux[si+1]))
+
 plt.pcolormesh(ux,uy,uh.T)
 #plt.colorbar()
+plt.plot(u_snr,u_model,color="white")
 
 plt.xlabel("SNR (dB)")
 plt.ylabel("Up residual (m)")
@@ -74,9 +91,17 @@ plt.colorbar()
 plt.subplot(224)
 #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
 ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
+a_model=[]
+a_snr=[]
+
 for si in range(ah.shape[0]):
     ah[si,:]=ah[si,:]/n.max(ah[si,:])
+    idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
+    a_model.append(n.std(a_resid[idx]))
+    a_snr.append(0.5*(ax[si]+ax[si+1]))
+
 plt.pcolormesh(ax,ay,ah.T)
+plt.plot(a_snr,a_model,color="white")
 
 plt.colorbar()
 plt.xlabel("SNR (dB)")
