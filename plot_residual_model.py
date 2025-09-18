@@ -23,9 +23,9 @@ for f in fl:
             a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
             resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
     h.close()
-plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,50,num=50),n.linspace(0,5000,num=50)))
+plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,50,num=50),n.log10(n.linspace(10,10000,num=50))))
 plt.xlabel("SNR (dB)")
-plt.ylabel("East-West residual (m)")
+plt.ylabel("East-West residual (log 10 m)")
 plt.show()
 
             
