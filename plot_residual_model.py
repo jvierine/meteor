@@ -32,7 +32,7 @@ e_snr=[]
 for si in range(eh.shape[0]):
     eh[si,:]=eh[si,:]/n.max(eh[si,:])
     idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
-    low,med,high=n.percentile(e_resid[idx],[33,50,67])
+    low,med,high=n.percentile(e_resid[idx],[16,50,84])
     #e_model.append(n.std(e_resid[idx]))
     e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
     #n.std(e_resid[idx]))
@@ -60,7 +60,7 @@ n_snr=[]
 for si in range(nh.shape[0]):
     nh[si,:]=nh[si,:]/n.max(nh[si,:])
     idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
-    low,med,high=n.percentile(n_resid[idx],[33,50,67])
+    low,med,high=n.percentile(n_resid[idx],[16,50,84])
     #e_model.append(n.std(e_resid[idx]))
     n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
@@ -86,7 +86,7 @@ u_snr=[]
 for si in range(uh.shape[0]):
     uh[si,:]=uh[si,:]/n.max(uh[si,:])
     idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
-    low,med,high=n.percentile(u_resid[idx],[33,50,67])
+    low,med,high=n.percentile(u_resid[idx],[16,50,84])
     #e_model.append(n.std(e_resid[idx]))
     u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
@@ -118,7 +118,7 @@ a_snr=[]
 for si in range(ah.shape[0]):
     ah[si,:]=ah[si,:]/n.max(ah[si,:])
     idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
-    low,med,high=n.percentile(a_resid[idx],[33,50,67])
+    low,med,high=n.percentile(a_resid[idx],[16,50,84])
     #e_model.append(n.std(e_resid[idx]))
     a_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
     #a_model.append(n.std(a_resid[idx]))
