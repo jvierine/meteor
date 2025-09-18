@@ -60,5 +60,8 @@ orbit_propagate.py -c config.ini
 # dn/dt * (dt/dx) = dn/dx
 # cp(v)\sigma / v = c(v)* dn/dt * (dt/dx) = c(v)*dn/dz
 
+# r_M meteoroid radius
+# n_0 peak electron density
+# n_0 r_M^2
 
 
