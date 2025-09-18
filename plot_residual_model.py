@@ -90,7 +90,7 @@ plt.colorbar()
 
 plt.subplot(224)
 #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
-ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
+ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(a_resid),bins=(n.linspace(5,40,num=25),n.linspace(0,0.7,num=100)))
 a_model=[]
 a_snr=[]
 
