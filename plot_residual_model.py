@@ -31,7 +31,7 @@ plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)    
 
 
-fl=glob.glob("%s/202312[0-1][0-9]*.h5"%(mc.data_path))
+fl=glob.glob("%s/202312*.h5"%(mc.data_path))
 fl.sort()
 
 e_resid=n.array([])
@@ -156,7 +156,7 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
 
     #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
     uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr2),n.abs(u_resid2),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,60,num=100)))
-    u_model=[]
+    u_model2=[]
     u_snr=[]
 
     for si in range(uh.shape[0]):
@@ -164,14 +164,14 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
         idx=n.where( (snr_dB2 > ux[si]) & (snr_dB2< ux[si+1]))[0]
         low,med,high=n.percentile(u_resid2[idx],[16,50,84])
         #e_model.append(n.std(e_resid[idx]))
-        u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
+        u_model2.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
 
     # u_model.append(n.std(u_resid[idx]))
         u_snr.append(0.5*(ux[si]+ux[si+1]))
 
     plt.pcolormesh(ux,uy,uh.T)
     #plt.colorbar()
-    plt.plot(u_snr,u_model,color="red",linewidth=3)
+    plt.plot(u_snr,u_model2,color="red",linewidth=3)
 
     plt.xlabel("SNR (dB)")
     plt.ylabel("1 MHz Up residual  (m)")
@@ -210,6 +210,14 @@ def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname
     plt.tight_layout()
     plt.savefig(fname,dpi=300,bbox_inches='tight')
     plt.show()
+    ho=h5py.File("data/std_model.h5","w")
+    ho["snr_dB"]=0.5*(ax[1:]+ax[:-1])
+    ho["doppler_phase_std"]=a_model
+    ho["horizontal_std"]=e_model
+    ho["up_std_0.5MHz"]=u_model
+    ho["up_std_1MHz"]=u_model2
+    ho.close()
+
 
 plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname="figs/resid_model.png")
 
