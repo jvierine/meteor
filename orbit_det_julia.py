@@ -91,11 +91,12 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=10
             mt.set_date_unix(h["t0"][()])
 
             # add random noise to the cartesian initial state
-            if i==0:
+            if i!=0:
                 xhat2=np.copy(xhat)+np.random.multivariate_normal(np.zeros(7), C)
             else:
                 # no uncertainty sampling for first sample
                 xhat2=np.copy(xhat)
+            print(xhat2)
 
             rtm,rp,rv,ru0=mt.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6])#=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
             # how much to propagate to get above atmosphere before t0
@@ -114,7 +115,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=10
             epoch = Time(epoch_time, scale="utc", format="unix")
 
         else:
-            if i==0:
+            if i!=0:
                 # no atmospheric modeling, just use initial detection velocity
                 xhat2=np.copy(xhat)
             else:
