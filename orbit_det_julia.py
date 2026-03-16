@@ -159,6 +159,19 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=10
         kep_epochs[i]=epoch_time+results_hat["t"][-1]
         print("Kepler e=%1.2f"%(keps[1]))
         print(keps[0:6])
+        
+    # close file
+    h.close()
+    h=h5py.File(fname,"a")
+    print("saving as new keys into data file")
+    if "kepler_samples" in h.keys():
+        del h["kepler_samples"]
+    if "kepler_epochs" in h.keys():
+        del h["kepler_epochs"]
+    h["kepler_samples"]=kep_samples
+    h["kepler_epochs"]=kep_epochs
+    h.close()
+        
     return(kep_samples,kep_epochs)
         
 
