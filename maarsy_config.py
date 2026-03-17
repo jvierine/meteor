@@ -452,7 +452,8 @@ def get_beam_pattern_full():
 
 def get_beam_pattern_func_full():
     u,g=get_beam_pattern_full()
-    return(sint.interp2d(u,u,g))
+    return(sint.RegularGridInterpolator((u,u),g))
+#    return(sint.interp2d(u,u,g))
 
 gain_func=get_beam_pattern_func_full()
 
