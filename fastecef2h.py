@@ -17,7 +17,7 @@ def get_fastecef2h(p0,dx=700e3):
     fname="fastecef2h-%1.1f%1.1f%1.1f.h5"%(p0[0]/1e3,p0[1]/1e3,p0[2]/1e3)
     xhat=None
     if os.path.exists(fname):
-        print("using stored coefficients")
+#        print("using stored coefficients")
         hi=h5py.File(fname,"r")
         xhat=n.copy(hi["xhat"][()])
         hi.close()
@@ -102,7 +102,7 @@ def get_fastenu2h(p0,lat,lon,hgt,dx=100e3):
     fname="fastenu2h-%1.1f%1.1f%1.1f.h5"%(p0[0]/1e3,p0[1]/1e3,p0[2]/1e3)
     xhat=None
     if os.path.exists(fname):
-        print("using stored coefficients")
+#        print("using stored coefficients")
         hi=h5py.File(fname,"r")
         xhat=n.copy(hi["xhat"][()])
         hi.close()

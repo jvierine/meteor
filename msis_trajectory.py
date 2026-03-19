@@ -20,6 +20,7 @@ import fastecef2h
 import jcoord
 
 from mpi4py import MPI
+import empirical_error_model as emm
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -39,7 +40,6 @@ fpaths = matplotlib.font_manager.findSystemFonts()
  #   f = matplotlib.font_manager.get_font(i)
   #  print(f.family_name)
 
-
 plt.rc('font', family="Nimbus Roman")
 plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
 plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
@@ -48,7 +48,6 @@ plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)    
-
 
 def snr_correct(rangev,snr,plot=False):
     """
@@ -409,7 +408,7 @@ class msis_trajectory:
             rho_m_r_t = rho_m_r*n.exp(-alpha*t)
             # propagate object forward
             # rho_m_r is meteoroid density multiplied with meteoroid radius
-            k = (3/8)*(self.rho_a(h)/rho_m_r)
+            k = (3/2)*(self.rho_a(h)/rho_m_r)
             # distance that we move forward in 1 ms
             us.append(u)
             u = 1/((1/u)+k*dt)
@@ -503,23 +502,18 @@ class msis_trajectory:
             print("pos_e key not found. ignoring")
             h.close()
             return
-
-        self.set_date_unix(h["t0"][()])#_unix(self, t0)
+        
         # set msis density for this observation date
-        #epoch=n.datetime64("1970-01-01T00:00:00Z")
-        #time_delta=n.timedelta64(int(1e6*h["t0"][()]),"us")
-        #date0=epoch+time_delta
-        #print("setting msis time to")
-        #print(date0)
-        #self.set_date(date0)
+        self.set_date_unix(h["t0"][()])#_unix(self, t0)
 
+        
         # figure out what range resolution we have
         reso=300
         if "rvec" in h.keys():
             rv=h["rvec"][()]
             reso=rv[1]-rv[0]
         print("resolution %1.2f"%(reso))
-        
+
         # if already analyzed, we might want to ignore.
         # now: always reanalyze all!
         ignore_analyzed=False
@@ -640,7 +634,8 @@ class msis_trajectory:
         #        global sprev
         #       sprev=1e99
         debug_ss=False
-
+        snr_dB=10.0*n.log10(snr)
+        up_w = 4**2.0             
         def ss(x,est_std=False):
   #          global sprev
             pos0=x[0:3]
@@ -648,17 +643,34 @@ class msis_trajectory:
             rho_m_r=x[6]
 
             model=self.forward_model_maarsy(pos0,v0,rho_m_r,time_vec)
-
+            
+            if False:
+                if reso>290:
+                    u_var=emm.up500_std_f(snr_dB)**2.0
+                else:
+                    u_var=emm.up1_std_f(snr_dB)**2.0
+                e_var=emm.hor_std_f(snr_dB)**2.0
+                n_var=emm.hor_std_f(snr_dB)**2.0
+                ph_var=emm.ph_std_f(snr_dB)**2.0
+            else:
+                e_var=1/snr_weight
+                n_var=1/snr_weight
+                u_var=1/(snr_weight*up_w)
+                ph_var=1/((1000**2)*snr_weight)
             # up directions is about 4 times better than e-w and n-s
             # in terms of measurement error std
-            up_w = 4**2.0 
-            s=n.sum( snr_weight*(model["pos_e"]-pos_e)**2.0 +
-                     snr_weight*(model["pos_n"]-pos_n)**2.0 +
-                     snr_weight*up_w*(model["pos_u"]-pos_u)**2.0)
+
+
+            s=n.sum( (1/e_var)*(model["pos_e"]-pos_e)**2.0 +
+                     (1/n_var)*(model["pos_n"]-pos_n)**2.0 +
+                     (1/u_var)*(model["pos_u"]-pos_u)**2.0)
 
             # pulse to pulse doppler phase is about 600 times better in terms of
             # measurement uncertainty std compared to e-w and n-s
-            sphase=(1000**2)*n.sum( snr_weight*n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))**2.0 )
+            sphase=n.sum( (1/ph_var)*n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))**2.0 )
+
+#            sphase=(1000**2)*n.sum( snr_weight*n.angle( n.exp(1j*n.angle(zpp[0,:]))*n.exp(-1j*n.angle(model["zpp"][0,:])))**2.0 )
+            
             if debug_ss:
                 print("sphase/s %1.2f"%(sphase/s))
             s+=sphase
@@ -686,7 +698,7 @@ class msis_trajectory:
                 u_std=n.std( u_resid )
                 a_std=n.std( a_resid )
                 resid_snr = snr
-
+                
             return(s)
 
         #        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])

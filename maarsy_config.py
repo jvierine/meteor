@@ -8,6 +8,7 @@ import os
 import configparser
 from optparse import OptionParser
 
+
 parser = OptionParser()
 parser.add_option("-d","--data_path",dest="data_path",help="data_path",default="/data1/geminids/maarsy/GEMINIDS")
 parser.add_option("-o","--output_path",dest="output_path",help="output_path",default=None)
@@ -348,7 +349,7 @@ if code_type == "complementary_16_2us":
     bit_length = 2e-6
     code_interp=int(sampling_rate*bit_length)
     txlen=16*code_interp
-    print("we know this code. code_interp=%d"%(code_interp))
+#    print("we know this code. code_interp=%d"%(code_interp))
     
 else:
     print("unknown code %s"%(code_type))
