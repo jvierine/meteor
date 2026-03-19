@@ -17,11 +17,13 @@ import traceback
 
 import dasst
 import pyant
-import maarsy_config as mc
+#import maarsy_config as mc
 import msis_trajectory as mtr
 import scipy.constants as c
 
 from mpi4py import MPI
+import time
+import maarsy_config as mc
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -35,9 +37,9 @@ def angle_diff(a0,a1):
     return(180*n.angle(n.exp(1j*n.pi*a0/180)*n.exp(-1j*n.pi*a1/180))/n.pi)
 
 def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=100):
-    
+    cpu_t0=time.time()
     h=h5py.File(fname,"r")
-    # best fit parameters for the atmospheric ballistic trajectory
+    # best fit parameters for the atmospheric ballistic trajectoryq
     if "msis_xhat" not in h.keys():
         print("no fit found. ignoring %s"%(fname))
         h.close()
@@ -96,7 +98,7 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=10
             else:
                 # no uncertainty sampling for first sample
                 xhat2=np.copy(xhat)
-            print(xhat2)
+#            print(xhat2)
 
             rtm,rp,rv,ru0=mt.reverse_model(xhat2[0:3],xhat2[3:6],xhat2[6])#=msis_trajectory(mc.coords["lat"],mc.coords["lon"],mc.coords["alt"])
             # how much to propagate to get above atmosphere before t0
@@ -158,27 +160,49 @@ def od_file(fname="",n_samps=1, extrapolate_atmospheric_entry=True, n_samples=10
 
         kep_samples[i,:]=results_hat["kepler_HeliocentricMeanEcliptic"][:,-1,0]
         kep_epochs[i]=epoch_time+results_hat["t"][-1]
-        print("Kepler e=%1.2f"%(keps[1]))
-        print(keps[0:6])
+#        print("Kepler e=%1.2f"%(keps[1]))
+#        print(keps[0:6])
         
     # close file
     h.close()
     h=h5py.File(fname,"a")
-    print("saving as new keys into data file")
+#    print("saving as new keys into data file")
     if "kepler_samples" in h.keys():
         del h["kepler_samples"]
     if "kepler_epochs" in h.keys():
         del h["kepler_epochs"]
+    # 2\sigma (95/100 samples have e>1)
     h["kepler_samples"]=kep_samples
     h["kepler_epochs"]=kep_epochs
     h.close()
-        
+    cpu_t1=time.time()
+    print("%s cpu time %1.2f seconds"%(fname,cpu_t1-cpu_t0))
     return(kep_samples,kep_epochs)
         
 
 
 if __name__ == "__main__":
-    import sys
-    print("sampling %s"%(sys.argv[1]))
-    # obtain samples of meteor orbits, reported in keplerian elements (ICRS) with epoch times (unix seconds)
-    keplerians,keplerian_epochs=od_file(fname=sys.argv[1],extrapolate_atmospheric_entry=True, n_samples=100)
+    import h5py
+    h=h5py.File("data/maarsy_dataset.h5","r")
+    eid=h["event_id"][()]
+    kep=h["kepler"][()]
+    idx=n.where(kep[:,1]>1)[0]
+    for i in range(rank,len(idx),size):
+        fname=eid[idx[i]]
+        hc=h5py.File(fname,"r")
+        if "above_atmos_state" in hc.keys():
+            # this is state vector (position and velocity) extrapolated to above the atmosphere
+            a_xhat=hc["above_atmos_state"][()]
+            # this is state vector (position and velocity) at initial detection
+            xhat=hc["msis_xhat"][()]
+            v0=n.linalg.norm(xhat[3:6])
+            delta_v=n.linalg.norm(xhat[3:6])-n.linalg.norm(a_xhat[3:6])
+            rel_dv=n.abs((delta_v/v0))
+            hc.close()
+            if rel_dv < 0.1:
+                # obtain samples of meteor orbits, reported in keplerian elements (ICRS) with epoch times (unix seconds)
+                keplerians,keplerian_epochs=od_file(fname=fname,extrapolate_atmospheric_entry=True, n_samples=100)
+        else:
+            print("no above_atmos_state in file!!!")
+            hc.close()
+        
