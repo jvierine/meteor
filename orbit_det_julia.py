@@ -190,6 +190,7 @@ if __name__ == "__main__":
     for i in range(rank,len(idx),size):
         fname=eid[idx[i]]
         hc=h5py.File(fname,"r")
+        print(fname)
         if "above_atmos_state" in hc.keys():
             # this is state vector (position and velocity) extrapolated to above the atmosphere
             a_xhat=hc["above_atmos_state"][()]
@@ -199,9 +200,11 @@ if __name__ == "__main__":
             delta_v=n.linalg.norm(xhat[3:6])-n.linalg.norm(a_xhat[3:6])
             rel_dv=n.abs((delta_v/v0))
             hc.close()
+            print("relative delta v %1.2f (percent)"%(rel_dv*100))
             if rel_dv < 0.1:
                 # obtain samples of meteor orbits, reported in keplerian elements (ICRS) with epoch times (unix seconds)
                 keplerians,keplerian_epochs=od_file(fname=fname,extrapolate_atmospheric_entry=True, n_samples=100)
+
         else:
             print("no above_atmos_state in file!!!")
             hc.close()
