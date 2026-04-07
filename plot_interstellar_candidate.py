@@ -9,12 +9,18 @@ h=h5py.File(sys.argv[1],"r")
 print(h.keys())
 sa=h["snr_array"][()]
 tdx=sa.shape[0]
-plt.subplot(221)
-plt.pcolormesh(n.arange(tdx)*1e-3,h["rvec"][()]/1e3,10.0*n.log10(sa.T))
-plt.xlabel("Time (s)")
-plt.ylabel("Range (km)")
-cb=plt.colorbar()
-cb.set_label("SNR (dB)")
+
+
+
+
+anemone_l=h["anemone_l"][()]
+anemone_m=h["anemone_m"][()]
+
+hex_l=h["hex_l"][()]
+hex_m=h["hex_m"][()]
+
+snr=h["snr"][()]
+anemone_mf=h["anemone_mf"][()]
 
 
 pose=h["pos_e"][()]
@@ -34,6 +40,23 @@ print(len(mposu))
 model_time=h["msis_timevec"][()]
 print(len(model_time))
 
+
+if False:
+    plt.plot(10.0*n.log10(snr[gidx]),anemone_mf,".")
+    plt.xlabel("SNR (dB)")
+    plt.ylabel("MF")
+    plt.show()
+
+
+plt.subplot(221)
+plt.pcolormesh(n.arange(tdx)*1e-3,h["rvec"][()]/1e3,10.0*n.log10(sa.T))
+plt.xlabel("Time (s)")
+plt.ylabel("Range (km)")
+cb=plt.colorbar()
+cb.set_label("SNR (dB)")
+
+
+
 plt.subplot(222)
 plt.plot(pose,posn,".")
 plt.plot(mpose,mposn)
@@ -52,13 +75,10 @@ plt.xlabel("Up (m)")
 
 
 
-anemone_l=h["anemone_l"][()]
-anemone_m=h["anemone_m"][()]
 
-hex_l=h["hex_l"][()]
-hex_m=h["hex_m"][()]
 
-anemone_mf=h["anemone_mf"][()]
+
+
 
 plt.subplot(224)
 plt.scatter(anemone_l,anemone_m,c=anemone_mf)
@@ -76,10 +96,13 @@ plt.plot(0.3*n.cos(om),0.31*n.sin(om),color="gray",label="hexagon unambiguous")
 plt.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                
 plt.xlim([-0.35,0.35])
 plt.ylim([-0.35,0.35])
-plt.xlabel("East-West unit vector")
-plt.ylabel("North-South unit vector")
+plt.xlabel("East-West (angle of arrival unit vector)")
+plt.ylabel("North-South (angle of arrival unit vector)")
 #plt.aspect("equal")
 
 
 plt.show()
+
+
+
                
