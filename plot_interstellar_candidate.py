@@ -76,6 +76,8 @@ plt.plot(0.3*n.cos(om),0.31*n.sin(om),color="gray",label="hexagon unambiguous")
 plt.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                
 plt.xlim([-0.35,0.35])
 plt.ylim([-0.35,0.35])
+plt.xlabel("East-West unit vector")
+plt.ylabel("North-South unit vector")
 #plt.aspect("equal")
 
 
