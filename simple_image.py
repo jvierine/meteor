@@ -75,6 +75,7 @@ def image_file(f):
     img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
     
     # 0.105 is the maximum unambiguous angle for anomones
+    # TBD: add optional user defined search center specification. 
     kvec_x_a,kvec_y_a,lv_a,mv_a,direction_mask_a=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105)
     img_grid_n={"kx":kvec_x_a,"ky":kvec_y_a,"lv":lv_a,"mv":mv_a,"direction_mask":direction_mask_a}        
     
