@@ -643,7 +643,8 @@ class msis_trajectory:
             rho_m_r=x[6]
 
             model=self.forward_model_maarsy(pos0,v0,rho_m_r,time_vec)
-            
+
+            # do we use the empirical model for measurement errors?
             if False:
                 if reso>290:
                     u_var=emm.up500_std_f(snr_dB)**2.0
@@ -1193,10 +1194,27 @@ if __name__ == "__main__":
     import glob
     import traceback
     test=False
+    print(mc.opts.fname)
+
     if mc.opts.fname != None:
+        print("analyzing %s"%(mc.opts.fname))
         mt.fit_drag_model(fname=mc.opts.fname)
-        
-    if test:
+        exit(0)
+
+    do_all=True
+
+    if do_all:
+        dirs=glob.glob("/mnt/data/juha/maarsy/2*/??")
+        print(dirs)
+        for d in dirs:
+            fl=glob.glob("%s/2*.h5"%(d))
+            for fi in range(rank,len(fl),size):
+                try:
+                    mt.fit_drag_model(fname=fl[fi])
+                except:
+                    traceback.print_exc()
+        exit(0)
+    elif test:
         fl=glob.glob("test_data/2*.h5")
         for fi in range(rank,len(fl),size):
             mt.fit_drag_model(fname=fl[fi])
