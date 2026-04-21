@@ -17,7 +17,6 @@ parser.add_option("-r","--reanalyze",dest="reanalyze",help="redo analysis",actio
 parser.add_option("-c","--config_file",dest="config_fname",help="config file",default=None)
 (opts,args)=parser.parse_args()
 
-
 has_cfg_file=False
 if opts.config_fname != None:
     print("reading config file")
@@ -30,7 +29,6 @@ if opts.fname != None:
     print(opts.fname)
 
 os.system("mkdir -p %s"%(opts.output_path))
-
 
 data_path=opts.data_path
 
@@ -452,7 +450,25 @@ def get_beam_pattern_full():
 
 def get_beam_pattern_func_full():
     u,g=get_beam_pattern_full()
-    return(sint.interp2d(u,u,g))
+    interpolator = sint.RegularGridInterpolator((u,u),
+                                                g,
+                                                bounds_error=False,
+                                                fill_value=1e-4)
+
+    def gain_func(east, north):
+        east_arr = n.atleast_1d(n.asarray(east, dtype=n.float64))
+        north_arr = n.atleast_1d(n.asarray(north, dtype=n.float64))
+
+        east_grid, north_grid = n.meshgrid(east_arr, north_arr, indexing="xy")
+        points = n.column_stack((east_grid.ravel(), north_grid.ravel()))
+        values = interpolator(points).reshape(north_grid.shape)
+
+        # Keep scalar calls compatible with the old interp2d return shape.
+        if n.ndim(east) == 0 and n.ndim(north) == 0:
+            return values.ravel()
+        return values
+
+    return(gain_func)
 
 gain_func=get_beam_pattern_func_full()
 
@@ -465,8 +481,9 @@ def plot_beam_patterns():
     u_h, g_h=get_beam_pattern_hexagon()
     # null at 0.23 unambiguous up to 0.1
     u_a, g_a=get_beam_pattern_anemone()
-    # null at 0.08
-    u_f, g_f=get_beam_pattern_full()
+    u_f = n.linspace(-1.0, 1.0, 800)
+    gain_f = get_beam_pattern_func_full()
+    g_f = gain_f(u_f, u_f)
     fig=plt.figure(figsize=(12,4))
     plt.subplot(131)
     plt.pcolormesh(u_h,u_h,10.0*n.log10(g_h))
@@ -479,13 +496,52 @@ def plot_beam_patterns():
     plt.ylabel("North-South")
     plt.title("Anemone")    
     plt.subplot(133)
-    plt.pcolormesh(u_f,u_f,10.0*n.log10(g_f))
+    plt.pcolormesh(u_f,u_f,10.0*n.log10(g_f), shading="auto")
     plt.xlabel("East-West")
     plt.ylabel("North-South")    
     plt.title("Full array")
     plt.tight_layout()
     plt.show()
     
+
+def plot_beam_patterns_point(offset=0.02):    
+    u_f = n.linspace(-1.0, 1.0, 800)
+    v_f=n.repeat(offset,800)
+    gain_f = get_beam_pattern_func_full()
+    g_f = gain_f(u_f, u_f)
+    g2=[]
+    for i in range(len(u_f)):
+        g2.append(gain_f(u_f[i], v_f[i]))
+
+    fig=plt.figure(figsize=(12,4))
+ 
+    plt.subplot(121)
+    plt.plot(u_f,g2)
+#    plt.show()
+
+    plt.subplot(122)
+ 
+#    gain_f(n.linspace(-))
+    plt.pcolormesh(u_f,u_f,10.0*n.log10(g_f), shading="auto")
+    plt.axhline(offset)
+    plt.xlabel("East-West")
+    plt.ylabel("North-South")    
+    plt.title("Full array")
+    plt.tight_layout()
+    plt.show()
+
+
+def rcs_to_snr(rcs,dist):
+    rx_bandwidth=0.5e6
+    n_bits=16.0
+    P_tx=800e3
+    gain = 10**3.35
+    G_tx = gain
+    G_rx = gain
+    T_sys=5000.0
+
+    snr = rcs/(( (dist**4.0) * (4.0*n.pi)**3.0 * c.k * T_sys * (rx_bandwidth/n_bits) )/(P_tx * G_tx * G_rx * lam**2.0))
+    return(snr)
 
 def estimate_rcs(east,north,dist,snr):
     rx_bandwidth=0.5e6
@@ -519,4 +575,3 @@ if __name__ == "__main__":
  #   print(codes)
   #  print(len(codes[0]))
 #    plot_beam_patterns()
-
