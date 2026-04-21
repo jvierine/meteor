@@ -24,17 +24,24 @@ def uv_coverage(x,y,pairs,N=1000):
 
     return(u,v,uidx,vidx)
 
-def kvecs(N=400,maxdcos=0.3,k=2.0*n.pi/mc.lam):
-    l=n.linspace(-maxdcos,maxdcos,num=N)
-    m=n.linspace(-maxdcos,maxdcos,num=N)    
+# these are all the possible k-vectors that we allow
+# mask provides allowed values. This is to avoid searching for
+# aliased directions.
+# If we have a priori information that indicate the meteor  is somehwere else,
+# then center_l,center_m can be used to shift the search window elsewhere.
+# you might need to increase maxdcos and N to allow for far off center measurement
+def kvecs(N=400,maxdcos=0.3,k=2.0*n.pi/mc.lam,center_l=0.0,center_m=0.0):
+    l=n.linspace(-maxdcos,maxdcos,num=N)+center_l
+    m=n.linspace(-maxdcos,maxdcos,num=N)+center_m
     ll,mm=n.meshgrid(l,m)
-    nn=n.sqrt(1-ll**2.0+mm**2.0)
+    # mistake here!
+    nn=n.sqrt(1-ll**2.0-mm**2.0)
     kvec_x = k*ll
     kvec_y = k*mm
     kvec_z = k*nn
-    mask = n.sqrt(ll**2.0+mm**2.0) < maxdcos
-    return(kvec_x,kvec_y,l,m,mask)
-
+    mask = n.sqrt((ll-center_l)**2.0+(mm-center_m)**2.0) < maxdcos
+    return(kvec_x,kvec_y,l,m,mask
+)
 def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
 #    if len(weights)==0:
  #       weights=n.repeat(1.0,len(u))
@@ -45,6 +52,7 @@ def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
     for i in range(len(meas)):
         MF+=meas[i]*n.exp(-1j*(kvec_x*u[i] + kvec_y*v[i]))
     MF=MF*mask
+    # Plotting MF can be very educational! pcolormesh(n.log10(MF))
         
     i,j=n.unravel_index(n.argmax(n.abs(MF)),kvec_x.shape)
     if False:
