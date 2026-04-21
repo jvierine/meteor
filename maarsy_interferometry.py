@@ -34,13 +34,14 @@ def kvecs(N=400,maxdcos=0.3,k=2.0*n.pi/mc.lam,center_l=0.0,center_m=0.0):
     l=n.linspace(-maxdcos,maxdcos,num=N)+center_l
     m=n.linspace(-maxdcos,maxdcos,num=N)+center_m
     ll,mm=n.meshgrid(l,m)
-    nn=n.sqrt(1-ll**2.0+mm**2.0)
+    # mistake here!
+    nn=n.sqrt(1-ll**2.0-mm**2.0)
     kvec_x = k*ll
     kvec_y = k*mm
     kvec_z = k*nn
     mask = n.sqrt((ll-center_l)**2.0+(mm-center_m)**2.0) < maxdcos
-    return(kvec_x,kvec_y,l,m,mask)
-
+    return(kvec_x,kvec_y,l,m,mask
+)
 def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
 #    if len(weights)==0:
  #       weights=n.repeat(1.0,len(u))
