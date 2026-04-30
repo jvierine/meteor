@@ -15,6 +15,13 @@ parser.add_option("-o","--output_path",dest="output_path",help="output_path",def
 parser.add_option("-f","--file",dest="fname",help="data file to parse",default=None)
 parser.add_option("-i","--interactive",dest="interactive",help="show plots",action="store_true")
 parser.add_option("-r","--reanalyze",dest="reanalyze",help="redo analysis",action="store_true")
+parser.add_option("-v","--verbose",dest="verbose",help="show diagnostic output",action="store_true")
+parser.add_option("--hex-center-anemone",
+                  "--hex-center-anemony",
+                  dest="hex_center_anemone",
+                  help="center anemone imaging search window using hexagon angle estimates",
+                  action="store_true",
+                  default=False)
 parser.add_option("-c","--config_file",dest="config_fname",help="config file",default=None)
 (opts,args)=parser.parse_args()
 
@@ -50,6 +57,9 @@ if has_cfg_file and "reanalyze" in cp["radar"]:
     print(cp["radar"]["reanalyze"])
     opts.reanalyze = cp["radar"]["reanalyze"].lower() == "true"
     print(opts.reanalyze)
+
+if has_cfg_file and "verbose" in cp["radar"]:
+    opts.verbose = cp["radar"]["verbose"].lower() == "true"
 
 
 coords={"lat":69.29836217360676,
