@@ -73,6 +73,9 @@ def image_file(f):
     # 0.305 is the maximum unambiguous angle for hexagons
     kvec_x,kvec_y,lv,mv,direction_mask=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.305)
     img_grid_w={"kx":kvec_x,"ky":kvec_y,"lv":lv,"mv":mv,"direction_mask":direction_mask}
+
+
+    
     
     # 0.105 is the maximum unambiguous angle for anomones
     # TBD: add optional user defined search center specification. 
@@ -106,7 +109,7 @@ def image_file(f):
         confs[ci]["n"]=[]
         confs[ci]["r"]=[]
         confs[ci]["MF"]=[]            
-            
+
         
     # apply calibration here, so that I can play with calibration after the fact...
     for i in range(zxcs.shape[1]):
@@ -114,6 +117,102 @@ def image_file(f):
         # zxcs[:,i]=zxcs[:,i] - zxcs_bg[:,i]
         # apply phase cal
         zxcs[:,i]=zxcs[:,i]*n.exp(-1j*mc.phases_rad[mc.pairs[i][0]])*n.exp(1j*mc.phases_rad[mc.pairs[i][1]])
+
+    # use hexagons to get a alias free, but noisy, position
+    ci=0
+    hex_l=[]
+    hex_m=[]
+    hex_mf=[]    
+    for i in range(len(gidx)):
+        g=confs[ci]["grid"]
+        ires=mi.find_angle(confs[ci]["u"],
+                           confs[ci]["v"],
+                           zxcs[gidx[i],confs[ci]["pair_idx"]],
+                           g["kx"],
+                           g["ky"],
+                           g["lv"],
+                           g["mv"],
+                           mask=g["direction_mask"])
+        l=ires["l"]
+        m=ires["m"]
+        hex_l.append(l)
+        hex_m.append(m)
+        hex_mf.append(ires["MF"])
+        
+    hex_l=n.array(hex_l)
+    hex_m=n.array(hex_m)
+    hex_mf=n.array(hex_mf)
+    
+    center_l=n.real(n.sum(hex_mf*hex_l)/n.sum(hex_mf))
+    center_m=n.real(n.sum(hex_mf*hex_m)/n.sum(hex_mf))
+
+    
+    kvec_x_a2,kvec_y_a2,lv_a2,mv_a2,direction_mask_a2=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105,center_l=center_l,center_m=center_m)
+
+    a_l=[]
+    a_m=[]
+    a_mf=[]    
+    for i in range(len(gidx)):
+        ires=mi.find_angle(confs[1]["u"],
+                           confs[1]["v"],
+                           zxcs[gidx[i],confs[1]["pair_idx"]],
+                           kvec_x_a2,
+                           kvec_y_a2,
+                           lv_a2,
+                           mv_a2,
+                           mask=direction_mask_a2)
+        l=ires["l"]
+        m=ires["m"]            
+        a_l.append(l)
+        a_m.append(m)
+        a_mf.append(ires["MF"])
+        
+    a_l=n.array(a_l)
+    a_m=n.array(a_m)
+    a_mf=n.array(a_mf)
+
+
+    # 
+    kvec_x_a0,kvec_y_a0,lv_a0,mv_a0,direction_mask_a0=mi.kvecs(k=2.0*n.pi/mc.lam,N=N,maxdcos=0.105,center_l=0.0,center_m=0.0)
+
+    a_l0=[]
+    a_m0=[]
+    a_mf0=[]    
+    for i in range(len(gidx)):
+        ires=mi.find_angle(confs[1]["u"],
+                           confs[1]["v"],
+                           zxcs[gidx[i],confs[1]["pair_idx"]],
+                           kvec_x_a0,
+                           kvec_y_a0,
+                           lv_a0,
+                           mv_a0,
+                           mask=direction_mask_a0)
+        l=ires["l"]
+        m=ires["m"]            
+        a_l0.append(l)
+        a_m0.append(m)
+        a_mf0.append(ires["MF"])
+        
+    a_l0=n.array(a_l0)
+    a_m0=n.array(a_m0)
+    a_mf0=n.array(a_mf0)
+
+    
+    plt.plot(hex_l,hex_m,"o",color="green",zorder=-99)
+    plt.scatter(a_l,a_m,c=a_mf,vmin=0.7,vmax=1.0,cmap="plasma")
+    plt.plot(a_l0,a_m0,".",color="black",zorder=99)    
+    cb=plt.colorbar()
+    cb.set_label("Match function")
+    plt.plot([center_l],[center_m],"x",color="red")
+    om=n.linspace(0,2*n.pi,num=100)
+    plt.plot(0.105*n.cos(om)+center_l,0.105*n.sin(om)+center_m)
+    plt.plot(0.105*n.cos(om),0.105*n.sin(om))
+    plt.plot(0.305*n.cos(om),0.305*n.sin(om))
+    plt.grid()
+    plt.xlim([-0.4,0.4])
+    plt.ylim([-0.4,0.4])    
+    plt.show()
+        
         
     for i in range(len(gidx)):
         #            print("%d/%d"%(i,len(gidx)))
@@ -170,7 +269,7 @@ def image_file(f):
     h["gidx"]=gidx2
 
     
-    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(confs[1]["MF"]),n.min(confs[1]["MF"]),n.mean(confs[0]["MF"])))
+    ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(n.real(confs[1]["MF"])),n.min(n.real(confs[1]["MF"])),n.mean(n.real(confs[0]["MF"]))))
     ax1r.set_aspect("equal")
     ax1r.plot(0.11*n.cos(om),0.105*n.sin(om),color="gray",label="anomony unambiguous")        
     ax1r.plot(0.082*n.cos(om),0.082*n.sin(om),color="red",label="transmit main lobe")                 
@@ -206,8 +305,6 @@ def image_file(f):
     ax2r.set_ylabel("Doppler phase")
     
     plt.tight_layout()
-    #        plt.legend()
-    #        plt.show()
 
     if mc.opts.interactive:
         plt.show()
@@ -283,7 +380,8 @@ def image_file(f):
         
         
 if __name__ == "__main__":
-#    if len(sys.argv) == 2:
+
+    #    if len(sys.argv) == 2:
  #       print(sys.argv[1])
   #      fl=[sys.argv[1]]
    # else:

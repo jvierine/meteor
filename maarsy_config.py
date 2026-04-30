@@ -262,11 +262,11 @@ def antenna_pos():
     aa=n.array(ant_str.split(" "),dtype=n.float64)
     radius=aa[0:32:2]
     angle=n.pi*aa[1:32:2]/180.0
+
     # x is east-west
     x=radius*n.sin(angle)
     # y is north-south
     y=radius*n.cos(angle)
-
 
     return(x,y)
 
