@@ -64,7 +64,8 @@ def find_angle(u,v,S,kvec_x,kvec_y,l,m,mask=1.0):
         plt.pcolormesh(n.abs(MF))
         plt.colorbar()
         plt.show()
-    return({"l":l[i],"m":m[j],"MF":n.abs(MF[i,j])/len(meas)})
+    # meshgrid(l, m) produces arrays indexed as [m_index, l_index].
+    return({"l":l[j],"m":m[i],"MF":n.abs(MF[i,j])/len(meas)})
 
 if __name__ == "__main__":
     x,y=mc.antenna_pos()
