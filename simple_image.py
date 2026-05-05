@@ -13,6 +13,7 @@ from mpi4py import MPI
 import h5py
 
 import maarsy_interferometry as mi
+from select_user_defined_region import load_polygon, user_region_mask_for_gidx
 import traceback
 
 comm = MPI.COMM_WORLD
@@ -64,6 +65,15 @@ def weighted_center(lv, mv, mf):
     return n.sum(mf*lv)/weight_sum,n.sum(mf*mv)/weight_sum
 
 
+def plot_user_region_points(ax, x, y, user_region_good, markersize=4, zorder=3):
+    good = user_region_good
+    bad = n.logical_not(user_region_good)
+    ax.plot(x[good], y[good], ".", color="green", markersize=markersize,
+            label="user selected", zorder=zorder)
+    ax.plot(x[bad], y[bad], ".", color="red", markersize=markersize,
+            label="user rejected", zorder=zorder)
+
+
 def image_file(f):
     try:
         print(f)
@@ -94,6 +104,13 @@ def image_file(f):
     if len(gidx) < 5:
         print("not enough measurements. ignoring")
         return
+
+    user_region_good = None
+    user_region_polygon = load_polygon(h)
+    if user_region_polygon is not None and len(user_region_polygon) >= 3:
+        user_region_good = user_region_mask_for_gidx(h, gidx=gidx, ipp=mc.ipp)
+        print("user defined range-time region keeps %d/%d measurements" %
+              (n.count_nonzero(user_region_good), len(user_region_good)))
 
 
     # this indicates how many grid points we allocate in direction cosine space
@@ -158,7 +175,10 @@ def image_file(f):
     if mc.opts.verbose:
         fig,((ax,ax1,ax1r),(ax2,ax3,ax2r))=plt.subplots(2,3,figsize=(12,6))
         ax.plot(hex_legacy_l,hex_legacy_m,".",label="hex",color="orange",zorder=1)
-        ax.scatter(legacy_lv,legacy_mv,c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+        if user_region_good is None:
+            ax.scatter(legacy_lv,legacy_mv,c=10.0*n.log10(snr[gidx]),zorder=2,s=4)
+        else:
+            plot_user_region_points(ax, legacy_lv, legacy_mv, user_region_good)
 
         om=n.linspace(0,2*n.pi,num=200)
         ax.plot(n.cos(om),n.sin(om),color="gray")
@@ -172,7 +192,10 @@ def image_file(f):
         ax.set_ylim([-0.35,0.35])
         ax.set_aspect("equal")
 
-        ax1r.scatter(legacy_lv,legacy_mv,c=confs[1]["MF"],zorder=2,s=4)
+        if user_region_good is None:
+            ax1r.scatter(legacy_lv,legacy_mv,c=confs[1]["MF"],zorder=2,s=4)
+        else:
+            plot_user_region_points(ax1r, legacy_lv, legacy_mv, user_region_good)
         ax1r.set_title("MF_a %1.2f(%1.2f) MF_h %1.2f"%(n.mean(n.real(confs[1]["MF"])),n.min(n.real(confs[1]["MF"])),n.mean(n.real(confs[0]["MF"]))))
         ax1r.set_aspect("equal")
         ax1r.plot(anemone_maxdcos*n.cos(om)+center_m,
@@ -183,25 +206,45 @@ def image_file(f):
         ax1r.set_xlim([center_m-anemone_maxdcos,center_m+anemone_maxdcos])
         ax1r.set_ylim([center_l-anemone_maxdcos,center_l+anemone_maxdcos])
 
-        ax2.plot(legacy_lv*rv/1e3,nv*rv/1e3,".")
-        ax2.plot(legacy_lv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")
+        if user_region_good is None:
+            ax2.plot(legacy_lv*rv/1e3,nv*rv/1e3,".")
+            ax2.plot(legacy_lv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")
+        else:
+            plot_user_region_points(ax2, legacy_lv*rv/1e3, nv*rv/1e3, user_region_good)
         ax2.set_xlabel("East-West (km)")
         ax2.set_ylabel("Up (km)")
 
-        ax1.plot(legacy_mv*rv/1e3,nv*rv/1e3,".")
-        ax1.plot(legacy_mv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")
+        if user_region_good is None:
+            ax1.plot(legacy_mv*rv/1e3,nv*rv/1e3,".")
+            ax1.plot(legacy_mv[bidx]*rv[bidx]/1e3,nv[bidx]*rv[bidx]/1e3,".",color="red")
+        else:
+            plot_user_region_points(ax1, legacy_mv*rv/1e3, nv*rv/1e3, user_region_good)
         ax1.set_xlabel("North-South (km)")
         ax1.set_ylabel("Up (km)")
 
-        ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
+        if user_region_good is None:
+            ax3.plot(t_idx[gidx]*mc.ipp,nv*rv/1e3,".")
+        else:
+            plot_user_region_points(ax3, t_idx[gidx]*mc.ipp, nv*rv/1e3, user_region_good)
         ax3.set_xlabel("Time (s)")
         ax3.set_ylabel("Up (km)")
-        ax3.plot(t_idx[gidx][bidx]*mc.ipp,nv[bidx]*rv[bidx]/1e3,".",color="red")
+        if user_region_good is None:
+            ax3.plot(t_idx[gidx][bidx]*mc.ipp,nv[bidx]*rv[bidx]/1e3,".",color="red")
 
         for dpi in range(len(mc.doppler_pairs)):
-            ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[dpi,gidx]),".",label="%d,%d"%(mc.doppler_pairs[dpi][0],mc.doppler_pairs[dpi][1]))
+            if user_region_good is None:
+                ax2r.plot(t_idx[gidx]*mc.ipp,n.angle(z_pp[dpi,gidx]),".",label="%d,%d"%(mc.doppler_pairs[dpi][0],mc.doppler_pairs[dpi][1]))
+            else:
+                plot_user_region_points(ax2r,
+                                        t_idx[gidx]*mc.ipp,
+                                        n.angle(z_pp[dpi,gidx]),
+                                        user_region_good,
+                                        markersize=3,
+                                        zorder=2+dpi)
         ax2r.set_xlabel("Time (s)")
         ax2r.set_ylabel("Doppler phase")
+        if user_region_good is not None:
+            ax.legend(loc="best")
 
         plt.tight_layout()
 

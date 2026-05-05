@@ -20,7 +20,7 @@ import fastecef2h
 import jcoord
 
 from mpi4py import MPI
-import empirical_error_model as emm
+from select_user_defined_region import user_region_mask_for_gidx
 
 comm = MPI.COMM_WORLD
 size = comm.Get_size()
@@ -246,7 +246,7 @@ class msis_trajectory:
 
     def set_date_unix(self, t0):#date0=n.datetime64("2023-09-01T12:00")):
         # set msis density for this observation date
-        epoch=n.datetime64("1970-01-01T00:00:00Z")
+        epoch=n.datetime64("1970-01-01T00:00:00")
         time_delta=n.timedelta64(int(1e6*t0),"us")
         date0=epoch+time_delta
         #print("setting msis time to")
@@ -488,7 +488,6 @@ class msis_trajectory:
                 "zpp":zpp_model
                 })
 
-
     def fit_drag_model(self,
                        fname="test_data/20231212_003545766_event.ud3.h5",
                        flip_en=True,
@@ -528,6 +527,16 @@ class msis_trajectory:
         mf=n.copy(h["anemone_mf"][()])
         # good measurement indices
         gidx=n.copy(h["gidx"][()])
+        user_region_mask = user_region_mask_for_gidx(h, gidx=gidx, ipp=mc.ipp)
+        if not n.all(user_region_mask):
+            print("user defined range-time region keeps %d/%d measurements" %
+                  (n.count_nonzero(user_region_mask), len(user_region_mask)))
+            gidx = gidx[user_region_mask]
+            mf = mf[user_region_mask]
+        if len(gidx) < 5:
+            print("too few measurements after user defined range-time region. ignoring measurement")
+            h.close()
+            return
         
         # how many positions have a bad coherence
         bad_fraction=n.sum(mf<0.8)/len(mf)
@@ -540,9 +549,9 @@ class msis_trajectory:
             return
 
         # measured positions
-        pos_e=h["pos_e"][()]
-        pos_n=h["pos_n"][()]
-        pos_u=h["pos_u"][()]
+        pos_e=h["pos_e"][()][user_region_mask]
+        pos_n=h["pos_n"][()][user_region_mask]
+        pos_u=h["pos_u"][()][user_region_mask]
         
         # are n and e flipped? 
         if flip_en:
@@ -552,7 +561,6 @@ class msis_trajectory:
             pos_n=pn
         
         # time and snr need to be indexed, positions are already indexed by aoa
-        gidx=h["gidx"][()]
         t_idx=h["t_idx"][gidx]
         snr=h["snr"][gidx]
 
@@ -616,10 +624,10 @@ class msis_trajectory:
         snr_weight=snr_weight[idx]
         # direction cosines from imaging
         # original positions
-        anemone_lo=n.copy(h["anemone_l"][()])
-        anemone_mo=n.copy(h["anemone_m"][()])
-        hex_lo=n.copy(h["hex_l"][()])
-        hex_mo=n.copy(h["hex_m"][()])
+        anemone_lo=n.copy(h["anemone_l"][()])[user_region_mask]
+        anemone_mo=n.copy(h["anemone_m"][()])[user_region_mask]
+        hex_lo=n.copy(h["hex_l"][()])[user_region_mask]
+        hex_mo=n.copy(h["hex_m"][()])[user_region_mask]
         m_range = h["rvec"][()][0]
         # clustered subset of positions
         anemone_l=anemone_lo[idx]
@@ -644,20 +652,10 @@ class msis_trajectory:
 
             model=self.forward_model_maarsy(pos0,v0,rho_m_r,time_vec)
 
-            # do we use the empirical model for measurement errors?
-            if False:
-                if reso>290:
-                    u_var=emm.up500_std_f(snr_dB)**2.0
-                else:
-                    u_var=emm.up1_std_f(snr_dB)**2.0
-                e_var=emm.hor_std_f(snr_dB)**2.0
-                n_var=emm.hor_std_f(snr_dB)**2.0
-                ph_var=emm.ph_std_f(snr_dB)**2.0
-            else:
-                e_var=1/snr_weight
-                n_var=1/snr_weight
-                u_var=1/(snr_weight*up_w)
-                ph_var=1/((1000**2)*snr_weight)
+            e_var=1/snr_weight
+            n_var=1/snr_weight
+            u_var=1/(snr_weight*up_w)
+            ph_var=1/((1000**2)*snr_weight)
             # up directions is about 4 times better than e-w and n-s
             # in terms of measurement error std
 
@@ -702,17 +700,72 @@ class msis_trajectory:
                 
             return(s)
 
-        #        xhat=so.fmin(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1])
-        #        xhat=so.fmin(ss,xhat)
-        #        xhat,o1,o2=so.fmin_l_bfgs_b(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-100e3,100e3),(-100e3,100e3),(-100e3,100e3),(1e-4,10)],approx_grad=True)
-        # 
         # 700 km/s is the maximum Doppler shift in 500 kHz band
-        ores=so.minimize(ss,[x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-700e3,700e3),(-700e3,700e3),(-1000e3,1000e3),(1e-4,1)],method="Nelder-Mead")
-        xhat=ores.x
-        ores=so.minimize(ss,xhat,bounds=[(-30e3,30e3),(-30e3,30e3),(50e3,150e3),(-700e3,700e3),(-700e3,700e3),(-700e3,700e3),(1e-4,1)],method="Nelder-Mead")
-        xhat=ores.x
-#        xhat=so.fmin(ss,xhat)
-#        print(xhat)
+        fit_bounds=[(-30e3,30e3),
+                    (-30e3,30e3),
+                    (50e3,150e3),
+                    (-700e3,700e3),
+                    (-700e3,700e3),
+                    (-1000e3,1000e3),
+                    (1e-4,1)]
+
+        def clip_start(xstart):
+            xstart=n.asarray(xstart, dtype=n.float64)
+            for bi, bounds in enumerate(fit_bounds):
+                xstart[bi]=n.clip(xstart[bi], bounds[0], bounds[1])
+            return xstart
+
+        def fit_from_start(xstart):
+            ores=so.minimize(ss,
+                             clip_start(xstart),
+                             bounds=fit_bounds,
+                             method="Nelder-Mead")
+            ores=so.minimize(ss,
+                             clip_start(ores.x),
+                             bounds=fit_bounds,
+                             method="Nelder-Mead")
+            return clip_start(ores.x), ores.fun
+
+        def trajectory_fit_starts(x0, v0):
+            starts=[n.array([x0[0],x0[1],x0[2],v0[0],v0[1],v0[2],1e-1],
+                            dtype=n.float64)]
+            vabs=n.linalg.norm(v0)
+            if vabs == 0:
+                vdir=n.array([0.0,0.0,-1.0])
+                vabs=50e3
+            else:
+                vdir=v0/vabs
+
+            for scale in [0.6, 0.8, 1.2, 1.5]:
+                starts.append(n.r_[x0, scale*vabs*vdir, 1e-1])
+
+            cross_dirs=[n.array([1.0,0.0,0.0]),
+                        n.array([0.0,1.0,0.0]),
+                        n.array([0.0,0.0,1.0])]
+            for direction in cross_dirs:
+                starts.append(n.r_[x0, v0 + 15e3*direction, 1e-1])
+                starts.append(n.r_[x0, v0 - 15e3*direction, 1e-1])
+
+            for du in [-2e3, 2e3]:
+                starts.append(n.r_[x0 + n.array([0.0,0.0,du]), v0, 1e-1])
+
+            return starts
+
+        starts=trajectory_fit_starts(x0, v0)
+        max_starts=max(1, min(len(starts), 1 + max(0, mc.opts.fit_restarts)))
+        print("trajectory fit starts: %d"%(max_starts))
+        best_xhat=None
+        best_cost=n.inf
+        for si, xstart in enumerate(starts[0:max_starts]):
+            xhat_i, cost_i=fit_from_start(xstart)
+            speed_i=n.linalg.norm(xhat_i[3:6])/1e3
+            print("  start %02d cost=%1.3e speed=%1.2f km/s"%(si, cost_i, speed_i))
+            if cost_i < best_cost:
+                best_cost=cost_i
+                best_xhat=xhat_i
+        xhat=best_xhat
+        print("selected trajectory fit cost=%1.3e speed=%1.2f km/s"%
+              (best_cost, n.linalg.norm(xhat[3:6])/1e3))
 
         # also updates std estimates!
         ss(xhat,est_std=True)
@@ -826,7 +879,7 @@ class msis_trajectory:
 
 #                ax11.set_xlim([-0.11*5*100,0.11*5*100])
  #               ax11.set_ylim([-0.11*5*100,0.11*5*100])
-                fig.text(0.09,0.61,"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.09,0.61,r"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
                 fig.text(0.01,0.97,"a)")
                 fig.text(0.34,0.97,"b)")
                 fig.text(0.69,0.97,"c)")
@@ -847,7 +900,7 @@ class msis_trajectory:
   #              ax12.plot(pos_e/1e3, pos_n/1e3, ,".",color="red")
                 ax12.set_xlabel("Time (s)")
                 ax12.set_ylabel("Up (km)")
-                fig.text(0.09+0.333,0.61,"$\sigma_U=%1.0f$ (m)"%(u_std))#"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
+                fig.text(0.09+0.333,0.61,r"$\sigma_U=%1.0f$ (m)"%(u_std))#"$\sigma_E, \sigma_N=%1.0f, %1.0f$ (m)"%(e_std, n_std))
 #                ax12.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
 
                 for mi in range(n_models):
@@ -876,7 +929,7 @@ class msis_trajectory:
                 ax13.set_ylim([-4-0.1,n.pi+0.1])
                 ax13.set_xlabel("Time (s)")
                 ax13.set_ylabel("Doppler phase (rad/ipp)")
-                fig.text(0.09+0.66666,0.61,"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                fig.text(0.09+0.66666,0.61,r"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
                 
 
                # ax13.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
@@ -915,7 +968,7 @@ class msis_trajectory:
                 ax21.set_xlabel("Time (s)")
                 ax21.set_ylabel("Velocity (km/s)")            
 
-                fig.text(0.09,0.11,"$\\rho_m r=%1.2f\pm %1.2f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+                fig.text(0.09,0.11,r"$\rho_m r=%1.2f\pm %1.2f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
                 #ax21.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
                 ax22 = fig.add_subplot(111)
@@ -984,7 +1037,7 @@ class msis_trajectory:
                         ax11.plot(time_vec, models[mi]["pos_e"]/1e3,alpha=0.5,color="gray")
                     # best fit model 
                     ax11.plot(time_vec, model["pos_e"]/1e3,color="black")
-                    ax11.set_title("$\sigma_E=%1.0f$ (m)"%(e_std))
+                    ax11.set_title(r"$\sigma_E=%1.0f$ (m)"%(e_std))
                     ax11.set_xlabel("Time (s)")
                     ax11.set_ylabel("East (km)")
 
@@ -996,7 +1049,7 @@ class msis_trajectory:
 
                     ax12.plot(time_vec, model["pos_n"]/1e3,color="black")            
 
-                    ax12.set_title("$\sigma_N=%1.0f$ (m)"%(n_std))                
+                    ax12.set_title(r"$\sigma_N=%1.0f$ (m)"%(n_std))                
                     ax12.set_xlabel("Time (s)")
                     ax12.set_ylabel("North (km)")            
 
@@ -1009,7 +1062,7 @@ class msis_trajectory:
                     ax13.plot(time_vec, model["pos_u"]/1e3,color="black")
                     ax13.set_xlabel("Time (s)")
                     ax13.set_ylabel("Up (km)")            
-                    ax13.set_title("$\sigma_U=%1.0f$ (m)"%(u_std))
+                    ax13.set_title(r"$\sigma_U=%1.0f$ (m)"%(u_std))
 
                     # plt.subplot(234)
                     ax21.plot(time_veco, n.angle(zppo[0,:]),".",color="blue")
@@ -1022,7 +1075,7 @@ class msis_trajectory:
 
                     ax21.set_xlabel("Time (s)")
                     ax21.set_ylabel("Pulse-to-pulse Doppler phase (rad/ipp)")
-                    ax21.set_title("$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
+                    ax21.set_title(r"$\sigma_p=%1.2f$ (rad/ipp)"%(a_std))
 
                     #plt.subplot(235)
                     for mi in range(n_models):
@@ -1038,7 +1091,7 @@ class msis_trajectory:
                     ax22.plot(model["model_t"],n.sqrt(vel_e**2.0+vel_n**2.0+vel_u**2.0)/1e3,color="black")
                     ax22.set_xlabel("Time (s)")
                     ax22.set_ylabel("Velocity (km/s)")            
-                    ax22.set_title("$\\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
+                    ax22.set_title(r"$\rho_m r=%1.3f\pm %1.3f$ (kg/m$^2$)"%(rho_m_r,2*par_stdevs[6]))
 
                     #                plt.subplot(236)
 
@@ -1059,7 +1112,7 @@ class msis_trajectory:
 
                     ax23.plot(model["model_t"],n.sqrt(acc_e**2.0+acc_n**2.0+acc_u**2.0)/1e3,color="black")
                     ax23.set_xlabel("Time (s)")
-                    ax23.set_title("$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
+                    ax23.set_title(r"$v_0=%1.2f \pm %1.2f$ (km/s)"%(n.linalg.norm(xhat[3:6])/1e3,2*n.linalg.norm(par_stdevs[3:6])/1e3))
                     ax23.set_ylabel("Deceleration (km/s$^2$)")
 
 
@@ -1229,5 +1282,3 @@ if __name__ == "__main__":
                 traceback.print_exc()
         
             
-
-

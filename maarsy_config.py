@@ -22,6 +22,11 @@ parser.add_option("--hex-center-anemone",
                   help="center anemone imaging search window using hexagon angle estimates",
                   action="store_true",
                   default=False)
+parser.add_option("--fit-restarts",
+                  dest="fit_restarts",
+                  help="number of extra trajectory-fit starting points to try in msis_trajectory.py",
+                  type="int",
+                  default=8)
 parser.add_option("-c","--config_file",dest="config_fname",help="config file",default=None)
 (opts,args)=parser.parse_args()
 
