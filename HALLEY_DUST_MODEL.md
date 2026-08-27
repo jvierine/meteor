@@ -1,0 +1,63 @@
+# Halley dust dispersion experiment
+
+`halley_dust_model.py` tests whether planetary perturbations, particularly
+Jupiter-driven nodal precession, can reproduce the present-day dispersion of
+Eta Aquariid-like orbits.
+
+The program initializes the Sun, all eight planets, the Moon, and 1P/Halley at
+2025-01-01 using JPL Horizons. The outer planets are represented by their system
+barycentres. It then:
+
+1. integrates the planets and nominal Halley orbit backwards to 1, 10, 100, and
+   500 kyr;
+2. releases ensembles of 10, 100, and 1000 micrometre massless grains at
+   Halley's position and velocity, with small isotropic ejection velocities;
+3. integrates each ensemble back to 2025 under planetary gravity, radiation
+   pressure, and Poynting--Robertson drag; and
+4. writes present-day orbit projections, node--inclination plots, an HDF5 result
+   file, and a CSV table of the dispersion.
+
+Run the requested experiment with:
+
+```bash
+python halley_dust_model.py
+```
+
+The default calculation is large: a 3.6525-day step over the longest backward
+and forward branches entails tens of millions of integration steps. Start with
+a small validation run:
+
+```bash
+python halley_dust_model.py \
+    --ages 10 100 \
+    --particles-per-size 4 \
+    --checkpoint-years 10 \
+    --output-dir halley_dust_output/test
+```
+
+Useful options include `--dt-days`, `--particles-per-size`, `--ejection-speed`,
+`--density`, and `--seed`. The initial Horizons state is cached in the output
+directory, so subsequent runs at the same epoch do not require network access.
+
+The principal outputs are:
+
+- `halley_dust_orbit_comparison.pdf`: four release ages in a common orbital
+  projection;
+- `halley_dust_orbits_*yr.pdf`: single-panel, single-column versions;
+- `halley_dust_node_dispersion.pdf`: present-day longitude of ascending node
+  versus inclination;
+- `dispersion_summary.csv`: circular standard deviation of the node and standard
+  deviation of inclination by age and size; and
+- `halley_dust_results.h5`: final states, effective osculating elements, particle
+  sizes, beta values, and survival flags.
+
+## Interpretation limits
+
+This is an exploratory age--dispersion model, not a deterministic reconstruction
+of ancient Halley apparitions. The nominal comet trajectory becomes chaotic
+after planetary encounters, and the calculation omits cometary outgassing,
+fragmentation, stellar encounters, and Galactic tides. Consequently, agreement
+at 100 or 500 kyr should be interpreted as a characteristic dynamical timescale,
+not a uniquely determined physical release epoch. A production study should
+also repeat the calculation over clones drawn from Halley's orbital covariance
+and test timestep and integrator convergence.
