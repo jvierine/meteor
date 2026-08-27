@@ -61,3 +61,32 @@ at 100 or 500 kyr should be interpreted as a characteristic dynamical timescale,
 not a uniquely determined physical release epoch. A production study should
 also repeat the calculation over clones drawn from Halley's orbital covariance
 and test timestep and integrator convergence.
+
+## Fast secular comparison
+
+`halley_secular_model.py` is a fast control calculation using Fitzpatrick's
+Jupiter-only, test-particle Laplace--Lagrange equations plus orbit-averaged
+Poynting--Robertson drag. It uses the same default ages, particle sizes,
+ensemble size, density, ejection-speed scaling, and random seed:
+
+```bash
+python halley_secular_model.py
+```
+
+Its separate output directory, `halley_dust_output/secular/`, contains a common
+orbit plot, single-age orbit plots, a node--inclination plot, HDF5 results, and
+a dispersion CSV. Dust
+is released at the modeled comet perihelion. Immediately unbound particles and
+particles approaching the secular singularity at Jupiter's semimajor axis are
+marked as lost.
+
+This model is diagnostic only. Linear secular theory assumes small
+eccentricities and inclinations and omits close encounters and mean-motion
+resonances. Halley's approximately \(e=0.967\), \(i=162\) degree,
+Jupiter-crossing orbit violates all of these assumptions. The result may reveal
+the scale of smooth Jupiter-driven precession, but cannot determine the stream
+age or replace the REBOUNDx calculation.
+
+The secular coefficients follow Fitzpatrick's test-particle equations
+10.85--10.95:
+https://farside.ph.utexas.edu/teaching/celestial/Celestial/node92.html
