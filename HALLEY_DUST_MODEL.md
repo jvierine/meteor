@@ -97,3 +97,41 @@ $GM_\odot(1-\beta)$ and stop by default if any requested grain is unbound.
 The secular coefficients follow Fitzpatrick's test-particle equations
 10.85--10.95:
 https://farside.ph.utexas.edu/teaching/celestial/Celestial/node92.html
+
+## Gaussian orbit-averaged comparison
+
+`halley_gauss_model.py` is the nonlinear secular alternative for Halley's
+large eccentricity and retrograde inclination. It samples both the meteoroid
+and Jupiter on eccentric-anomaly grids with the exact Keplerian time weights,
+double-averages Jupiter's direct and indirect heliocentric acceleration, and
+inserts the averaged radial,
+transverse, and normal components into Fitzpatrick's Gauss planetary equations
+(I.53--I.58). The Poynting--Robertson terms are Fitzpatrick's orbit-averaged
+Equations (10.183) and (10.185):
+
+```bash
+python halley_gauss_model.py
+```
+
+The defaults run 1, 5, 10, 20, ..., 100 kyr for bound 100, 300, and 1000
+micrometre grains. The calculation uses 192 eccentric-anomaly points per ring, a
+200-year RK4 step, and 0.1 au Plummer softening. Use `--quadrature`,
+`--step-years`, and `--softening-au` for convergence tests. The softening is an
+explicit numerical regularization of the intersecting Halley and Jupiter
+rings; it is not a model of individual encounters. Like any double-averaged
+secular calculation, this model omits close encounters and mean-motion
+resonances.
+
+Radiation pressure is included through the reduced central gravity
+$GM_\odot(1-\beta)$ when each size is released and evolved. The default grains
+remain bound; PR drag then decreases their semimajor axes and eccentricities.
+
+For the 100 kyr, 300 micrometre endpoint, 192 and 384 points agree to 0.003 au
+in semimajor axis, 0.0005 in eccentricity, and about 0.6 degrees in orbital
+orientation. A 96-point run follows a different long-term angular branch and
+should be treated only as a quick preview.
+
+Fitzpatrick's source chapters are:
+
+- https://farside.ph.utexas.edu/teaching/celestial/Celestial/node164.html
+- https://farside.ph.utexas.edu/teaching/celestial/Celestial/node95.html
