@@ -230,7 +230,7 @@ def cmean(x):
     return np.rad2deg(np.angle(np.mean(np.exp(1j * np.deg2rad(x))))) % 360
 
 
-def draw(ax, res, age, norm, cmap):
+def draw(ax, res, age, norm, cmap, full_orbit=False):
     seg = []
     col = []
     for el, d, ok in zip(res["elements"], res["diameter_um"], res["alive"]):
@@ -248,9 +248,21 @@ def draw(ax, res, age, norm, cmap):
     for r, ls in [(1, "--"), (AJ, "-")]:
         ax.plot(r * np.cos(th), r * np.sin(th), color=".45", ls=ls, lw=0.7)
     ax.scatter(0, 0, color="#f28e2b", s=13, zorder=5)
+    limit = 6.0
+    if full_orbit and np.any(res["alive"]):
+        bound_elements = res["elements"][res["alive"]]
+        aphelia = bound_elements[:, 0] * (1.0 + bound_elements[:, 1])
+        limit = max(limit, 1.05 * np.nanmax(aphelia))
+        ax.text(
+            0.03,
+            0.04,
+            rf"$Q={np.nanmin(aphelia):.1f}$--${np.nanmax(aphelia):.1f}$ au",
+            transform=ax.transAxes,
+            fontsize=7.5,
+        )
     ax.set(
-        xlim=(-6, 6),
-        ylim=(-6, 6),
+        xlim=(-limit, limit),
+        ylim=(-limit, limit),
         aspect="equal",
         xlabel="$x$ (au)",
         ylabel="$y$ (au)",
@@ -317,6 +329,23 @@ def outputs(out, results, cfg):
     )
     fig.savefig(out / "halley_secular_orbit_comparison.pdf")
     plt.close(fig)
+
+    fig, axs = plt.subplots(
+        rows, 2, figsize=(7.1, 3.25 * rows), constrained_layout=True
+    )
+    axs = np.atleast_1d(axs).ravel()
+    for ax, age in zip(axs, ages):
+        draw(ax, results[age], age, norm, cmap, full_orbit=True)
+    for ax in axs[len(ages) :]:
+        ax.set_visible(False)
+    fig.colorbar(
+        mpl.cm.ScalarMappable(norm=norm, cmap=cmap),
+        ax=list(axs[: len(ages)]),
+        pad=0.015,
+        label=r"Diameter ($\mu$m)",
+    )
+    fig.savefig(out / "halley_secular_orbit_comparison_full.pdf")
+    plt.close(fig)
     for age in ages:
         fig, ax = plt.subplots(figsize=(3.35, 3.35), constrained_layout=True)
         draw(ax, results[age], age, norm, cmap)
@@ -327,6 +356,16 @@ def outputs(out, results, cfg):
             label=r"Diameter ($\mu$m)",
         )
         fig.savefig(out / f"halley_secular_orbits_{age:g}yr.pdf")
+        plt.close(fig)
+        fig, ax = plt.subplots(figsize=(3.35, 3.35), constrained_layout=True)
+        draw(ax, results[age], age, norm, cmap, full_orbit=True)
+        fig.colorbar(
+            mpl.cm.ScalarMappable(norm=norm, cmap=cmap),
+            ax=ax,
+            pad=0.015,
+            label=r"Diameter ($\mu$m)",
+        )
+        fig.savefig(out / f"halley_secular_orbits_{age:g}yr_full.pdf")
         plt.close(fig)
     fig, axs = plt.subplots(rows, 2, figsize=(7.1, 2.8 * rows), constrained_layout=True)
     axs = np.atleast_1d(axs).ravel()
@@ -363,13 +402,18 @@ def outputs(out, results, cfg):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--ages", nargs="+", type=float, default=[1e3, 1e4, 1e5, 5e5])
-    p.add_argument("--diameters", nargs="+", type=float, default=[10.0, 100.0, 1000.0])
+    p.add_argument("--diameters", nargs="+", type=float, default=[100.0, 300.0, 1000.0])
     p.add_argument("--particles-per-size", type=int, default=16)
     p.add_argument("--density", type=float, default=1000.0)
     p.add_argument("--q-pr", type=float, default=1.0)
     p.add_argument("--ejection-speed", type=float, default=10.0)
     p.add_argument("--step-years", type=float, default=50.0)
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument(
+        "--allow-unbound",
+        action="store_true",
+        help="allow requested sizes that are unbound under radiation pressure",
+    )
     p.add_argument(
         "--output-dir", type=Path, default=Path("halley_dust_output/secular")
     )
@@ -406,6 +450,12 @@ def main():
             rng,
         )
         bound = np.isfinite(rel[:, 0]) & (rel[:, 0] > 0) & (rel[:, 1] < 1)
+        if not a.allow_unbound and not np.all(bound):
+            rejected_sizes = np.unique(sizes[~bound])
+            raise ValueError(
+                "Unbound grains were generated at release for diameters "
+                f"{rejected_sizes.tolist()} um; choose larger grains or pass --allow-unbound"
+            )
         initial = np.full((5, len(rel)), np.nan)
         initial[:, bound] = np.column_stack([elem_to_sec(x) for x in rel[bound]])
         final = initial.copy()
