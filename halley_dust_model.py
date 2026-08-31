@@ -53,6 +53,22 @@ HORIZONS_BODIES = (
     ("Uranus", "7"),
     ("Neptune", "8"),
 )
+HALLEY_HORIZONS_QUERY = "DES=1P;CAP"
+
+
+def validate_halley_target(sim: rebound.Simulation) -> None:
+    """Reject ambiguous Horizons matches and invalid cached initial states."""
+    halley_orbit = sim.particles["Halley"].orbit(primary=sim.particles["Sun"])
+    if not (
+        10.0 < halley_orbit.a < 30.0
+        and 0.9 < halley_orbit.e < 1.0
+        and np.deg2rad(140.0) < halley_orbit.inc < np.pi
+    ):
+        raise ValueError(
+            "Horizons target failed the 1P/Halley orbit sanity check: "
+            f"a={halley_orbit.a:g} au, e={halley_orbit.e:g}, "
+            f"i={np.rad2deg(halley_orbit.inc):g} deg"
+        )
 
 
 @dataclass(frozen=True)
@@ -79,17 +95,21 @@ def initialize_solar_system(epoch: str, cache: Path | None) -> rebound.Simulatio
     """Load cached initial conditions or query JPL Horizons once per body."""
     if cache is not None and cache.exists():
         print(f"Loading initial conditions from {cache}", flush=True)
-        return rebound.Simulation(str(cache))
+        sim = rebound.Simulation(str(cache))
+        validate_halley_target(sim)
+        return sim
 
     sim = rebound.Simulation()
     sim.units = ("yr", "AU", "Msun")
     for label, horizons_id in HORIZONS_BODIES:
         print(f"Horizons: {label} ({horizons_id})", flush=True)
         sim.add(horizons_id, date=epoch, hash=label)
-    print("Horizons: 1P/Halley (1P)", flush=True)
-    sim.add("1P", date=epoch, hash="Halley")
+    print(f"Horizons: 1P/Halley ({HALLEY_HORIZONS_QUERY})", flush=True)
+    sim.add(HALLEY_HORIZONS_QUERY, date=epoch, hash="Halley")
     sim.N_active = len(HORIZONS_BODIES)
     sim.move_to_com()
+
+    validate_halley_target(sim)
 
     if cache is not None:
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -406,6 +426,16 @@ def draw_orbits(
         track = orbit_track(result[key])
         if track is not None:
             ax.plot(track[:, 0], track[:, 1], **style)
+    if "halley_release_elements" in result:
+        release_track = orbit_track(result["halley_release_elements"])
+        if release_track is not None:
+            ax.plot(
+                release_track[:, 0],
+                release_track[:, 1],
+                color="#009E73",
+                ls="-.",
+                lw=1.2,
+            )
     ax.scatter(0.0, 0.0, s=13, color="#f28e2b", zorder=5)
     limit = 6.0
     if full_orbit and np.any(result["alive"]):
@@ -646,6 +676,9 @@ def main() -> None:
             rng,
             args.allow_unbound,
         )
+        release_result = collect_result(
+            sim, records, {record.hash_name for record in records}
+        )
         # Keep the Extras instance alive while REBOUND calls its C force.
         _ = rebx
         live = integrate_to_present(
@@ -657,6 +690,9 @@ def main() -> None:
             args.max_distance_au,
         )
         results[age] = collect_result(sim, records, live)
+        results[age]["release_elements"] = release_result["elements"]
+        results[age]["release_states"] = release_result["states"]
+        results[age]["halley_release_elements"] = release_result["halley_elements"]
 
     config = {
         "epoch": args.epoch,

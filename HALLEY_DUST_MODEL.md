@@ -64,6 +64,11 @@ not a uniquely determined physical release epoch. A production study should
 also repeat the calculation over clones drawn from Halley's orbital covariance
 and test timestep and integrator convergence.
 
+The Horizons comet query is pinned to `DES=1P;CAP`, and every fresh or cached
+initialization must pass a Halley-orbit sanity check. This avoids the ambiguous
+query `1P`, which can be resolved as an unrelated major body by current
+Horizons/REBOUND versions.
+
 ## Fast secular comparison
 
 `halley_secular_model.py` is a fast control calculation using Fitzpatrick's
@@ -135,3 +140,15 @@ Fitzpatrick's source chapters are:
 
 - https://farside.ph.utexas.edu/teaching/celestial/Celestial/node164.html
 - https://farside.ph.utexas.edu/teaching/celestial/Celestial/node95.html
+
+## Controlled direct--secular comparison
+
+`halley_release_catalog.py` reconstructs the Halley orbit and dust osculating
+elements at 1, 5, 10, 20, and 100 kyr. `halley_gauss_from_catalog.py` starts the
+Gaussian calculation from those exact release elements, ensuring that the
+direct and averaged propagations differ only after release. Finally,
+`compare_halley_models.py` produces the $Q$-versus-time, $\Delta Q$-versus-size,
+and side-by-side orbit figures.
+
+The equations, numerical choices, results, and limitations are documented in
+`HALLEY_DUST_DYNAMICS_MEMO.md`.
