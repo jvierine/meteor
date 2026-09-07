@@ -6,3 +6,5 @@ counts.h5
 *~
 *.pyc
 *\#*
+/halley_dust_output/
+/halley_initial_*.bin

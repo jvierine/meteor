@@ -1,225 +1,240 @@
+import argparse
 import glob
-import numpy as n
-import matplotlib.pyplot as plt 
+import sys
+
 import h5py
+import matplotlib.pyplot as plt
+import numpy as np
+
+# maarsy_config uses optparse at import time. Hide this script's command-line
+# options from it, then restore them for argparse below.
+script_argv = sys.argv[1:]
+sys.argv = sys.argv[:1]
 import maarsy_config as mc
-
-import matplotlib.font_manager
-matplotlib.font_manager.findSystemFonts(fontpaths=None, fontext='ttf')
-fpaths = matplotlib.font_manager.findSystemFonts()
-
-#for i in fpaths:
- #   f = matplotlib.font_manager.get_font(i)
-  #  print(f.family_name)
-
-  #
-  #
-  # 
-
-# in points - start with the body text size and play around
-SMALL_SIZE = 9
-MEDIUM_SIZE = 9
-BIGGER_SIZE = 9
-
-plt.rc('font', family="Nimbus Roman")
-plt.rc('font', size=SMALL_SIZE)          # controls default text sizes
-plt.rc('axes', titlesize=SMALL_SIZE)     # fontsize of the axes title
-plt.rc('axes', labelsize=MEDIUM_SIZE)    # fontsize of the x and y labels
-plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
-plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
-plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
-plt.rc('figure', titlesize=BIGGER_SIZE)    
+sys.argv.extend(script_argv)
 
 
-fl=glob.glob("%s/202312*.h5"%(mc.data_path))
-fl.sort()
+# The figure is drawn at its final two-column width. These sizes therefore
+# remain at least as large as the 9-pt MNRAS body text after inclusion.
+BODY_SIZE = 10.5
+LABEL_SIZE = 11
 
-e_resid=n.array([])
-n_resid=n.array([])
-u_resid=n.array([])
-a_resid=n.array([])
-resid_snr=n.array([])
-
-e_resid2=n.array([])
-n_resid2=n.array([])
-u_resid2=n.array([])
-a_resid2=n.array([])
-resid_snr2=n.array([])
-
-for f in fl:
-    h=h5py.File(f,"r")
-    print(f)
-    if "e_resid" in h.keys():
-        if h["reso"][()] > 280:
-            e_resid=n.concatenate( (e_resid, h["e_resid"][()]))
-            n_resid=n.concatenate( (n_resid, h["n_resid"][()]))
-            u_resid=n.concatenate( (u_resid, h["u_resid"][()]))
-            a_resid=n.concatenate( (a_resid, h["a_resid"][()]))
-            resid_snr=n.concatenate( (resid_snr, h["resid_snr"][()]))
-        else:
-            # high res
-            e_resid2=n.concatenate( (e_resid2, h["e_resid"][()]))
-            n_resid2=n.concatenate( (n_resid2, h["n_resid"][()]))
-            u_resid2=n.concatenate( (u_resid2, h["u_resid"][()]))
-            a_resid2=n.concatenate( (a_resid2, h["a_resid"][()]))
-            resid_snr2=n.concatenate( (resid_snr2, h["resid_snr"][()]))
-
-    h.close()
+plt.rc("font", family="Nimbus Roman", size=BODY_SIZE)
+plt.rc("axes", titlesize=LABEL_SIZE, labelsize=LABEL_SIZE)
+plt.rc("xtick", labelsize=BODY_SIZE)
+plt.rc("ytick", labelsize=BODY_SIZE)
+plt.rc("legend", fontsize=BODY_SIZE)
 
 
-def plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname="figs/resid_model.png",uplim=300):
-    max_snr=40
-    fig = plt.figure(figsize=(2*244/72, 1.5*244/72))
-    
-    plt.subplot(221)
-    snr_dB=10.0*n.log10(n.concatenate((resid_snr,resid_snr)))
-    eeres=n.concatenate((e_resid,n_resid))
+def load_residuals():
+    files = sorted(glob.glob(f"{mc.data_path}/202312*.h5"))
+    if not files:
+        return None, None
+    low_resolution = {name: [] for name in ("e", "n", "u", "a", "snr")}
+    high_resolution = {name: [] for name in ("u", "snr")}
 
-    eh,ex,ey=n.histogram2d(10.0*n.log10(n.concatenate((resid_snr,resid_snr))),n.abs(eeres),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
-    e_model=[]
-    e_snr=[]
+    for filename in files:
+        with h5py.File(filename, "r") as handle:
+            if "e_resid" not in handle:
+                continue
+            if handle["reso"][()] > 280:
+                target = low_resolution
+                keys = {
+                    "e": "e_resid",
+                    "n": "n_resid",
+                    "u": "u_resid",
+                    "a": "a_resid",
+                    "snr": "resid_snr",
+                }
+            else:
+                target = high_resolution
+                keys = {"u": "u_resid", "snr": "resid_snr"}
+            for name, key in keys.items():
+                target[name].append(handle[key][()])
 
-    for si in range(eh.shape[0]):
-        eh[si,:]=eh[si,:]/n.max(eh[si,:])
-        idx=n.where( (snr_dB > ex[si]) & (snr_dB < ex[si+1]))[0]
-        low,med,high=n.percentile(eeres[idx],[16,50,84])
-        #e_model.append(n.std(e_resid[idx]))
-        e_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-        #n.std(e_resid[idx]))
-        e_snr.append(0.5*(ex[si]+ex[si+1]))
-
-    plt.pcolormesh(ex,ey,eh.T)
-    plt.plot(e_snr,e_model,color="red",linewidth=3,label="Error model")
-    plt.legend()
-
-    #plt.colorbar()
-
-    #plt.hist2d(10.0*n.log10(resid_snr),e_resid,bins=(n.linspace(0,40,num=25),n.linspace(10,1000,num=100)))
-    plt.xlabel("SNR (dB)")
-    plt.ylabel("EW & NW residual (m)")
-    plt.colorbar()
-    #plt.title("East-West fit residuals")
-
-    plt.subplot(222)
-
-    snr_dB=10.0*n.log10(resid_snr)
-
-    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr),n.abs(u_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,300,num=100)))
-    u_model=[]
-    u_snr=[]
-
-    for si in range(uh.shape[0]):
-        uh[si,:]=uh[si,:]/n.max(uh[si,:])
-        idx=n.where( (snr_dB > ux[si]) & (snr_dB < ux[si+1]))[0]
-        low,med,high=n.percentile(u_resid[idx],[16,50,84])
-        #e_model.append(n.std(e_resid[idx]))
-        u_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-
-    # u_model.append(n.std(u_resid[idx]))
-        u_snr.append(0.5*(ux[si]+ux[si+1]))
-
-    plt.pcolormesh(ux,uy,uh.T)
-    #plt.colorbar()
-    plt.plot(u_snr,u_model,color="red",linewidth=3)
-
-    plt.xlabel("SNR (dB)")
-    plt.ylabel("0.5 MHz Up residual (m)")
-    plt.colorbar()
-
-    if False:
-        nh,nx,ny=n.histogram2d(10.0*n.log10(resid_snr),n.abs(n_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,800,num=100)))
-        n_model=[]
-        n_snr=[]
-
-        for si in range(nh.shape[0]):
-            nh[si,:]=nh[si,:]/n.max(nh[si,:])
-            idx=n.where( (snr_dB > nx[si]) & (snr_dB < nx[si+1]))[0]
-            low,med,high=n.percentile(n_resid[idx],[16,50,84])
-            #e_model.append(n.std(e_resid[idx]))
-            n_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-
-            #n_model.append(n.std(n_resid[idx]))
-            n_snr.append(0.5*(nx[si]+nx[si+1]))
-
-        plt.pcolormesh(nx,ny,nh.T)
-        plt.plot(e_snr,e_model,color="red",linewidth=3)
-
-        plt.colorbar()
-        ##print(nh.shape)
-        #plt.pcolormesh()
-        plt.xlabel("SNR (dB)")
-        plt.ylabel("North-South residual (m)")
-    #plt.colorbar()
-    #plt.title("East-West fit residuals")
-    plt.subplot(223)
-    snr_dB2=10.0*n.log10(resid_snr2)
-
-    #plt.hist2d(10.0*n.log10(resid_snr),u_resid,bins=(n.linspace(5,40,num=25),n.linspace(10,500,num=100)))
-    uh,ux,uy=n.histogram2d(10.0*n.log10(resid_snr2),n.abs(u_resid2),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,60,num=100)))
-    u_model2=[]
-    u_snr=[]
-
-    for si in range(uh.shape[0]):
-        uh[si,:]=uh[si,:]/n.max(uh[si,:])
-        idx=n.where( (snr_dB2 > ux[si]) & (snr_dB2< ux[si+1]))[0]
-        low,med,high=n.percentile(u_resid2[idx],[16,50,84])
-        #e_model.append(n.std(e_resid[idx]))
-        u_model2.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-
-    # u_model.append(n.std(u_resid[idx]))
-        u_snr.append(0.5*(ux[si]+ux[si+1]))
-
-    plt.pcolormesh(ux,uy,uh.T)
-    #plt.colorbar()
-    plt.plot(u_snr,u_model2,color="red",linewidth=3)
-
-    plt.xlabel("SNR (dB)")
-    plt.ylabel("1 MHz Up residual  (m)")
-    plt.colorbar()
-
-    plt.subplot(224)
-    # 2*n.pi*2*f*v/3e8 = 2*n.pi*df (rad/s)
-    # 1e-3*2*n.pi*2*f*v/3e8 = 2*n.pi*df*1e-3 (rad/ipp)
-    # 1e-3*2*n.pi*2*f*v/3e8 = dph (rad/ipp)
-    # 3e8*dph/1e-3/2/2/n.pi/53.5e6 = dv
-    #
-    #plt.hist2d(10.0*n.log10(resid_snr),a_resid,bins=(n.linspace(5,40,num=25),n.linspace(0,0.5,num=100)))
-
-    ph2vel=3e8/1e-3/2/2/n.pi/53.5e6
-
-    ah,ax,ay=n.histogram2d(10.0*n.log10(resid_snr),n.abs(ph2vel*a_resid),bins=(n.linspace(5,max_snr,num=25),n.linspace(0,150,num=100)))
-    a_model=[]
-    a_snr=[]
-
-    for si in range(ah.shape[0]):
-        ah[si,:]=ah[si,:]/n.max(ah[si,:])
-        idx=n.where( (snr_dB > ax[si]) & (snr_dB < ax[si+1]))[0]
-        low,med,high=n.percentile(a_resid[idx],[16,50,84])
-        #e_model.append(n.std(e_resid[idx]))
-        a_model.append(0.5*n.abs(low-med)+0.5*n.abs(high-med))
-        #a_model.append(n.std(a_resid[idx]))
-        a_snr.append(0.5*(ax[si]+ax[si+1]))
-
-    plt.pcolormesh(ax,ay,ah.T)
-    plt.ylim([0,150])
-    plt.plot(a_snr,ph2vel*n.array(a_model),color="red",linewidth=3)
-
-    plt.colorbar()
-    plt.xlabel("SNR (dB)")
-    plt.ylabel("Doppler residual (m/s)")
-    plt.tight_layout()
-    plt.savefig(fname,dpi=300,bbox_inches='tight')
-    plt.show()
-    ho=h5py.File("data/std_model.h5","w")
-    ho["snr_dB"]=0.5*(ax[1:]+ax[:-1])
-    ho["doppler_phase_std"]=a_model
-    ho["horizontal_std"]=e_model
-    ho["up_std_0.5MHz"]=u_model
-    ho["up_std_1MHz"]=u_model2
-    ho.close()
+    low = {name: np.concatenate(values) for name, values in low_resolution.items()}
+    high = {name: np.concatenate(values) for name, values in high_resolution.items()}
+    return low, high
 
 
-plot_all(e_resid,n_resid,u_resid,a_resid,resid_snr,u_resid2,resid_snr2,fname="figs/resid_model.png")
+def residual_distribution(snr, residual, residual_limit, scale=1.0):
+    snr_db = 10.0 * np.log10(snr)
+    snr_edges = np.linspace(5, 40, num=25)
+    residual_edges = np.linspace(0, residual_limit, num=100)
+    density, _, _ = np.histogram2d(
+        snr_db,
+        np.abs(scale * residual),
+        bins=(snr_edges, residual_edges),
+    )
+
+    model = []
+    model_snr = []
+    for index in range(density.shape[0]):
+        peak = np.max(density[index, :])
+        if peak > 0:
+            density[index, :] /= peak
+        selected = (snr_db > snr_edges[index]) & (snr_db < snr_edges[index + 1])
+        low, median, high = np.percentile(residual[selected], [16, 50, 84])
+        model.append(0.5 * abs(low - median) + 0.5 * abs(high - median))
+        model_snr.append(0.5 * (snr_edges[index] + snr_edges[index + 1]))
+
+    return (
+        snr_edges,
+        residual_edges,
+        density,
+        np.asarray(model_snr),
+        scale * np.asarray(model),
+    )
 
 
-#plot_all(e_resid2,n_resid2,u_resid2,a_resid2,resid_snr2,fname="figs/resid_model_1mhz.png",uplim=60)
+def make_figure(low, output_filename):
+    horizontal_snr = np.concatenate((low["snr"], low["snr"]))
+    horizontal_residual = np.concatenate((low["e"], low["n"]))
+    phase_to_velocity = 3e8 / 1e-3 / 2 / 2 / np.pi / 53.5e6
+
+    panels = [
+        (
+            horizontal_snr,
+            horizontal_residual,
+            800,
+            1.0,
+            "(a) Horizontal position",
+            "Residual (m)",
+        ),
+        (
+            low["snr"],
+            low["u"],
+            300,
+            1.0,
+            "(b) Vertical position (0.5 MHz)",
+            "Residual (m)",
+        ),
+        (
+            low["snr"],
+            low["a"],
+            150,
+            phase_to_velocity,
+            "(c) Doppler velocity",
+            "Residual (m s$^{-1}$)",
+        ),
+    ]
+
+    fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.75), layout="constrained")
+    image = None
+    for axis, (snr, residual, limit, scale, title, ylabel) in zip(axes, panels):
+        x_edges, y_edges, density, model_snr, model = residual_distribution(
+            snr, residual, limit, scale=scale
+        )
+        image = axis.pcolormesh(
+            x_edges,
+            y_edges,
+            density.T,
+            vmin=0,
+            vmax=1,
+            shading="auto",
+        )
+        axis.plot(model_snr, model, color="red", linewidth=2.2, label="Error model")
+        axis.set(xlabel="SNR (dB)", ylabel=ylabel, title=title, ylim=(0, limit))
+        axis.tick_params(direction="out", length=3.5, width=0.8)
+
+    axes[0].legend(frameon=False, loc="upper right")
+    colorbar = fig.colorbar(image, ax=axes, pad=0.015, fraction=0.035)
+    colorbar.set_label("Normalized density", fontsize=LABEL_SIZE)
+    colorbar.ax.tick_params(labelsize=BODY_SIZE)
+    fig.savefig(output_filename)
+    plt.close(fig)
+
+
+def make_figure_from_legacy(legacy_filename, output_filename):
+    """Recompose the authoritative legacy rendering when raw storage is offline."""
+    legacy = plt.imread(legacy_filename)
+    # Pixel bounds of the data rectangles in the 1991 x 1499 server rendering.
+    # Text, axes, and colour bars are deliberately excluded and redrawn below.
+    crops = [
+        legacy[44:614, 167:820],
+        legacy[44:614, 1162:1815],
+        legacy[787:1356, 1162:1815],
+    ]
+    limits = [800, 300, 150]
+    titles = [
+        "(a) Horizontal position",
+        "(b) Vertical position (0.5 MHz)",
+        "(c) Doppler velocity",
+    ]
+    ylabels = ["Residual (m)", "Residual (m)", "Residual (m s$^{-1}$)"]
+
+    fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.75), layout="constrained")
+    for axis, crop, limit, title, ylabel in zip(
+        axes, crops, limits, titles, ylabels
+    ):
+        axis.imshow(
+            crop,
+            origin="upper",
+            extent=(5, 40, 0, limit),
+            aspect="auto",
+            interpolation="nearest",
+        )
+        axis.set(xlabel="SNR (dB)", ylabel=ylabel, title=title, ylim=(0, limit))
+        axis.tick_params(direction="out", length=3.5, width=0.8)
+
+    # Replace the small rasterized legacy legend with final-size vector text.
+    axes[0].add_patch(
+        plt.Rectangle(
+            (0.48, 0.84),
+            0.52,
+            0.16,
+            transform=axes[0].transAxes,
+            facecolor="white",
+            edgecolor="none",
+            zorder=4,
+        )
+    )
+    axes[0].plot([], [], color="red", linewidth=2.2, label="Error model")
+    axes[0].legend(loc="upper right", frameon=True, framealpha=1.0)
+
+    # The legacy panels use the same per-SNR normalized viridis scale.
+    scalar_map = plt.cm.ScalarMappable(cmap="viridis", norm=plt.Normalize(0, 1))
+    colorbar = fig.colorbar(scalar_map, ax=axes, pad=0.015, fraction=0.035)
+    colorbar.set_label("Normalized density", fontsize=LABEL_SIZE)
+    colorbar.ax.tick_params(labelsize=BODY_SIZE)
+    fig.savefig(output_filename)
+    plt.close(fig)
+
+
+def write_model(low, high, output_filename):
+    horizontal_snr = np.concatenate((low["snr"], low["snr"]))
+    horizontal_residual = np.concatenate((low["e"], low["n"]))
+    _, _, _, snr_db, horizontal_model = residual_distribution(
+        horizontal_snr, horizontal_residual, 800
+    )
+    _, _, _, _, vertical_model = residual_distribution(low["snr"], low["u"], 300)
+    _, _, _, _, vertical_model_1mhz = residual_distribution(high["snr"], high["u"], 60)
+    _, _, _, _, doppler_phase_model = residual_distribution(low["snr"], low["a"], 150)
+
+    with h5py.File(output_filename, "w") as handle:
+        handle["snr_dB"] = snr_db
+        handle["doppler_phase_std"] = doppler_phase_model
+        handle["horizontal_std"] = horizontal_model
+        handle["up_std_0.5MHz"] = vertical_model
+        handle["up_std_1MHz"] = vertical_model_1mhz
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="figs/resid_model.pdf")
+    parser.add_argument("--model-output", default="data/std_model.h5")
+    parser.add_argument("--no-model-output", action="store_true")
+    parser.add_argument("--legacy-image", default="figs/resid_model.png")
+    args = parser.parse_args()
+
+    low, high = load_residuals()
+    if low is None:
+        make_figure_from_legacy(args.legacy_image, args.output)
+    else:
+        make_figure(low, args.output)
+    if low is not None and not args.no_model_output:
+        write_model(low, high, args.model_output)
+
+
+if __name__ == "__main__":
+    main()
