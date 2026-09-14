@@ -1,5 +1,11 @@
 from pymsis import msis
 from pymsis import utils
+import os
+from pathlib import Path
+
+# pymsis otherwise downloads its solar/geomagnetic indices into the installed
+# package directory, which is read-only inside the explorer service sandbox.
+utils._F107_AP_PATH = Path(os.environ.get("PYMSIS_F107_AP_PATH", str(utils._F107_AP_PATH)))
 import matplotlib
 import maarsy_config as mc
 if not mc.opts.interactive:
@@ -11,7 +17,6 @@ import matplotlib.pyplot as plt
 import numpy as n
 import h5py
 import scipy.interpolate as interp
-import os
 import scipy.optimize as so
 import scipy.constants as c
 import scipy.interpolate as sint
@@ -347,7 +352,7 @@ class msis_trajectory:
             rho_m_r_t = rho_m_r
             # propagate object backwards
             # rho_m_r is meteoroid density multiplied with meteoroid radius
-            k = (3/8)*(self.rho_a(h)/rho_m_r)
+            k = (3/4)*(self.rho_a(h)/rho_m_r)
    #         print(self.rho_a(h))
             # distance that we move forward in 1 ms
             us.append(u)
@@ -408,7 +413,7 @@ class msis_trajectory:
             rho_m_r_t = rho_m_r*n.exp(-alpha*t)
             # propagate object forward
             # rho_m_r is meteoroid density multiplied with meteoroid radius
-            k = (3/2)*(self.rho_a(h)/rho_m_r)
+            k = (3/4)*(self.rho_a(h)/rho_m_r)
             # distance that we move forward in 1 ms
             us.append(u)
             u = 1/((1/u)+k*dt)
