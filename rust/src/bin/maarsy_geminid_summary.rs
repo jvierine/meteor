@@ -10,7 +10,12 @@ mod pipeline {
     use std::path::PathBuf;
     const CASES: [&str;3] = ["original_enu", "original_gcrs", "calibrated_gcrs"];
     #[derive(Parser)]
-    struct Args { #[arg(long)] input: PathBuf, #[arg(long)] output: PathBuf }
+    struct Args {
+        #[arg(long)] input: PathBuf,
+        #[arg(long)] output: PathBuf,
+        /// Exclude calibration dates without changing shower membership or pulse masks.
+        #[arg(long)] minimum_epoch_utc: Option<f64>,
+    }
     fn quantile(v: &[f64], q: f64) -> f64 {
         let mut sorted = v.to_vec(); sorted.sort_by(f64::total_cmp);
         let p = q * (sorted.len()-1) as f64; let i = p.floor() as usize;
@@ -37,6 +42,8 @@ mod pipeline {
         let mut members=0;
         for path in paths {
             let h = hdf5::File::open(&path)?;
+            let epoch=h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?;
+            if args.minimum_epoch_utc.is_some_and(|t| epoch<t) { continue; }
             if !h.dataset("geminid_member")?.read_scalar::<bool>()? { continue; }
             members += 1;
             let row = (|| -> Result<Vec<[f64;6]>> {
@@ -96,7 +103,19 @@ mod pipeline {
                 }
                 io::data(&ag,"hourly_median_lower_upper_count",&bins.iter().flatten().copied().collect::<Vec<_>>(),&[bins.len(),5])?;
                 let amplitude=2.*q[2].hypot(q[3]); io::scalar(&ag,"daily_peak_to_peak_deg",&amplitude)?;
-                axes.push(json!({"raw":all[i].iter().map(|r|r[axis]).collect::<Vec<_>>(),"hourly":bins,"daily_peak_to_peak_deg":amplitude,"solar_slope":q[1]}));
+                // Identical bootstrap indices across cases retain paired differences.
+                let mut rng=StdRng::seed_from_u64(20261119+axis as u64);
+                let mut amplitudes=Vec::new();
+                for _ in 0..200 {
+                    let indices:Vec<_>=(0..n).map(|_|rng.gen_range(0..n)).collect();
+                    let a=DMatrix::from_fn(n,4,|r,c|design[(indices[r],c)]);
+                    let b=DVector::from_iterator(n,indices.iter().map(|r|y[*r]));
+                    let draw=robust(&a,&b)?; amplitudes.push(2.*draw[2].hypot(draw[3]));
+                }
+                let ci=[quantile(&amplitudes,0.025),quantile(&amplitudes,0.975)];
+                io::data(&ag,"daily_peak_to_peak_bootstrap_deg",&amplitudes,&[amplitudes.len()])?;
+                io::data(&ag,"daily_peak_to_peak_ci95_deg",&ci,&[2])?;
+                axes.push(json!({"raw":all[i].iter().map(|r|r[axis]).collect::<Vec<_>>(),"hourly":bins,"daily_peak_to_peak_deg":amplitude,"daily_peak_to_peak_ci95_deg":ci,"solar_slope":q[1]}));
             }
             println!("{case}: {n} paired meteors; daily peak-to-peak longitude {:.4}, latitude {:.4} deg",axes[0]["daily_peak_to_peak_deg"].as_f64().unwrap(),axes[1]["daily_peak_to_peak_deg"].as_f64().unwrap());
             series.push(json!({"case":case,"axes":axes}));

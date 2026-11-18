@@ -96,7 +96,7 @@ mod audit {
             "catalogue dimensions"
         );
         let frames = Frames::load(&a.eop)?;
-        let mut rows = Vec::<[f64; 17]>::new();
+        let mut rows = Vec::<[f64; 19]>::new();
         let mut selected_names = Vec::new();
         let mut issues = Vec::new();
         for i in 0..n {
@@ -110,7 +110,7 @@ mod audit {
             if basename[..8] < *"20221212" || basename[..8] > *"20221216" {
                 continue;
             }
-            let row = (|| -> Result<[f64; 17]> {
+            let row = (|| -> Result<[f64; 19]> {
                 let r = frames.radiant(&x[i * 7..i * 7 + 7], epoch[i])?;
                 let (ev, sun_orbit) = earth(kep_epoch[i])?;
                 let (_, sun_detection) = earth(epoch[i])?;
@@ -118,6 +118,11 @@ mod audit {
                 let direction = -vg.normalize();
                 let lambda = direction.y.atan2(direction.x).to_degrees();
                 let beta = direction.z.asin().to_degrees();
+                // The historical helper uses atan2(x,y), then adds Sun+pi.
+                // Also test its literal a-in-metres call against AU catalogue input.
+                let literal_direction =
+                    -(velocity(&k[i * 6..i * 6 + 6])? * AU.sqrt() - ev).normalize();
+                let literal_lambda = literal_direction.y.atan2(literal_direction.x).to_degrees();
                 let speed_ground = x[i * 7 + 3..i * 7 + 6]
                     .iter()
                     .map(|v| v * v)
@@ -147,6 +152,8 @@ mod audit {
                     r[3],
                     r[4],
                     if geminid(&r) { 1. } else { 0. },
+                    wrap(270. - lambda + sun_orbit),
+                    wrap(270. - literal_lambda + sun_orbit),
                 ])
             })();
             match row {
@@ -178,6 +185,8 @@ mod audit {
             "lambda_minus_sun_from_detection_state_deg",
             "beta_from_detection_state_deg",
             "reference_geminid",
+            "legacy_azimuth_convention_with_AU_conversion_deg",
+            "legacy_literal_helper_without_AU_conversion_deg",
         ];
         for (j, key) in cols.iter().enumerate() {
             io::data(
@@ -231,6 +240,8 @@ mod audit {
             "orbit_lookback_hours_q16_q50_q84":[quantile(&delta(0,1),0.16)/3600.,quantile(&delta(0,1),0.5)/3600.,quantile(&delta(0,1),0.84)/3600.],
             "sun_advance_deg_q16_q50_q84":[quantile(&delta(10,9),0.16),quantile(&delta(10,9),0.5),quantile(&delta(10,9),0.84)],
             "legacy_slon_minus_standard_orbit_deg_median":quantile(&g.iter().map(|r|wrap(r[7]-r[11])).collect::<Vec<_>>(),0.5),
+            "legacy_azimuth_correct_units_abs_error_deg_median":quantile(&g.iter().map(|r|wrap(r[7]-r[17]).abs()).collect::<Vec<_>>(),0.5),
+            "legacy_literal_helper_abs_error_deg_median":quantile(&g.iter().map(|r|wrap(r[7]-r[18]).abs()).collect::<Vec<_>>(),0.5),
             "inventory":inventory});
         io::text_attr(&out, "summary_json", &serde_json::to_string(&summary)?)?;
         drop(out);
