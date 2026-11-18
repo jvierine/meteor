@@ -25,6 +25,10 @@ mod audit {
         /// Compact, row-addressable 2016--2023 detection/orbit epoch index.
         #[arg(long)]
         epoch_index: Option<PathBuf>,
+        #[arg(long, default_value = "20221212")]
+        start_day: String,
+        #[arg(long, default_value = "20221216")]
+        end_day: String,
     }
     fn wrap(v: f64) -> f64 {
         (v + 180.).rem_euclid(360.) - 180.
@@ -70,6 +74,10 @@ mod audit {
     }
     pub fn run() -> Result<()> {
         let a = Args::parse();
+        ensure!(
+            a.start_day.len() == 8 && a.end_day.len() == 8 && a.start_day <= a.end_day,
+            "invalid YYYYMMDD range"
+        );
         ensure!(!a.output.exists(), "output exists; choose a new audit path");
         std::fs::create_dir_all(a.output.parent().unwrap())?;
         let f = hdf5::File::open(&a.catalogue)?;
@@ -110,7 +118,7 @@ mod audit {
                 .file_name()
                 .unwrap()
                 .to_string_lossy();
-            if basename[..8] < *"20221212" || basename[..8] > *"20221216" {
+            if &basename[..8] < a.start_day.as_str() || &basename[..8] > a.end_day.as_str() {
                 continue;
             }
             let row = (|| -> Result<[f64; 19]> {

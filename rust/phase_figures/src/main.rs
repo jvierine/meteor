@@ -119,6 +119,9 @@ fn geminid_gcrs(input: &Value, dest: &Path, geometry: Option<&Value>) -> Result<
     let layout = ArticleLayout::new(179.324, 11.)?;
     let mut f = layout.figure(1., 180.)?;
     let days = values(&input["december_utc_day"]);
+    let first_day=days.iter().copied().fold(f64::INFINITY,f64::min).floor();
+    let last_day=days.iter().copied().fold(f64::NEG_INFINITY,f64::max).ceil();
+    let day_step=if last_day-first_day>7.{2}else{1};
     let series = input["series"].as_array().unwrap();
     let names = [r"$\mathrm{Original/ENU}$", r"$\mathrm{Original/GCRS}$", r"$\mathrm{Calibrated/GCRS}$"];
     let shapes = [MarkerShape::Circle, MarkerShape::Square, MarkerShape::Triangle];
@@ -134,8 +137,8 @@ fn geminid_gcrs(input: &Value, dest: &Path, geometry: Option<&Value>) -> Result<
             let pad = ((hi-lo)*0.12).max(0.1);
             let ylabel = match (row, axis) { (0,0) => r"$\lambda-\lambda_\odot\;[{}^\circ]$", (0,_) => r"$\beta\;[{}^\circ]$", (_,0) => r"$\Delta(\lambda-\lambda_\odot)\;[{}^\circ]$", _ => r"$\Delta\beta\;[{}^\circ]$" };
             let xlabel = if row == 0 { r"$\mathrm{UTC\ day\ in\ December\ 2022}$" } else { r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm{h}]$" };
-            let mut axes = Axes::new(if row==0 {[12.,17.]}else{[0.,24.]}, [lo-pad,hi+pad], xlabel, ylabel);
-            axes.xticks = if row==0 {vec![12.,13.,14.,15.,16.,17.]} else {vec![0.,6.,12.,18.,24.]};
+            let mut axes = Axes::new(if row==0 {[first_day,last_day]}else{[0.,24.]}, [lo-pad,hi+pad], xlabel, ylabel);
+            axes.xticks = if row==0 {(first_day as i32..=last_day as i32).step_by(day_step).map(|v|v as f64).collect()} else {vec![0.,6.,12.,18.,24.]};
             if row==1 && geometry.is_some(){axes.secondary_y=Some(SecondaryAxis::new(r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",vec![0.,30.,60.,90.],|e|lo-pad+e/90.*(hi-lo+2.*pad))?);}
             let mut p = Panel::new(Rect::new(18.+axis as f64*95.,30.+row as f64*80.,49.,50.),axes);
             if row==1 {if let Some(g)=geometry{let points=g["hourly_elevation"].as_array().unwrap().iter().map(|b|[b[0].as_f64().unwrap(),lo-pad+b[1].as_f64().unwrap()/90.*(hi-lo+2.*pad)]).collect();let mut line=Line::new(points,"#666666");line.dash=Some("3 2".into());p.push(Layer::Line(line));}}

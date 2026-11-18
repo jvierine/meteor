@@ -15,6 +15,7 @@ mod pipeline {
         #[arg(long)] output: PathBuf,
         /// Exclude calibration dates without changing shower membership or pulse masks.
         #[arg(long)] minimum_epoch_utc: Option<f64>,
+        #[arg(long)] exclude_utc_date: Vec<String>,
         #[arg(long,default_value_t=5.)] radiant_radius_deg:f64,
         #[arg(long,default_value_t=30000.)] geocentric_speed_min:f64,
         #[arg(long,default_value_t=40000.)] geocentric_speed_max:f64,
@@ -40,6 +41,7 @@ mod pipeline {
     }
     pub fn run() -> Result<()> {
         let args = Args::parse(); std::fs::create_dir_all(&args.output)?;
+        let excluded_days:Vec<f64>=args.exclude_utc_date.iter().map(|d|chrono::NaiveDate::parse_from_str(d,"%Y%m%d").map(|d|d.and_hms_opt(0,0,0).unwrap().and_utc().timestamp() as f64)).collect::<std::result::Result<_,_>>()?;
         let mut paths: Vec<_> = std::fs::read_dir(&args.input)?.filter_map(|e| e.ok().map(|e|e.path())).filter(|p|p.file_name().unwrap().to_string_lossy().ends_with("_event.ud3.h5")).collect(); paths.sort();
         let mut names=Vec::new(); let mut excluded=Vec::new(); let mut epochs=Vec::new(); let mut all = vec![Vec::<[f64;6]>::new();3];
         let mut members=0;
@@ -47,6 +49,7 @@ mod pipeline {
             let h = hdf5::File::open(&path)?;
             let epoch=h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?;
             if args.minimum_epoch_utc.is_some_and(|t| epoch<t) { continue; }
+            if excluded_days.iter().any(|t|epoch>=*t&&epoch<*t+86400.){continue;}
             if !h.dataset("geminid_member")?.read_scalar::<bool>()? { continue; }
             let reference: [f64;6] = h.dataset("reference_radiant")?.read_raw::<f64>()?.try_into().map_err(|_|anyhow::anyhow!("reference radiant dimensions"))?;
             if !geminid_with_limits(&reference,args.radiant_radius_deg,args.geocentric_speed_min,args.geocentric_speed_max){continue;}
@@ -70,6 +73,8 @@ mod pipeline {
         ensure!(epochs.len() >= 20, "only {} paired converged Geminids from {members} selected members",epochs.len());
         let n=epochs.len();
         let output = hdf5::File::create(args.output.join("radiant_history.h5"))?;
+        if let Some(epoch)=args.minimum_epoch_utc {io::scalar(&output,"minimum_epoch_utc",&epoch)?;}
+        io::data(&output,"excluded_utc_midnight_epochs",&excluded_days,&[excluded_days.len()])?;
         io::text_data(&output,"event_name",&names)?;
         io::text_data(&output,"excluded_events",&excluded)?;
         io::scalar(&output,"reference_selected_geminids",&(members as u64))?;
@@ -131,7 +136,7 @@ mod pipeline {
         }
         output.flush()?;
         let day: Vec<_> = epochs.iter().map(|t|(t-1669852800.)/86400.+1.).collect();
-        std::fs::write(args.output.join("plot_spec.json"),serde_json::to_vec(&json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"december_utc_day":day,"series":series}))?)?;
+        std::fs::write(args.output.join("plot_spec.json"),serde_json::to_vec(&json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"minimum_epoch_utc":args.minimum_epoch_utc,"radiant_radius_deg":args.radiant_radius_deg,"geocentric_speed_bounds_mps":[args.geocentric_speed_min,args.geocentric_speed_max],"december_utc_day":day,"series":series}))?)?;
         Ok(())
     }
 }
