@@ -215,7 +215,10 @@ argument and an existing DE430 ephemeris as the second. Numerical radar
 processing and HDF5 I/O remain in Rust; WMPL itself is unmodified.
 
 The input position is Earth-centered Earth-fixed (ECEF), in metres; velocity
-is ground-relative ECEF, in m\,s$^{-1}$; time is Julian date UTC. The sidereal
+is ground-relative ECEF, in m\,s$^{-1}$; time is Julian date UTC.
+Julian date specifies a date representation, not a time scale. WMPL's input
+here is UTC; its internal TT conversion adds TAI$-$UTC plus 32.184 s,
+equal to 69.184 s in December 2022. The sidereal
 rotation produces WMPL's equatorial frame of date, but does not add the
 Earth-rotation velocity. The two correction flags below then apply that
 correction once. They are appropriate for these ECEF inputs, not for a
