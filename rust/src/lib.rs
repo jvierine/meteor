@@ -3,6 +3,9 @@ use num_complex::Complex64 as C;
 use rustfft::FftPlanner;
 use std::slice;
 mod trajectory;
+pub use trajectory::{maarsy_drag_fit, maarsy_drag_forward};
+#[cfg(feature = "pipeline")]
+pub mod study;
 
 /// Preserve uncalibrated baseline phases and per-baseline validity for sidecars.
 #[no_mangle]

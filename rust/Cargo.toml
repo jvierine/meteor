@@ -11,6 +11,41 @@ num-complex = "0.4"
 rustfft = "6"
 nalgebra = "0.33"
 nlopt = "0.8"
+anyhow = { version = "1", optional = true }
+hdf5 = { package = "hdf5-metno", version = "=0.12.6", features = ["complex"], optional = true }
+mpi = { version = "0.8", optional = true }
+clap = { version = "4", features = ["derive"], optional = true }
+chrono = { version = "0.4", optional = true }
+sha2 = { version = "0.10", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+csv = { version = "1", optional = true }
+rmsis = { git = "https://github.com/jvierine/rmsis", rev = "fc707387617885de749dcc516c306a74227cf1b5", features = ["msis21"], optional = true }
+sofars = { version = "0.6", optional = true }
+rand = { version = "0.8", optional = true }
+
+[features]
+pipeline = ["dep:anyhow", "dep:hdf5", "dep:mpi", "dep:clap", "dep:chrono", "dep:sha2", "dep:serde", "dep:serde_json", "dep:csv", "dep:rmsis", "dep:sofars", "dep:rand"]
+
+[[bin]]
+name = "maarsy-study"
+path = "src/bin/maarsy_study.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy-inspect"
+path = "src/bin/maarsy_inspect.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy-summarize"
+path = "src/bin/maarsy_summarize.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy-atmosphere"
+path = "src/bin/maarsy_atmosphere.rs"
+required-features = ["pipeline"]
 
 [profile.release]
 lto = "thin"
