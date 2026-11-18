@@ -49,3 +49,23 @@ required-features = ["pipeline"]
 
 [profile.release]
 lto = "thin"
+
+[[bin]]
+name = "maarsy_quicklook"
+path = "src/bin/maarsy_quicklook.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy_template_check"
+path = "src/bin/maarsy_template_check.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy_pointing"
+path = "src/bin/maarsy_pointing.rs"
+required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy_pointing_summary"
+path = "src/bin/maarsy_pointing_summary.rs"
+required-features = ["pipeline"]

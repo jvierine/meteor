@@ -3,6 +3,7 @@ pub mod alias;
 pub mod calibration;
 pub mod fitting;
 pub mod io;
+pub mod phasecal;
 pub mod radiant;
 
 use anyhow::{ensure, Result};

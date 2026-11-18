@@ -52,7 +52,10 @@ fn refine(z: &[C], b: &[f64], mut lm: [f64; 2], radius: f64) -> [f64; 2] {
         let mut improved = false;
         for _ in 0..12 {
             let c = [lm[0] + delta[0], lm[1] + delta[1]];
-            if c[0].hypot(c[1]) < radius && response(z, b, c, 3, 24) > response(z, b, lm, 3, 24) {
+            if c[0].abs() < radius
+                && c[1].abs() < radius
+                && response(z, b, c, 3, 24) > response(z, b, lm, 3, 24)
+            {
                 lm = c;
                 improved = true;
                 break;
@@ -70,9 +73,18 @@ pub struct Imager {
     coords: Vec<[f64; 2]>,
     steering: Vec<C>,
     radius: f64,
+    side: usize,
+    step: f64,
 }
 impl Imager {
     pub fn new(xy: &[[f64; 2]], pairs: &[[usize; 2]]) -> Result<Self> {
+        Self::with_extent(xy, pairs, 0.105_f64.asin().to_degrees())
+    }
+    pub fn with_extent(xy: &[[f64; 2]], pairs: &[[usize; 2]], extent_deg: f64) -> Result<Self> {
+        ensure!(
+            extent_deg.is_finite() && (1.0..=20.).contains(&extent_deg),
+            "imaging extent must be 1--20 degrees per axis"
+        );
         ensure!(
             pairs.len() == 24,
             "expected 3 hexagon and 21 anemone baselines"
@@ -86,16 +98,16 @@ impl Imager {
             .iter()
             .flat_map(|[a, b]| [K * (xy[*b][0] - xy[*a][0]), K * (xy[*b][1] - xy[*a][1])])
             .collect();
-        let radius = 0.105;
+        let radius = extent_deg.to_radians().sin();
+        let cells = (2. * radius / 0.002625).ceil() as usize;
+        let side = cells + 1;
+        let step = 2. * radius / cells as f64;
         let mut coords = Vec::new();
         let mut steering = Vec::new();
-        for y in 0..=80 {
-            for x in 0..=80 {
-                let c = [
-                    -radius + 2. * radius * x as f64 / 80.,
-                    -radius + 2. * radius * y as f64 / 80.,
-                ];
-                if c[0].hypot(c[1]) <= radius {
+        for y in 0..side {
+            for x in 0..side {
+                let c = [-radius + step * x as f64, -radius + step * y as f64];
+                {
                     coords.push(c);
                     for b in 0..24 {
                         steering.push(C::from_polar(
@@ -111,6 +123,8 @@ impl Imager {
             coords,
             steering,
             radius,
+            side,
+            step,
         })
     }
     pub fn track(
@@ -159,24 +173,41 @@ impl Imager {
             let row = &norm[i * 24..(i + 1) * 24];
             let mut candidates = Vec::new();
             let mut best = -1.;
-            for (j, c) in self.coords.iter().enumerate() {
-                if local.is_some_and(|(p, r)| (c[0] - p[0]).hypot(c[1] - p[1]) > r) {
-                    continue;
+            // Only visit the local grid rectangle once anchored. Widening the
+            // field must not multiply the cost of every subsequent pulse.
+            let bounds = |axis: usize| -> (usize, usize) {
+                if let Some((p, r)) = local {
+                    let lo = ((p[axis] - r + self.radius) / self.step).ceil().max(0.) as usize;
+                    let hi = ((p[axis] + r + self.radius) / self.step).floor().max(0.) as usize;
+                    (lo.min(self.side - 1), hi.min(self.side - 1))
+                } else {
+                    (0, self.side - 1)
                 }
-                let mut a = C::new(0., 0.);
-                let mut h = C::new(0., 0.);
-                for b in 0..24 {
-                    let q = row[b] * self.steering[j * 24 + b];
-                    if b < 3 {
-                        h += q;
-                    } else {
-                        a += q;
+            };
+            let (x0, x1) = bounds(0);
+            let (y0, y1) = bounds(1);
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let j = y * self.side + x;
+                    let c = &self.coords[j];
+                    if local.is_some_and(|(p, r)| (c[0] - p[0]).hypot(c[1] - p[1]) > r) {
+                        continue;
                     }
+                    let mut a = C::new(0., 0.);
+                    let mut h = C::new(0., 0.);
+                    for b in 0..24 {
+                        let q = row[b] * self.steering[j * 24 + b];
+                        if b < 3 {
+                            h += q;
+                        } else {
+                            a += q;
+                        }
+                    }
+                    let ant = a.norm_sqr() / 441.;
+                    let hex = h.norm_sqr() / 9.;
+                    best = f64::max(best, ant);
+                    candidates.push((ant, hex, *c));
                 }
-                let ant = a.norm_sqr() / 441.;
-                let hex = h.norm_sqr() / 9.;
-                best = f64::max(best, ant);
-                candidates.push((ant, hex, *c));
             }
             ensure!(
                 !candidates.is_empty(),
@@ -202,8 +233,15 @@ impl Imager {
     }
 }
 pub fn image(events: &[Event], phase: &[f64; 16]) -> Result<(Vec<f64>, Vec<usize>)> {
+    image_with_extent(events, phase, 0.105_f64.asin().to_degrees())
+}
+pub fn image_with_extent(
+    events: &[Event],
+    phase: &[f64; 16],
+    extent_deg: f64,
+) -> Result<(Vec<f64>, Vec<usize>)> {
     ensure!(!events.is_empty(), "no events");
-    let imager = Imager::new(&events[0].xy, &events[0].pairs)?;
+    let imager = Imager::with_extent(&events[0].xy, &events[0].pairs, extent_deg)?;
     let mut result = Vec::new();
     let mut anchors = Vec::new();
     for e in events {
@@ -245,32 +283,39 @@ mod tests {
                 pairs.push([a, b]);
             }
         }
-        let imager = Imager::new(&xy, &pairs).unwrap();
-        let n = 101;
-        let times: Vec<_> = (0..n).map(|i| i as f64 * 0.001).collect();
-        let mut snr = vec![10.; n];
-        snr[57] = 1000.;
-        let truth: Vec<_> = (0..n)
-            .map(|i| [0.025 + 0.0001 * i as f64, -0.035 + 0.00005 * i as f64])
-            .collect();
-        let mut z = Vec::new();
-        for (i, c) in truth.iter().enumerate() {
-            for b in 0..24 {
-                z.push(C::from_polar(
-                    1.,
-                    imager.baseline[2 * b] * c[0]
-                        + imager.baseline[2 * b + 1] * c[1]
-                        + 0.002 * ((i * 13 + b * 7) as f64).sin(),
-                ));
+        for offset in [[0.025, -0.035], [0.14, -0.13]] {
+            let imager = Imager::with_extent(&xy, &pairs, 10.).unwrap();
+            let n = 101;
+            let times: Vec<_> = (0..n).map(|i| i as f64 * 0.001).collect();
+            let mut snr = vec![10.; n];
+            snr[57] = 1000.;
+            let truth: Vec<_> = (0..n)
+                .map(|i| {
+                    [
+                        offset[0] + 0.0001 * i as f64,
+                        offset[1] + 0.00005 * i as f64,
+                    ]
+                })
+                .collect();
+            let mut z = Vec::new();
+            for (i, c) in truth.iter().enumerate() {
+                for b in 0..24 {
+                    z.push(C::from_polar(
+                        1.,
+                        imager.baseline[2 * b] * c[0]
+                            + imager.baseline[2 * b + 1] * c[1]
+                            + 0.002 * ((i * 13 + b * 7) as f64).sin(),
+                    ));
+                }
             }
-        }
-        let (p, anchor) = imager.track(&z, &times, &snr, &vec![95000.; n]).unwrap();
-        assert_eq!(anchor, 57);
-        for i in 0..n {
-            assert!(
-                (p[3 * i] - truth[i][0]).hypot(p[3 * i + 1] - truth[i][1]) < 0.0002,
-                "pulse {i}"
-            );
+            let (p, anchor) = imager.track(&z, &times, &snr, &vec![95000.; n]).unwrap();
+            assert_eq!(anchor, 57);
+            for i in 0..n {
+                assert!(
+                    (p[3 * i] - truth[i][0]).hypot(p[3 * i + 1] - truth[i][1]) < 0.0002,
+                    "pulse {i}"
+                );
+            }
         }
     }
 }

@@ -7,15 +7,21 @@ use std::{fs,path::Path};
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
 fn pointing(input:&Value,dest:&Path)->Result<()>{
     fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,163.)?;
-    let scale=f.scale(Scale::new([0.00001,0.05],Normalization::Log,ColorMap::sequential())?);
+    let summed=input["histogram_quantity"].as_str()==Some("summed_linear_snr");
+    let (bounds,ticks,bar_label)=if summed{
+        let v:Vec<_>=["hist_before","hist_after"].iter().flat_map(|k|values(&input[*k])).filter(|v|*v>0.).collect();let lo=v.iter().copied().fold(f64::INFINITY,f64::min).log10().floor() as i32;let hi=v.iter().copied().fold(0.,f64::max).log10().ceil() as i32;
+        ([10_f64.powi(lo),10_f64.powi(hi.max(lo+1))],(lo..=hi.max(lo+1)).step_by(2).map(|p|10_f64.powi(p)).collect(),r"$\mathrm{Sum\ of\ linear\ pulse\ SNR}$")
+    }else{([0.00001,0.05],vec![0.00001,0.001,0.05],r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$")};
+    let scale=f.scale(Scale::new(bounds,Normalization::Log,ColorMap::sequential())?);
     for (i,key) in ["before","after"].iter().enumerate(){
-        let x=19.+85.*i as f64;let mut axes=Axes::new([-6.1,6.1],[-6.1,6.1],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=vec![-4.,0.,4.];axes.yticks=vec![-4.,0.,4.];
+        let limit=input["extent_deg"].as_f64().unwrap_or(6.1);let ticks=if limit>=10.{vec![-10.,-5.,0.,5.,10.]}else{vec![-4.,0.,4.]};
+        let x=19.+85.*i as f64;let mut axes=Axes::new([-limit,limit],[-limit,limit],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=ticks.clone();axes.yticks=ticks;
         let mut panel=Panel::new(Rect::new(x,16.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
         panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));let mut cross=Line::new(vec![[-0.5,0.],[0.5,0.],[f64::NAN;2],[0.,-0.5],[0.,0.5]],"#333333");cross.width_pt=0.7;panel.push(Layer::Line(cross));f.panels.push(panel);
         let day=input["day"].as_str().unwrap();let title=if i==0{format!(r"$\text{{{}-{}-{}}}\quad\text{{Original}}$",&day[..4],&day[4..6],&day[6..])}else{r"$\text{Recalibrated}$".to_string()};f.labels.push(Label::new(title,x+30.5,4.));
-        if i==1{let c=values(&input["pointing_correction_deg"]);f.labels.push(Label::new(format!(r"$\Delta E={:+.2}^\circ,\quad\Delta N={:+.2}^\circ$",c[0],c[1]),x+30.5,11.));}
+        if i==1{let full=input["independent_channel_phases"].as_bool().unwrap_or(false);let c=values(&input[if full{"residual_center_deg"}else{"pointing_correction_deg"}]);let annotation=if full{format!(r"$\text{{Beam center:}}\ E={:+.2}^\circ,\ N={:+.2}^\circ$",c[0],c[1])}else{format!(r"$\Delta E={:+.2}^\circ,\quad\Delta N={:+.2}^\circ$",c[0],c[1])};f.labels.push(Label::new(annotation,x+30.5,11.));}
     }
-    let mut cb=Colorbar::new(Rect::new(19.,93.,146.,2.),scale,r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$",vec![0.00001,0.001,0.05]);cb.horizontal=true;f.colorbars.push(cb);
+    let mut cb=Colorbar::new(Rect::new(19.,93.,146.,2.),scale,bar_label,ticks);cb.horizontal=true;f.colorbars.push(cb);
     let phase=values(&input["phase_deg"]);
     for (column,(channels,labels,title)) in [(vec![1,2,3,4,5,6,7],vec!["A","B","C","D","E","F","M"],"Anemone"),(vec![9,10,15],vec!["B06","C02","B08"],"Hexagon")].iter().enumerate(){
         let raw=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;let step=if raw>10.{5.}else{1.};let limit=(raw/step).ceil()*step;

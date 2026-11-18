@@ -329,6 +329,90 @@ pub fn read_events(job: &Job) -> (Vec<Event>, Vec<String>) {
     }
     (events, errors)
 }
+
+/// Phase-only replay from saved raw observables. No fitted trajectory is loaded.
+pub fn calibration_sidecar(path: &Path) -> Result<Vec<Event>> {
+    let h = File::open(path)?;
+    let names = strings(&h.dataset("event_name")?)?;
+    let accepted = h.dataset("event_accepted")?.read_raw::<bool>()?;
+    ensure!(
+        accepted.len() == names.len() && accepted.iter().all(|v| *v),
+        "sidecar contains non-accepted events"
+    );
+    let pairs: Vec<_> = h
+        .dataset("pairs")?
+        .read_raw::<i64>()?
+        .chunks_exact(2)
+        .map(|p| [p[0] as usize, p[1] as usize])
+        .collect();
+    let xy: Vec<_> = h
+        .dataset("antenna_xy_m")?
+        .read_raw::<f64>()?
+        .chunks_exact(2)
+        .map(|p| [p[0], p[1]])
+        .collect();
+    let offsets = h.dataset("event_pulse_offset")?.read_raw::<u64>()?;
+    let epoch = h.dataset("event_epoch_unix_s")?.read_raw::<f64>()?;
+    let raw = h.dataset("raw_cross_correlation")?.read_raw::<C>()?;
+    let bg = h
+        .dataset("raw_cross_correlation_background")?
+        .read_raw::<C>()?;
+    let std = h.dataset("raw_cross_correlation_std")?.read_raw::<f64>()?;
+    let time = h.dataset("relative_time_s")?.read_raw::<f64>()?;
+    let ranges = h.dataset("range_m")?.read_raw::<f64>()?;
+    let snr = h.dataset("snr_linear")?.read_raw::<f64>()?;
+    let pulse = h.dataset("pulse_index")?.read_raw::<i64>()?;
+    let rows = h.dataset("source_row_index")?.read_raw::<u64>()?;
+    let old = h.dataset("old_imaging_retained")?.read_raw::<bool>()?;
+    let fits = h
+        .dataset("original_trajectory_retained")?
+        .read_raw::<bool>()?;
+    let doppler = h.dataset("doppler_phase_rad")?.read_raw::<f64>()?;
+    ensure!(
+        offsets.len() == names.len() + 1 && offsets.last().copied() == Some(time.len() as u64),
+        "invalid sidecar offsets"
+    );
+    let references = h
+        .dataset("reference_receiver_phase_rad")?
+        .read_raw::<f64>()?;
+    ensure!(
+        references
+            .iter()
+            .zip(PHASE_DEG)
+            .all(|(a, b)| (*a - b.to_radians()).abs() < 1e-9),
+        "sidecar reference phases differ"
+    );
+    let mut result = Vec::new();
+    let nb = pairs.len();
+    for (i, name) in names.into_iter().enumerate() {
+        let a = offsets[i] as usize;
+        let b = offsets[i + 1] as usize;
+        result.push(Event {
+            name,
+            path: path.into(),
+            mtime: 0,
+            epoch: epoch[i],
+            train: true,
+            pairs: pairs.clone(),
+            xy: xy.clone(),
+            raw: raw[a * nb..b * nb].to_vec(),
+            background: bg[a * nb..b * nb].to_vec(),
+            std: std[a * nb..b * nb].to_vec(),
+            row: rows[a..b].iter().map(|v| *v as usize).collect(),
+            pulse: pulse[a..b].to_vec(),
+            time: time[a..b].to_vec(),
+            range: ranges[a..b].to_vec(),
+            snr: snr[a..b].to_vec(),
+            old_keep: old[a..b].to_vec(),
+            fit_keep: fits[a..b].to_vec(),
+            doppler: doppler[a..b].to_vec(),
+            original: [f64::NAN; 7],
+            range_gate: f64::NAN,
+            minimum_range: f64::NAN,
+        });
+    }
+    Ok(result)
+}
 pub fn data<T: H5Type>(g: &Group, name: &str, values: &[T], shape: &[usize]) -> Result<()> {
     ensure!(
         shape.iter().product::<usize>() == values.len(),
