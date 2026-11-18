@@ -285,6 +285,100 @@ mod experiment {
         q.push(x[6].log10());
         q
     }
+    fn jacobian(
+        q: &[f64],
+        forward: &impl Fn(&[f64]) -> Result<Vec<f64>>,
+        weight: &[f64],
+    ) -> Result<DMatrix<f64>> {
+        let mut j = DMatrix::zeros(weight.len(), 7);
+        for k in 0..7 {
+            let mut a = q.to_vec();
+            let mut b = q.to_vec();
+            a[k] += 0.001;
+            b[k] -= 0.001;
+            let a = forward(&physical(&a))?;
+            let b = forward(&physical(&b))?;
+            for r in 0..weight.len() {
+                j[(r, k)] = weight[r]
+                    * if r % 4 == 3 {
+                        wrap(a[r] - b[r]) / 0.002
+                    } else {
+                        (a[r] - b[r]) / 0.002
+                    };
+            }
+        }
+        Ok(j)
+    }
+    fn refine(
+        mut q: Vec<f64>,
+        target: &[f64],
+        forward: &impl Fn(&[f64]) -> Result<Vec<f64>>,
+        weight: &[f64],
+    ) -> Result<(Vec<f64>, usize, bool)> {
+        let bound = |q: &mut Vec<f64>| {
+            for (k, (lo, hi)) in [
+                (-30., 30.),
+                (-30., 30.),
+                (50., 150.),
+                (-700., 700.),
+                (-700., 700.),
+                (-1000., 1000.),
+                (-4., 0.),
+            ]
+            .iter()
+            .enumerate()
+            {
+                q[k] = q[k].clamp(*lo, *hi);
+            }
+        };
+        bound(&mut q);
+        let residual = |q: &[f64]| -> Result<DVector<f64>> {
+            let y = forward(&physical(q))?;
+            Ok(DVector::from_iterator(
+                weight.len(),
+                (0..weight.len()).map(|i| {
+                    weight[i]
+                        * if i % 4 == 3 {
+                            wrap(target[i] - y[i])
+                        } else {
+                            target[i] - y[i]
+                        }
+                }),
+            ))
+        };
+        for iteration in 0..12 {
+            let r = residual(&q)?;
+            let cost = r.norm_squared();
+            let svd = jacobian(&q, forward, weight)?.svd(true, true);
+            let tol = svd.singular_values[0] * 1e-10;
+            let step = svd.solve(&r, tol).map_err(|e| anyhow::anyhow!(e))?;
+            if step.rows(0, 6).norm() < 1e-7 && step[6].abs() < 1e-5 {
+                return Ok((q, iteration, true));
+            }
+            let mut improved = false;
+            for alpha in [1., 0.5, 0.25, 0.125, 0.0625, 0.03125] {
+                let mut candidate: Vec<_> = q
+                    .iter()
+                    .zip(step.iter())
+                    .map(|(a, d)| a + alpha * d)
+                    .collect();
+                bound(&mut candidate);
+                let next = residual(&candidate)?.norm_squared();
+                if next < cost {
+                    q = candidate;
+                    improved = true;
+                    if cost - next < 1e-8 * cost.max(1.) {
+                        return Ok((q, iteration + 1, true));
+                    }
+                    break;
+                }
+            }
+            if !improved {
+                return Ok((q, iteration + 1, true));
+            }
+        }
+        Ok((q, 12, false))
+    }
     fn hourly(hour: &[f64], v: &[f64]) -> Vec<[f64; 3]> {
         (0..24)
             .filter_map(|h| {
@@ -372,23 +466,7 @@ mod experiment {
                     [w, w, 4. * w, 1000. * w]
                 })
                 .collect();
-            let mut jac = DMatrix::zeros(4 * n, 7);
-            for k in 0..7 {
-                let mut a = q.clone();
-                let mut b = q.clone();
-                a[k] += 0.001;
-                b[k] -= 0.001;
-                let plus = forward(&physical(&a))?;
-                let minus = forward(&physical(&b))?;
-                for j in 0..4 * n {
-                    let d = if j % 4 == 3 {
-                        wrap(plus[j] - minus[j])
-                    } else {
-                        plus[j] - minus[j]
-                    };
-                    jac[(j, k)] = weight[j] * d / 0.002;
-                }
-            }
+            let jac = jacobian(&q, &forward, &weight)?;
             let svd = jac.clone().svd(true, true);
             let tolerance = svd.singular_values[0] * 1e-10;
             let pindex = times
@@ -447,19 +525,23 @@ mod experiment {
                 let rhs =
                     DVector::from_iterator(4 * n, perturb.iter().zip(&weight).map(|(p, w)| p * w));
                 let dq = svd.solve(&rhs, tolerance).map_err(|e| anyhow::anyhow!(e))?;
-                let biased = physical(
+                let first_order = physical(
                     &q.iter()
                         .zip(dq.iter())
                         .map(|(a, d)| a + d)
                         .collect::<Vec<_>>(),
                 );
+                let target: Vec<_> = base.iter().zip(&perturb).map(|(a, d)| a + d).collect();
+                let (fit_q, iterations, converged) =
+                    refine(parameters(&first_order), &target, &forward, &weight)?;
+                let biased = physical(&fit_q);
                 let corrected = physical(
                     &q.iter()
-                        .zip(dq.iter())
-                        .map(|(a, d)| a - d)
+                        .zip(&fit_q)
+                        .map(|(a, b)| 2. * a - b)
                         .collect::<Vec<_>>(),
                 );
-                let nonlinear = forward(&biased)?;
+                let nonlinear = forward(&first_order)?;
                 let linear = &jac * &dq;
                 let mismatch = DVector::from_iterator(
                     4 * n,
@@ -473,8 +555,10 @@ mod experiment {
                     }),
                 );
                 let mg = out.create_group(model)?;
+                io::scalar(&mg, "refinement_iterations", &(iterations as u64))?;
+                io::scalar(&mg, "refinement_converged", &converged)?;
                 io::data(&mg, "simulated_vacuum_fit_state", &biased, &[7])?;
-                io::data(&mg, "first_order_corrected_state", &corrected, &[7])?;
+                io::data(&mg, "approximate_corrected_state", &corrected, &[7])?;
                 io::data(
                     &mg,
                     "simulated_biased_radiant",
@@ -483,7 +567,7 @@ mod experiment {
                 )?;
                 io::data(
                     &mg,
-                    "first_order_corrected_radiant",
+                    "approximate_corrected_radiant",
                     &frames.radiant(&corrected, epoch)?,
                     &[6],
                 )?;
@@ -538,6 +622,7 @@ mod experiment {
         let mut models = Vec::new();
         for model in MODELS {
             let mut radiants = Vec::new();
+            let mut failed = 0;
             let mut bias = Vec::new();
             let mut nonlinear = Vec::new();
             let mut angle = Vec::new();
@@ -545,9 +630,12 @@ mod experiment {
             for (h, r) in rows.iter().zip(&base) {
                 let g = h.group(model)?;
                 let corrected = g
-                    .dataset("first_order_corrected_radiant")?
+                    .dataset("approximate_corrected_radiant")?
                     .read_raw::<f64>()?;
                 let biased = g.dataset("simulated_biased_radiant")?.read_raw::<f64>()?;
+                if !g.dataset("refinement_converged")?.read_scalar::<bool>()? {
+                    failed += 1;
+                }
                 bias.push(biased[4] - r[4]);
                 radiants.push(corrected);
                 nonlinear.push(g.dataset("nonlinear_fraction")?.read_scalar::<f64>()?);
@@ -557,7 +645,7 @@ mod experiment {
             let g = out.create_group(model)?;
             io::data(
                 &g,
-                "first_order_corrected_radiant",
+                "approximate_corrected_radiant",
                 &radiants.iter().flatten().copied().collect::<Vec<_>>(),
                 &[names.len(), 6],
             )?;
@@ -576,10 +664,10 @@ mod experiment {
             ];
             let aq = [quantile(&angle, 0.5), quantile(&angle, 0.975)];
             let dq = [quantile(&delay, 0.5), quantile(&delay, 0.975)];
-            println!("{model}: beta bias 2.5/50/97.5% {bq:?} deg; echo angle median/97.5% {aq:?}; delay m {dq:?}; nonlinear97.5% {:.3}",quantile(&nonlinear,0.975));
-            models.push(json!({"model":model,"axes":axes,"beta_bias_quantiles_deg":bq,"echo_angle_quantiles_deg":aq,"group_delay_quantiles_m":dq,"nonlinear_fraction_q975":quantile(&nonlinear,0.975),"hourly_beta_bias":hourly(&hour,&bias)}));
+            println!("{model}: beta bias 2.5/50/97.5% {bq:?} deg; echo angle median/97.5% {aq:?}; delay m {dq:?}; refinement iteration-limit {failed}");
+            models.push(json!({"model":model,"axes":axes,"beta_bias_quantiles_deg":bq,"echo_angle_quantiles_deg":aq,"group_delay_quantiles_m":dq,"first_order_nonlinear_fraction_q975":quantile(&nonlinear,0.975),"refinement_iteration_limit_count":failed,"hourly_beta_bias":hourly(&hour,&bias)}));
         }
-        io::text_attr(&out,"method","All 867 accepted paired events including December 12; exact original pulse masks and capped linear SNR weights. Native GCRS drag/gravity forward model, finite-target spherical scalar cold-plasma rays, group delay for range and phase optical path for Doppler. Local weighted seven-parameter Jacobian inversion estimates first-order propagation bias and its inverse; not a reanalysis of measured auroral conditions or a new catalogue.")?;
+        io::text_attr(&out,"method","All paired events including December 12; exact original pulse masks and capped linear SNR weights. Native GCRS drag/gravity forward model, finite-target spherical scalar cold-plasma rays, group delay for range and phase optical path for Doppler. Jacobian starting estimate followed by bounded nonlinear seven-parameter weighted least-squares refinement of synthetic vacuum fits. Approximate inverse correction subtracts the simulated parameter bias; not a reanalysis of measured auroral conditions or a new catalogue.")?;
         io::text_attr(&out,"limits","Horizontally stratified stationary plasma; unmagnetized collisionless n^2=1-fp^2/f^2, fp^2=80.616384 Ne. Below-target ionosphere only. Frozen profile during each meteor; nearest hourly IRI profile. No horizontal gradients, small-scale scintillation, or Cas A calibration-ray corrections. Doppler perturbation evaluated at the native one-way-delayed positions; 0.3 ms timing approximation. Nonlinear checks stored per event.")?;
         io::text_attr(&out,"auroral_scenarios","IRI plus Gaussian layers sigma=8 km: peak 1e11 or 1e12 m^-3 at 110 km, or peak 1e12 at 95 km. Prescribed stress scenarios, not inferred observations.")?;
         let reference_axes:Vec<_>=[3,4].iter().map(|axis|{let raw:Vec<_>=base.iter().map(|r|r[*axis]).collect();let c=quantile(&raw,0.5);json!({"raw":raw,"hourly":hourly(&hour,&raw.iter().map(|v|v-c).collect::<Vec<_>>())})}).collect();

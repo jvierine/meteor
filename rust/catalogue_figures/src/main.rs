@@ -5,6 +5,7 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use rustplotlib::*;
 use serde_json::Value;
 use std::{collections::HashMap, path::Path};
+mod refraction;
 fn numbers(v: &Value) -> Vec<f64> {
     v.as_array()
         .unwrap()
@@ -661,6 +662,14 @@ fn main() -> Result<()> {
     let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
     if a[1] == "--speed-hypothesis" {
         return speed_hypothesis(&summary, output);
+    }
+    if a[1] == "--refraction" {
+        return refraction::render(
+            &summary,
+            &Path::new(&a[2]).with_file_name("refraction.h5"),
+            Path::new(&a[4]),
+            output,
+        );
     }
     raw_hourly_summary(&mut summary);
     std::fs::write(
