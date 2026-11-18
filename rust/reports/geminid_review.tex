@@ -20,16 +20,18 @@
 {December 2022 Geminids: velocity, radiant and phase calibration}
 \makeuitmemo
 
-\textbf{The velocity interpretation is confirmed; the diurnal radiant problem remains.}
-The December 2022 comparison contains 1,203 Geminids with converged original
-and recalibrated fits. Recalibration modestly reduces the longitude variation but does not
-remove the latitude variation. A separate catalogue audit confirms a speed
-difference of about 1.8 km\,s$^{-1}$ and a solar-reference epoch difference of
-about 0.53$^\circ$. It also identifies a larger, independent units error in the
-historical radiant helper.
+\textbf{Abstract.} This memo clarifies the MAARSY catalogue parameters, compares WMPL orbit
+calculations with the orbital elements obtained using our numerical orbit
+propagator, and investigates the diurnal variation of Geminid radiants.
+We confirm that \texttt{vels} is ground-relative speed and that \texttt{slon}
+is referenced to the solar longitude at the orbit epoch, typically about
+12 hours before detection.
+One updated catalogue file will be provided on the existing Zenodo record
+with the requested parameter changes.
 
 \textbf{1. What does \texttt{vels} mean?}
-Yes, \texttt{vels} is ground-relative speed at $t_0$; the updated Zenodo
+Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
+voltage segment ($t_0$, the trajectory-fit reference epoch); the updated Zenodo
 catalogue file will label it \texttt{speed\_ground\_km\_s} and add
 \texttt{speed\_geocentric\_km\_s} ($V_g$).
 
@@ -107,8 +109,8 @@ The ground-relative velocity must first be corrected for Earth rotation.
 WMPL evaluates this closed-form zenithal-attraction formula at the reference
 state, keeps the geocentric azimuth fixed, and transforms the corrected
 radiant to J2000. It does not integrate the trajectory backward to remove
-zenithal attraction. The Rust incoming-hyperbola calculation is an equivalent
-two-body construction.
+zenithal attraction. Our MAARSY analysis obtains the same correction from
+the incoming hyperbolic trajectory.
 For the independent sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
 at fixed measured direction gives median angular sensitivity
 0.100$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
@@ -128,7 +130,7 @@ same events; colours match Figure 3. Grey: radiant elevation (right axis).}
 \clearpage
 \textbf{WMPL reference check}
 
-Using the same MAARSY fitted states for 1,203 meteors, WMPL and our Rust
+Using the same fitted states for 1,203 meteors, WMPL and our MAARSY
 geocentric conversion agree to median differences of 0.051 m\,s$^{-1}$ in
 $V_g$ and 0.30 arcsec in radiant direction; this checks the conversion,
 not an independent trajectory fit.
@@ -136,13 +138,8 @@ not an independent trajectory fit.
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/figures/wmpl_orbit_agreement.include.tex}
-\caption{WMPL versus Rust for the same recalibrated fitted states.}
+\caption{WMPL versus the MAARSY analysis for the same recalibrated fitted states.}
 \end{figure}
-
-\textbf{A separate legacy-column issue.}
-The historical monthly-catalogue radiant helper also contains an AU/metre
-conversion error; the updated Zenodo catalogue will correct the derived
-radiant columns.
 
 \textbf{Calling WMPL for the current comparison}
 
