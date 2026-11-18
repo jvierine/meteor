@@ -71,7 +71,7 @@ pub fn read_ud3(path: &Path) -> Result<Voltage> {
             )
         })
         .collect::<Vec<_>>();
-    let resolution = number("M_RESOLUTION");
+    let resolution = if number("M_RESOLUTION")>0.{number("M_RESOLUTION")}else{number("RESOLUTION")};
     ensure!(
         resolution == 150. || resolution == 300.,
         "unsupported UD3 range resolution {resolution}"
@@ -371,6 +371,14 @@ pub fn measure(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_plain_resolution_header_is_read_without_guessing(){
+        let path=std::env::temp_dir().join(format!("maarsy-legacy-header-{}.ud3",std::process::id()));
+        let mut bytes=b"EXPTAG meso017\nGATES 2\nRESOLUTION 300\nRANGE 90000\nDATA 1000\n".to_vec();bytes.extend(vec![0_u8;10*2*16*4]);
+        std::fs::write(&path,bytes).unwrap();let v=read_ud3(&path).unwrap();
+        assert_eq!(v.sampling_rate,500000.);assert_eq!(v.minimum_range,90000.);assert_eq!(v.pulses,10);
+        std::fs::remove_file(path).unwrap();
+    }
     #[test]
     fn compressed_raw_voltage_replays_without_unpacking_source(){
         use std::io::Write;
