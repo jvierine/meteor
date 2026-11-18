@@ -120,11 +120,26 @@ impl Frames {
 }
 
 pub fn geminid(reference: &[f64; 6]) -> bool {
+    geminid_with_limits(reference, 10., 28000., 42000.)
+}
+pub fn geminid_with_limits(reference: &[f64;6], radius_deg:f64, speed_min:f64, speed_max:f64)->bool {
     let ra = reference[0].to_radians();
     let dec = reference[1].to_radians();
     let cosine = dec.sin() * 32.5f64.to_radians().sin()
         + dec.cos() * 32.5f64.to_radians().cos() * (ra - 113.2f64.to_radians()).cos();
-    cosine.clamp(-1., 1.).acos().to_degrees() < 10.
-        && reference[2] > 28000.
-        && reference[2] < 42000.
+    cosine.clamp(-1., 1.).acos().to_degrees() < radius_deg
+        && reference[2] > speed_min
+        && reference[2] < speed_max
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn geminid_membership_requires_both_radiant_and_geocentric_velocity() {
+        let mut r=[113.2,32.5,35000.,0.,0.,262.];
+        assert!(geminid_with_limits(&r,5.,30000.,40000.));
+        r[2]=50000.;assert!(!geminid_with_limits(&r,5.,30000.,40000.));
+        r[2]=35000.;r[0]=140.;assert!(!geminid_with_limits(&r,5.,30000.,40000.));
+    }
 }
