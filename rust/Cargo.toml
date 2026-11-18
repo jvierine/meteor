@@ -47,6 +47,11 @@ name = "maarsy-atmosphere"
 path = "src/bin/maarsy_atmosphere.rs"
 required-features = ["pipeline"]
 
+[[bin]]
+name = "maarsy-matched-filter"
+path = "src/bin/maarsy_matched_filter.rs"
+required-features = ["pipeline"]
+
 [profile.release]
 lto = "thin"
 

@@ -86,15 +86,15 @@ impl Imager {
             "imaging extent must be 1--20 degrees per axis"
         );
         ensure!(
-            pairs.len() == 24,
+            pairs.len() >= 24,
             "expected 3 hexagon and 21 anemone baselines"
         );
         ensure!(
             pairs[..3].iter().flatten().all(|v| [9, 10, 15].contains(v))
-                && pairs[3..].iter().flatten().all(|v| (1..8).contains(v)),
+                && pairs[3..24].iter().flatten().all(|v| (1..8).contains(v)),
             "unexpected group baseline order"
         );
-        let baseline: Vec<_> = pairs
+        let baseline: Vec<_> = pairs[..24]
             .iter()
             .flat_map(|[a, b]| [K * (xy[*b][0] - xy[*a][0]), K * (xy[*b][1] - xy[*a][1])])
             .collect();
@@ -247,7 +247,8 @@ pub fn image_with_extent(
     for e in events {
         let z: Vec<_> = e
             .raw
-            .iter()
+            .chunks_exact(e.pairs.len())
+            .flat_map(|row| row[..24].iter())
             .enumerate()
             .map(|(i, v)| {
                 let [a, b] = e.pairs[i % 24];

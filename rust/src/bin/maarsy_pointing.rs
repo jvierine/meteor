@@ -35,6 +35,10 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let dest = args.output.join(&job.day);
     std::fs::create_dir_all(&dest)?;
     if dest.join("complete.json").is_file() && !args.overwrite {
+        if args.fit_channel_phases {
+            let h = hdf5::File::open(dest.join("positions.h5"))?;
+            ensure!(h.link_exists("phase_reference_channel")&&h.dataset("phase_reference_channel")?.read_scalar::<i32>()?==3,"existing result uses the old separate-reference calibration; use a new output directory");
+        }
         return Ok(json!({"day":job.day,"status":"already complete"}));
     }
     let mut chosen = job.clone();
@@ -69,6 +73,9 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         "too few accepted events: {}",
         events.len()
     );
+    if args.fit_channel_phases {
+        phasecal::common_reference_channels(&events[0].pairs)?;
+    }
     let weights: Vec<_> = events.iter().flat_map(|e| e.snr.iter().copied()).collect();
     let np = weights.len();
     let (before, anchors) = alias::image_with_extent(&events, &[0.; 16], args.extent_deg)?;
@@ -119,11 +126,14 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         &h,
         "calibration",
         if args.fit_channel_phases {
-            "six independent anemone and two independent hexagon receiver phase offsets; references C and B06; zenith beam template fixes otherwise unidentifiable common phase plane; all selected pulses"
+            "six anemone and three hexagon receiver phase offsets; sole reference C; connected cross-array baselines; zenith beam template fixes otherwise unidentifiable common phase plane; all selected pulses"
         } else {
             "pointing-gradient only"
         },
     )?;
+    if args.fit_channel_phases {
+        io::scalar(&h, "phase_reference_channel", &3_i32)?;
+    }
     if let Some(c) = costs {
         io::data(&h, "complex_phase_cost_before_after", &c, &[2])?;
         io::data(
@@ -199,11 +209,20 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let histogram = |p: &[f64]| {
         let mut hist = vec![0.; bins * bins];
         for (i, &w) in weights.iter().enumerate() {
-            let x_angle=(-p[3*i]).asin().to_degrees();let y_angle=(-p[3*i+1]).asin().to_degrees();
-            if !x_angle.is_finite() || !y_angle.is_finite() || x_angle.abs()>limit+1e-9 || y_angle.abs()>limit+1e-9{continue;}
+            let x_angle = (-p[3 * i]).asin().to_degrees();
+            let y_angle = (-p[3 * i + 1]).asin().to_degrees();
+            if !x_angle.is_finite()
+                || !y_angle.is_finite()
+                || x_angle.abs() > limit + 1e-9
+                || y_angle.abs() > limit + 1e-9
+            {
+                continue;
+            }
             // As in a standard histogram, the last bin includes the upper edge.
-            let x=(((x_angle+limit)/(2.*limit)*bins as f64).floor() as isize).clamp(0,bins as isize-1);
-            let y=(((y_angle+limit)/(2.*limit)*bins as f64).floor() as isize).clamp(0,bins as isize-1);
+            let x = (((x_angle + limit) / (2. * limit) * bins as f64).floor() as isize)
+                .clamp(0, bins as isize - 1);
+            let y = (((y_angle + limit) / (2. * limit) * bins as f64).floor() as isize)
+                .clamp(0, bins as isize - 1);
             if x >= 0 && y >= 0 && x < bins as isize && y < bins as isize {
                 hist[y as usize * bins + x as usize] += w;
             }

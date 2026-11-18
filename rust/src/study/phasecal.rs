@@ -15,7 +15,9 @@ pub struct Solution {
 }
 fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16]) -> Result<[f64; 16]> {
     let first = &events[0];
-    let mut summed = vec![C::new(0., 0.); 24];
+    let free = common_reference_channels(&first.pairs)?;
+    let nb = first.pairs.len();
+    let mut summed = vec![C::new(0., 0.); nb];
     let mut p = 0;
     let sum_w = events.iter().flat_map(|e| &e.snr).sum::<f64>();
     for e in events {
@@ -23,7 +25,7 @@ fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16]) -> Result<[
             let l = positions[3 * p];
             let m = positions[3 * p + 1];
             for (b, &[a, c]) in e.pairs.iter().enumerate() {
-                let raw = e.raw[i * 24 + b];
+                let raw = e.raw[i * nb + b];
                 let model = K
                     * ((first.xy[c][0] - first.xy[a][0]) * l
                         + (first.xy[c][1] - first.xy[a][1]) * m);
@@ -34,29 +36,53 @@ fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16]) -> Result<[
         }
     }
     let mut result = [0.; 16];
-    for (selected, channels, reference) in [
-        ((3..24).collect::<Vec<_>>(), (1..8).collect::<Vec<_>>(), 3),
-        (vec![0, 1, 2], vec![9, 10, 15], 9),
-    ] {
-        let free: Vec<_> = channels.into_iter().filter(|v| *v != reference).collect();
-        let design: Vec<_> = selected
-            .iter()
-            .flat_map(|b| {
-                let [a, c] = first.pairs[*b];
-                free.iter()
-                    .map(move |ch| i32::from(*ch == c) as f64 - i32::from(*ch == a) as f64)
-            })
-            .collect();
-        let start: Vec<_> = free.iter().map(|ch| initial[*ch]).collect();
-        let fitted = calibration::phase_fit(
-            &selected.iter().map(|b| summed[*b]).collect::<Vec<_>>(),
-            &design,
-            &start,
-        )?;
-        for (&ch, v) in free.iter().zip(fitted) {
-            result[ch] = v;
+    let design: Vec<_> = first
+        .pairs
+        .iter()
+        .flat_map(|&[a, c]| {
+            free.iter()
+                .map(move |ch| i32::from(*ch == c) as f64 - i32::from(*ch == a) as f64)
+        })
+        .collect();
+    let start: Vec<_> = free.iter().map(|ch| initial[*ch]).collect();
+    let fitted = calibration::phase_fit(&summed, &design, &start)?;
+    for (&ch, v) in free.iter().zip(fitted) {
+        result[ch] = v;
+    }
+    Ok(result)
+}
+
+/// A single reference is identifiable only if the baseline graph is connected.
+pub fn common_reference_channels(pairs: &[[usize; 2]]) -> Result<Vec<usize>> {
+    let active = [1, 2, 3, 4, 5, 6, 7, 9, 10, 15];
+    let mut reached = [false; 16];
+    reached[3] = true;
+    ensure!(
+        pairs.iter().flatten().all(|ch| active.contains(ch)),
+        "unexpected channel in phase-calibration baseline graph"
+    );
+    for _ in 0..active.len() {
+        for &[a, b] in pairs {
+            if reached[a] || reached[b] {
+                reached[a] = true;
+                reached[b] = true;
+            }
         }
     }
+    ensure!(active.iter().all(|ch|reached[*ch]),"common reference C is not identifiable: no cross-array baseline connects the hexagon to C; regenerate raw correlations including C-B06, C-C02 and C-B08; refusing a second fixed reference");
+    Ok(active.into_iter().filter(|ch| *ch != 3).collect())
+}
+pub fn common_reference_pairs(pairs: &[[usize; 2]]) -> Result<Vec<[usize; 2]>> {
+    let mut result = pairs.to_vec();
+    for bridge in [[3, 9], [3, 10], [3, 15]] {
+        if !result
+            .iter()
+            .any(|p| *p == bridge || *p == [bridge[1], bridge[0]])
+        {
+            result.push(bridge);
+        }
+    }
+    common_reference_channels(&result)?;
     Ok(result)
 }
 pub fn cost(events: &[Event], positions: &[f64], phase: &[f64; 16]) -> f64 {
@@ -66,7 +92,7 @@ pub fn cost(events: &[Event], positions: &[f64], phase: &[f64; 16]) -> f64 {
     for e in events {
         for i in 0..e.time.len() {
             for (b, &[a, c]) in e.pairs.iter().enumerate() {
-                let z = e.raw[i * 24 + b];
+                let z = e.raw[i * e.pairs.len() + b];
                 let model = K
                     * ((e.xy[c][0] - e.xy[a][0]) * positions[3 * p]
                         + (e.xy[c][1] - e.xy[a][1]) * positions[3 * p + 1]);
@@ -94,6 +120,7 @@ pub fn calibrate(
         iterations > 0 && iterations <= 10,
         "use 1--10 bounded calibration iterations"
     );
+    common_reference_channels(&events[0].pairs)?;
     let weights: Vec<_> = events.iter().flat_map(|e| e.snr.iter().copied()).collect();
     let mut positions = before.to_vec();
     let mut phase = [0.; 16];
@@ -106,12 +133,9 @@ pub fn calibrate(
         // with the zenith beam, in addition to fitting every channel offset.
         let center = calibration::template_peak(&positions, &weights, beam)?;
         let xy = &events[0].xy;
-        for (channels, reference) in [((1..8).collect::<Vec<_>>(), 3), (vec![9, 10, 15], 9)] {
-            for ch in channels {
-                phase[ch] -= K
-                    * ((xy[ch][0] - xy[reference][0]) * center[0]
-                        + (xy[ch][1] - xy[reference][1]) * center[1]);
-            }
+        for ch in [1, 2, 4, 5, 6, 7, 9, 10, 15] {
+            phase[ch] -=
+                K * ((xy[ch][0] - xy[3][0]) * center[0] + (xy[ch][1] - xy[3][1]) * center[1]);
         }
         positions = alias::image_with_extent(events, &phase, extent)?.0;
         history.extend(phase);
@@ -155,6 +179,7 @@ mod tests {
                 pairs.push([a, b]);
             }
         }
+        pairs.extend([[3, 9], [3, 10], [3, 15]]);
         let mut truth = [0.; 16];
         for (ch, v) in [
             (1, 0.21),
@@ -163,6 +188,7 @@ mod tests {
             (5, -0.12),
             (6, 0.07),
             (7, -0.27),
+            (9, 0.11),
             (10, 0.19),
             (15, -0.08),
         ] {
@@ -209,12 +235,24 @@ mod tests {
             minimum_range: 80000.,
         };
         let fitted = offsets(&[e], &positions, &[0.; 16]).unwrap();
-        for ch in [1, 2, 4, 5, 6, 7, 10, 15] {
+        for ch in [1, 2, 4, 5, 6, 7, 9, 10, 15] {
             assert!(
                 (fitted[ch] - truth[ch]).abs() < 1e-6,
                 "channel {ch}: {}",
                 fitted[ch]
             );
         }
+    }
+    #[test]
+    fn disconnected_groups_do_not_get_a_silent_second_reference() {
+        let mut pairs = vec![[9, 10], [9, 15], [10, 15]];
+        for a in 1..8 {
+            for b in a + 1..8 {
+                pairs.push([a, b]);
+            }
+        }
+        assert!(common_reference_channels(&pairs).is_err());
+        pairs.push([3, 9]);
+        assert_eq!(common_reference_channels(&pairs).unwrap().len(), 9);
     }
 }
