@@ -127,7 +127,10 @@ successfully. Production processing and HDF5 I/O remain Rust.
 The planned Zenodo delivery is one updated catalogue file on the existing
 record, not a separate v2 file or public sidecars. Planned column names are
 `speed_ground_km_s`, `speed_geocentric_km_s`, and `kep_t0_unix` (UTC Unix
-seconds). The printed WMPL example takes fitted-state variables directly;
+seconds at the orbit epoch, not detection). Peter requested either this orbit
+epoch or slon referred to detection time; the memo now promises detection-time
+referenced slon as well as the explicit orbit epoch. No extra detection-time
+column was requested by that sentence. The printed WMPL example takes fitted-state variables directly;
 do not include JSON loading or interchange-file instructions in the memo.
 Displayed calibration comparisons contain only original and recalibrated GCRS
 cases. Calibration figures show the central +/-7.5 degree beam region;
