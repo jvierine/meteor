@@ -29,35 +29,13 @@ about 0.53$^\circ$. It also identifies a larger, independent units error in the
 historical radiant helper.
 
 \textbf{1. What does \texttt{vels} mean?}
-It is the norm of the fitted ground-relative velocity at the stored reference
-epoch $t_0$, in km\,s$^{-1}$, rather than geocentric speed $V_g$.
-The catalogue values reproduce the norm of the stored east--north--up velocity
-to floating-point precision. Strictly, $t_0$ is the voltage reference epoch;
-the first retained detection can occur slightly later. Both times are retained
-in the observation bundle.
-
-For the catalogue-selected Geminids, the ground speed minus the Earth-relative
-speed reconstructed from the orbit at its stored epoch has median
-1.795 km\,s$^{-1}$; the 16th--84th percentile interval is
-1.663--1.939 km\,s$^{-1}$. This supports Peter's interpretation.
-The new columns distinguish the rotation- and gravity-corrected $V_g$ of the
-detected state, the finite-distance orbit-epoch relative speed, and the
-above-atmosphere orbit estimate. The latter includes the atmospheric
-back-extrapolation and should not be conflated with the detected-state value.
-At 0.01 au there is still a small residual Earth potential, so the
-orbit-epoch relative speed is not exactly the infinite-distance $V_g$.
+Yes, \texttt{vels} is the fitted ground-relative speed at $t_0$, and the
+geocentric speed corrected for Earth's rotation and gravity will be added as
+\texttt{vg} (km\,s$^{-1}$).
 
 \textbf{2. Which solar epoch is used?}
-The historical collector calls the radiant helper at the orbit epoch but stores
-\texttt{sun\_lon} at detection. The Geminid orbit lookback has median
-12.47 h and 16th--84th percentiles 11.97--13.30 h. The corresponding solar
-advance is 0.528$^\circ$ (0.507--0.563$^\circ$).
-For a fixed inertial radiant, changing the solar reference to detection changes
-$\lambda-\lambda_\odot$ by the negative of this advance.
-The orbit epoch is already present as \texttt{kepler\_t0} in all 81 available
-2016--2023 monthly catalogues: 1,403,407 entries have finite epochs. A compact
-HDF5 index now also provides the name \texttt{kep\_t0}, with detection time and
-event identity, preserving each catalogue's row order.
+Yes, \texttt{slon} uses the orbit-epoch solar reference, and we will add that
+epoch as \texttt{kep\_t0} (Unix UTC seconds) to the 2016--2023 catalogue.
 
 \begin{figure}[h!]
 \centering
