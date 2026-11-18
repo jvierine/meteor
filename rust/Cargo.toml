@@ -80,3 +80,8 @@ required-features = ["pipeline"]
 name = "maarsy_compare_measurements"
 path = "src/bin/maarsy_compare_measurements.rs"
 required-features = ["pipeline"]
+
+[[bin]]
+name = "maarsy_phasecal_windows"
+path = "src/bin/maarsy_phasecal_windows.rs"
+required-features = ["pipeline"]
