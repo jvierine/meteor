@@ -14,11 +14,13 @@ mod experiment {
     };
     const FREQ: f64 = 53.5e6;
     const FP2: f64 = 80.616384;
-    const MODELS: [&str; 4] = [
+    const MODELS: [&str; 6] = [
         "iri",
         "aurora_110_1e11",
         "aurora_110_1e12",
         "aurora_95_1e12",
+        "aurora_95_angles_only",
+        "aurora_95_group_phase_only",
     ];
     #[derive(Parser)]
     struct Args {
@@ -498,6 +500,8 @@ mod experiment {
                 (1e11, 110000.),
                 (1e12, 110000.),
                 (1e12, 95000.),
+                (1e12, 95000.),
+                (1e12, 95000.),
             ]) {
                 let profile = Profile {
                     dz: 500.,
@@ -513,12 +517,22 @@ mod experiment {
                     let pn = Vector3::from_column_slice(&next[4 * i..4 * i + 3]);
                     let ray0 = ray(p, &profile, 250.)?;
                     let ray1 = ray(pn, &profile, 250.)?;
+                    let apparent = if *model == "aurora_95_angles_only" {
+                        ray0.point.normalize() * p.norm()
+                    } else if *model == "aurora_95_group_phase_only" {
+                        p.normalize() * ray0.point.norm()
+                    } else {
+                        ray0.point
+                    };
                     for j in 0..3 {
-                        perturb[4 * i + j] = ray0.point[j] - p[j];
+                        perturb[4 * i + j] = apparent[j] - p[j];
                     }
                     // The phase optical path, not group delay, controls coherent Doppler.
                     perturb[4 * i + 3] = 4. * std::f64::consts::PI / config[1]
                         * (ray1.phase_excess - ray0.phase_excess);
+                    if *model == "aurora_95_angles_only" {
+                        perturb[4 * i + 3] = 0.;
+                    }
                     angles.push(ray0.angle_deg);
                     delays.push(ray0.group_excess);
                 }
@@ -670,6 +684,7 @@ mod experiment {
         io::text_attr(&out,"method","All paired events including December 12; exact original pulse masks and capped linear SNR weights. Native GCRS drag/gravity forward model, finite-target spherical scalar cold-plasma rays, group delay for range and phase optical path for Doppler. Jacobian starting estimate followed by bounded nonlinear seven-parameter weighted least-squares refinement of synthetic vacuum fits. Approximate inverse correction subtracts the simulated parameter bias; not a reanalysis of measured auroral conditions or a new catalogue.")?;
         io::text_attr(&out,"limits","Horizontally stratified stationary plasma; unmagnetized collisionless n^2=1-fp^2/f^2, fp^2=80.616384 Ne. Below-target ionosphere only. Frozen profile during each meteor; nearest hourly IRI profile. No horizontal gradients, small-scale scintillation, or Cas A calibration-ray corrections. Doppler perturbation evaluated at the native one-way-delayed positions; 0.3 ms timing approximation. Nonlinear checks stored per event.")?;
         io::text_attr(&out,"auroral_scenarios","IRI plus Gaussian layers sigma=8 km: peak 1e11 or 1e12 m^-3 at 110 km, or peak 1e12 at 95 km. Prescribed stress scenarios, not inferred observations.")?;
+        io::text_attr(&out,"component_diagnostics","aurora_95_angles_only changes only the arrival angle, retaining vacuum range and Doppler. aurora_95_group_phase_only changes only group range and phase Doppler, retaining the vacuum angle. These artificial component diagnostics separate effects and are not standalone physical ionospheres.")?;
         let reference_axes:Vec<_>=[3,4].iter().map(|axis|{let raw:Vec<_>=base.iter().map(|r|r[*axis]).collect();let c=quantile(&raw,0.5);json!({"raw":raw,"hourly":hourly(&hour,&raw.iter().map(|v|v-c).collect::<Vec<_>>())})}).collect();
         let spec = json!({"kind":"refraction_test","events":names.len(),"reference_axes":reference_axes,"models":models});
         io::text_attr(&out, "summary_json", &serde_json::to_string(&spec)?)?;
