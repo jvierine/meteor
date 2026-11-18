@@ -27,9 +27,12 @@ measurements and original accepted-event/fitted-pulse selections. Use
 the monthly/Geminid study sample. Old orbital/RCS products are removed from the
 new files because they need regeneration; original files remain untouched.
 
-The FFT kernel is parity-tested but the full raw-UD3 detection/cross-correlation
-CLI is not yet replaced. The native fitter can reanalyse existing measurements
-without redoing the raw-voltage matched filter.
+`processing.py` connects the native FFT bank and selected-bin cross-correlations
+into a bounded-memory range/Doppler measurement stage, preserving the reference
+code-parity, range and pulse-lag conventions. Decoded voltage I/O remains outside
+the module. The legacy raw-UD3 command-line driver is retained as a reference;
+the native fitter reanalyses existing measurements without unnecessarily redoing
+the raw-voltage matched filter.
 
 Run the read-only study with the base environment's Python on each MPI rank:
 
@@ -55,3 +58,13 @@ The legacy Python atmosphere call reverses latitude/longitude arguments.
 `--atmosphere-coordinates reference` reproduces that convention for parity tests;
 the new default `site` uses the actual MAARSY coordinates. The choice is recorded
 in HDF5. Both before/after variants use the same atmosphere convention.
+
+The 48-rank `run_phase_study.sh` first saves every calibration day's accepted
+events to `sidecars/*_cross_phases.h5`, then resumes calibration/fits, skipping
+complete daily fit products, and finally generates the HDF5 summary. Each
+sidecar contains raw (uncalibrated) complex cross-correlations and phases,
+per-baseline validity, per-pulse linear SNR and time, source row/pulse indices,
+the old imaging and trajectory masks, event offsets/IDs/epochs, geometry,
+reference phase coefficients, source paths and revision. Original correlation
+background and standard-deviation estimates are retained when available.
+Rust extracts the phases; Python serialises HDF5. No original event is modified.

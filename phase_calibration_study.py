@@ -19,7 +19,7 @@ import numpy as np
 from mpi4py import MPI
 from scipy.optimize import least_squares
 
-from rust.native import image, line_fit
+from rust.native import image, line_fit, cross_phases
 from rust.fitting import fit_pulses, write_fit
 
 C = 299792458.0
@@ -74,11 +74,12 @@ def read_events(folder, names, max_samples):
                 g = np.arange(min(len(z),len(snr_all)),dtype=int)
                 valid = np.all(np.isfinite(z[g]), axis=1) & np.isfinite(snr_all[g]) & (snr_all[g] > 0)
                 g = g[valid]
-                if len(g) < 5:
+                if len(g) < 1:
                     continue
                 peak = int(g[np.argmax(snr_all[g])])
                 xy = np.column_stack([h["x"][()], h["y"][()]])
                 phase = np.deg2rad(PHASE_DEG)
+                raw_z = z[g].copy()
                 z = z[g]*np.exp(1j*(phase[pairs[:, 1]]-phase[pairs[:, 0]]))
                 times=h["t_idx"][()][g]*IPP
                 fit_mask=np.isin(np.rint(times*1e9).astype(np.int64),np.rint(h["msis_timevec"][()]*1e9).astype(np.int64))
@@ -87,6 +88,10 @@ def read_events(folder, names, max_samples):
                 events.append(dict(name=name, t0=float(h["t0"][()]),
                     t=h["t_idx"][()][g]*IPP, r=h["r"][()][g], snr=snr_all[g], z=z,
                     original_gidx=np.isin(g,h["gidx"][()]),
+                    raw_z=raw_z,source_row_index=g,pulse_index=h["t_idx"][()][g],
+                    raw_background=h["zxc_bg"][()][g] if "zxc_bg" in h else np.full_like(raw_z,np.nan),
+                    raw_std=h["zxc_std"][()][g] if "zxc_std" in h else np.full(raw_z.shape,np.nan),
+                    source_path=str(f),source_mtime_ns=f.stat().st_mtime_ns,
                     fit_mask=fit_mask, doppler_phase=np.angle(h["zpp"][()][0,g]),
                     range_gate=float(range_vec[1]-range_vec[0]),minimum_range=float(range_vec[0]),
                     original_parameters=original_parameters,
@@ -155,12 +160,72 @@ def weighted_median(values, weights):
     return values[order[np.searchsorted(cumulative,cumulative[-1]/2)]]
 
 
+def write_sidecar(job,events,errors,args):
+    """All uncalibrated observables, before fitting or new coherence selection."""
+    mode,day,folder,names=job
+    destination=args.output/"sidecars"/f"{mode}_{day}_cross_phases.h5"
+    if destination.exists() and not args.overwrite:return
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    temporary=destination.with_suffix(f".rank{COMM.rank}.partial.h5")
+    with h5py.File(temporary,"w") as h:
+        h.attrs.update(schema="maarsy-calibration-observations-v1",date=day,purpose=mode,
+            source_catalogue=str(Path(folder)/"kep_collect.h5"),catalogue_entries=len(names),
+            accepted_event_rule="kep_collect membership AND do_orbit=True",
+            pulse_rule="every finite-cross-correlation pulse with positive stored linear SNR; no old imaging coherence cut or pulse subsampling",
+            phase_convention="angle(z_a*conj(z_b)); raw, no receiver phase correction applied",
+            calibration_application="corrected_phase=raw_phase+phase_b-phase_a",
+            processing_backend="Rust phase extraction; mpi4py scheduling and h5py serialization",
+            mpi_size=COMM.size,mpi_rank=COMM.rank,frequency_hz=53.5e6,ipp_s=IPP,
+            source_commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+        string=h5py.string_dtype("utf-8")
+        h.create_dataset("read_errors",data=errors,dtype=string)
+        h.create_dataset("event_name",data=[e["name"] for e in events],dtype=string)
+        h.create_dataset("source_event_path",data=[e["source_path"] for e in events],dtype=string)
+        h["source_mtime_ns"]=np.array([e["source_mtime_ns"] for e in events],dtype=np.int64)
+        h["event_epoch_unix_s"]=np.array([e["t0"] for e in events],dtype=np.float64)
+        h["event_train"]=np.array([e["train"] for e in events],dtype=bool)
+        offsets=np.r_[0,np.cumsum([len(e["t"]) for e in events])]
+        h["event_pulse_offset"]=offsets
+        h["event_accepted"]=np.ones(len(events),dtype=bool)
+        h["reference_receiver_phase_rad"]=np.deg2rad(PHASE_DEG)
+        if events:
+            if any(not np.array_equal(e["pairs"],events[0]["pairs"]) or not np.allclose(e["xy"],events[0]["xy"]) for e in events):
+                raise ValueError("cannot flatten changing antenna geometry into one sidecar")
+            h["pairs"]=events[0]["pairs"]
+            h["antenna_xy_m"]=events[0]["xy"]
+            raw=np.concatenate([e["raw_z"] for e in events])
+            phase,valid=cross_phases(raw)
+            data=dict(raw_cross_correlation=raw.astype(np.complex64),cross_phase_rad=phase.astype(np.float32),
+                baseline_valid=valid,event_index=np.repeat(np.arange(len(events)),np.diff(offsets)),
+                relative_time_s=np.concatenate([e["t"] for e in events]),
+                pulse_index=np.concatenate([e["pulse_index"] for e in events]),
+                source_row_index=np.concatenate([e["source_row_index"] for e in events]),
+                snr_linear=np.concatenate([e["snr"] for e in events]),
+                range_m=np.concatenate([e["r"] for e in events]),
+                old_imaging_retained=np.concatenate([e["original_gidx"] for e in events]),
+                original_trajectory_retained=np.concatenate([e["fit_mask"] for e in events]),
+                raw_cross_correlation_background=np.concatenate([e["raw_background"] for e in events]),
+                raw_cross_correlation_std=np.concatenate([e["raw_std"] for e in events]),
+                doppler_phase_rad=np.concatenate([e["doppler_phase"] for e in events]))
+            for name,value in data.items():
+                h.create_dataset(name,data=value,compression="gzip",shuffle=True)
+            h["cross_phase_rad"].attrs["units"]="rad"
+            h["snr_linear"].attrs["meaning"]="stored per-pulse matched-filter SNR in linear units; not dB, no event normalisation"
+            h["relative_time_s"].attrs["epoch"]="event_epoch_unix_s[event_index]"
+            h.attrs["accepted_events"]=len(events)
+            h.attrs["valid_pulses"]=len(raw)
+    temporary.replace(destination)
+    print(json.dumps(dict(stage="sidecar",rank=COMM.rank,day=day,mode=mode,events=len(events),
+        pulses=sum(len(e["t"]) for e in events),file=str(destination))),flush=True)
+
+
 def run_day(job, args):
     mode, day, folder, names = job
     output = args.output/f"{mode}_{day}.h5"
     if output.exists() and not args.overwrite:
         return
     events, errors = read_events(folder,names,0)
+    write_sidecar(job,events,errors,args)
     if len(events) < 30:
         raise ValueError(f"{day}: only {len(events)} usable accepted events")
     if any(not np.array_equal(e["pairs"],events[0]["pairs"]) or not np.allclose(e["xy"],events[0]["xy"]) for e in events):
@@ -234,6 +299,7 @@ def main():
     parser.add_argument("--max-starts",type=int,default=9)
     parser.add_argument("--atmosphere-coordinates",choices=["site","reference"],default="site")
     parser.add_argument("--overwrite",action="store_true")
+    parser.add_argument("--sidecars-only",action="store_true")
     args = parser.parse_args()
     with h5py.File(args.height_model,"r") as h:
         args.height_coeff = h["xhat"][()]
@@ -249,7 +315,17 @@ def main():
     failed = 0
     for job in jobs[COMM.rank::COMM.size]:
         try:
-            run_day(job,args)
+            if args.sidecars_only:
+                events,errors=read_events(job[2],job[3],0)
+                write_sidecar(job,events,errors,args)
+            else:
+                # Also create sidecars for days whose fit product already exists.
+                output=args.output/f"{job[0]}_{job[1]}.h5"
+                sidecar=args.output/"sidecars"/f"{job[0]}_{job[1]}_cross_phases.h5"
+                if output.exists() and not sidecar.exists():
+                    events,errors=read_events(job[2],job[3],0)
+                    write_sidecar(job,events,errors,args)
+                run_day(job,args)
         except Exception:
             failed += 1
             message = traceback.format_exc()

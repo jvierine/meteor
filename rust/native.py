@@ -13,6 +13,17 @@ _LIB.maarsy_line_fit.argtypes = [_P, _P, _P, ct.c_size_t, _P]
 _LIB.maarsy_drag_forward.argtypes = [_P, _P, ct.c_size_t, _P, _P, _P, ct.c_size_t, _P, _P]
 _LIB.maarsy_drag_fit.argtypes = [_P, _P, _P, _P, ct.c_size_t, _P, _P, _P, ct.c_size_t, _P,
                                 _P, ct.c_size_t, ct.c_uint32, _P, _P, _P, _P]
+_LIB.maarsy_correlations.argtypes = [_P,ct.c_size_t,ct.c_size_t,ct.c_size_t,_P,ct.c_size_t,ct.c_size_t,
+                                    _P,_P,ct.c_size_t,ct.c_size_t,_P,ct.c_size_t,_P,_P]
+_LIB.maarsy_cross_phases.argtypes = [_P,ct.c_size_t,_P,_P]
+
+
+def cross_phases(raw_correlations):
+    z=np.ascontiguousarray(raw_correlations,dtype=np.complex128)
+    phase=np.empty(z.shape,dtype=np.float64);valid=np.empty(z.shape,dtype=np.uint8)
+    code=_LIB.maarsy_cross_phases(z.ctypes.data,z.size,phase.ctypes.data,valid.ctypes.data)
+    if code:raise ValueError(f"native phase extraction error {code}")
+    return phase,valid.astype(bool)
 
 
 def image(z, baseline, radius=0.105, grid=31):
@@ -56,6 +67,23 @@ def line_fit(t, xyz, weights):
     if code:
         raise ValueError(f"native trajectory error {code}")
     return out
+
+
+def correlations(z,codes,ranges,dopplers,pairs,nfft,incoh=4):
+    z=np.ascontiguousarray(z,dtype=np.complex128)
+    codes=np.ascontiguousarray(codes,dtype=np.complex128)
+    ranges=np.ascontiguousarray(ranges,dtype=np.uintp)
+    dopplers=np.ascontiguousarray(dopplers,dtype=np.uintp)
+    pairs=np.ascontiguousarray(pairs,dtype=np.uintp)
+    if z.ndim!=3 or codes.ndim!=2 or codes.shape[0]!=2 or pairs.ndim!=2 or pairs.shape[1]!=2 or ranges.ndim!=1 or ranges.shape!=dopplers.shape:
+        raise ValueError("invalid correlation arrays")
+    if nfft<codes.shape[1] or len(ranges)+incoh>len(z)+1 or incoh<1:
+        raise ValueError("invalid correlation extents")
+    xc=np.empty((len(ranges),len(pairs)),dtype=complex);pp=np.empty(len(z),dtype=complex)
+    code=_LIB.maarsy_correlations(z.ctypes.data,*z.shape,codes.ctypes.data,codes.shape[1],nfft,
+        ranges.ctypes.data,dopplers.ctypes.data,len(ranges),incoh,pairs.ctypes.data,len(pairs),xc.ctypes.data,pp.ctypes.data)
+    if code:raise ValueError(f"native correlation error {code}")
+    return xc,pp
 
 
 class DragFitter:

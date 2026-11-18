@@ -4,6 +4,18 @@ use rustfft::FftPlanner;
 use std::slice;
 mod trajectory;
 
+/// Preserve uncalibrated baseline phases and per-baseline validity for sidecars.
+#[no_mangle]
+pub unsafe extern "C" fn maarsy_cross_phases(z:*const C,n:usize,phase:*mut f64,valid:*mut u8)->i32 {
+    let z=slice::from_raw_parts(z,n);let phase=slice::from_raw_parts_mut(phase,n);
+    let valid=slice::from_raw_parts_mut(valid,n);
+    for i in 0..n {
+        let good=z[i].re.is_finite() && z[i].im.is_finite() && z[i].norm_sqr()>0.;
+        valid[i]=u8::from(good);phase[i]=if good{z[i].arg()}else{f64::NAN};
+    }
+    0
+}
+
 /// Forward, unnormalised FFT matched-filter bank. Missing end samples are zero.
 /// voltage shape [pulse,range,channel]; code shape [2,code_len].
 #[no_mangle]
@@ -64,13 +76,35 @@ pub unsafe extern "C" fn maarsy_image(
             let val = (0..nb).map(|k|meas[k]*steering[i*nb+k]).sum::<C>().norm_sqr();
             if val > best { best=val; lm=*c; }
         }
-        let mut delta=step;
-        for _ in 0..7 {
-            delta/=3.; let center=lm;
-            for j in -3..=3 { for i in -3..=3 {
-                let l=center.0+i as f64*delta; let m=center.1+j as f64*delta;
-                let val=score(l,m); if val>best {best=val;lm=(l,m);}
-            } }
+        // Exact beamformer gradient/Hessian avoids hundreds of trigonometric
+        // fine-grid evaluations per pulse while retaining the coarse alias search.
+        for _ in 0..10 {
+            let mut s=C::new(0.,0.);let mut ds=[C::new(0.,0.);2];
+            let mut dd=[C::new(0.,0.);3];
+            for k in 0..nb {
+                let q=meas[k]*C::from_polar(1.,-b[2*k]*lm.0-b[2*k+1]*lm.1);
+                let x=b[2*k];let y=b[2*k+1];s+=q;
+                ds[0]+=q*C::new(0.,-x);ds[1]+=q*C::new(0.,-y);
+                dd[0]-=q*x*x;dd[1]-=q*x*y;dd[2]-=q*y*y;
+            }
+            let g=[2.*(s.conj()*ds[0]).re,2.*(s.conj()*ds[1]).re];
+            let h=[2.*(ds[0].norm_sqr()+(s.conj()*dd[0]).re),
+                   2.*((ds[0].conj()*ds[1]).re+(s.conj()*dd[1]).re),
+                   2.*(ds[1].norm_sqr()+(s.conj()*dd[2]).re)];
+            let determinant=h[0]*h[2]-h[1]*h[1];
+            if determinant<=0. || h[0]>=0. {break;}
+            let mut dl=(-h[2]*g[0]+h[1]*g[1])/determinant;
+            let mut dm=(h[1]*g[0]-h[0]*g[1])/determinant;
+            let length=dl.hypot(dm);
+            if length<1e-12 {break;}
+            if length>step {dl*=step/length;dm*=step/length;}
+            let mut improved=false;
+            for _ in 0..12 {
+                let candidate=(lm.0+dl,lm.1+dm);let val=score(candidate.0,candidate.1);
+                if val>best {best=val;lm=candidate;improved=true;break;}
+                dl*=0.5;dm*=0.5;
+            }
+            if !improved {break;}
         }
         out[3*row]=lm.0;out[3*row+1]=lm.1;out[3*row+2]=best.sqrt()/valid as f64;
     }
@@ -95,6 +129,37 @@ pub unsafe extern "C" fn maarsy_line_fit(
         let mp=(0..n).map(|i|w[i]*p[3*i+j]).sum::<f64>()/sw;
         let slope=(0..n).map(|i|w[i]*(t[i]-mt)*(p[3*i+j]-mp)).sum::<f64>()/st;
         out[j]=mp-slope*mt;out[j+3]=slope;
+    }
+    0
+}
+
+/// Selected-bin interferometer and pulse-to-pulse correlations. Range/Doppler
+/// choices follow the reference, including its lagged range-gate convention.
+#[no_mangle]
+pub unsafe extern "C" fn maarsy_correlations(
+    z:*const C,np:usize,nr:usize,nc:usize,codes:*const C,nt:usize,nf:usize,
+    ranges:*const usize,dopplers:*const usize,n:usize,incoh:usize,
+    pairs:*const usize,nb:usize,xc:*mut C,pp:*mut C,
+)->i32 {
+    if nt==0 || nf<nt || incoh==0 || n+incoh>np+1 || nb==0{return -1;}
+    let z=slice::from_raw_parts(z,np*nr*nc);let codes=slice::from_raw_parts(codes,2*nt);
+    let ranges=slice::from_raw_parts(ranges,n);let dopplers=slice::from_raw_parts(dopplers,n);
+    let pairs=slice::from_raw_parts(pairs,2*nb);let xc=slice::from_raw_parts_mut(xc,n*nb);
+    let pp=slice::from_raw_parts_mut(pp,np);pp.fill(C::new(0.,0.));
+    if ranges.iter().any(|r|*r>=nr) || dopplers.iter().any(|d|*d>=nf) || pairs.iter().any(|c|*c>=nc){return -2;}
+    let sample=|p:usize,r:usize,ch:usize,fd:usize|->C {
+        (0..nt.min(nr-r)).map(|j|z[(p*nr+r+j)*nc+ch]*codes[(p%2)*nt+j].conj()
+            *C::from_polar(1.,-std::f64::consts::TAU*fd as f64*j as f64/nf as f64)).sum()
+    };
+    for i in 0..n {
+        for b in 0..nb {
+            xc[i*nb+b]=(0..incoh).map(|lag|sample(i+lag,ranges[i],pairs[2*b],dopplers[i])
+                *sample(i+lag,ranges[i],pairs[2*b+1],dopplers[i]).conj()).sum();
+        }
+        if i+incoh+2<n {
+            pp[i]=(0..incoh).map(|lag|sample(i+lag,ranges[i+lag],0,dopplers[i])
+                *sample(i+lag+1,ranges[i+lag],0,dopplers[i]).conj()).sum();
+        }
     }
     0
 }
