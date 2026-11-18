@@ -13,6 +13,7 @@ pub struct Solution {
     pub history: Vec<f64>,
     pub costs: [f64; 2],
     pub mask:Vec<bool>,
+    pub initial_mask:Vec<bool>,
     pub initial_center:[f64;2],
     pub robust_weights:Vec<f64>,
 }
@@ -36,6 +37,13 @@ pub fn measurement_weights(events:&[Event],mask:&[bool])->Vec<f64>{
     for e in events{let selected=&mask[offset..offset+e.time.len()];let total=e.snr.iter().zip(selected).filter(|(_,m)|**m).map(|(w,_)|w).sum::<f64>();
         result.extend(e.snr.iter().zip(selected).map(|(w,m)|if *m&&total>0.{*w/total}else{0.}));offset+=e.time.len();
     }result
+}
+fn retain_central(mask: &mut [bool], positions: &[f64]) -> usize {
+    let mut removed = 0;
+    for (keep, p) in mask.iter_mut().zip(positions.chunks_exact(3)) {
+        if *keep && (!p[0].is_finite() || !p[1].is_finite() || p[0].hypot(p[1]) >= 4_f64.to_radians().sin()) { *keep = false; removed += 1; }
+    }
+    removed
 }
 fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16],mask:&[bool]) -> Result<[f64; 16]> {
     let first = &events[0];
@@ -165,16 +173,19 @@ pub fn calibrate(
     let initial_center=calibration::template_peak(before,&weights,beam)?;
     let pattern=calibration::BeamPattern::load(beam)?;let component=pattern.main_lobe_component(-6.);
     let threshold=pattern.sample(0.,0.)*10_f64.powf(-0.6);
-    let mask:Vec<_>=before.chunks_exact(3).map(|p|{let l=p[0]-initial_center[0];let m=p[1]-initial_center[1];p[0].hypot(p[1])<4_f64.to_radians().sin()&&pattern.in_component(l,m,&component)&&pattern.sample(l,m)>=threshold}).collect();
+    let mut mask:Vec<_>=before.chunks_exact(3).map(|p|{let l=p[0]-initial_center[0];let m=p[1]-initial_center[1];p[0].hypot(p[1])<4_f64.to_radians().sin()&&pattern.in_component(l,m,&component)&&pattern.sample(l,m)>=threshold}).collect();
     ensure!(mask.iter().filter(|v|**v).count()>=100,"fewer than 100 pulses in the connected -6 dB main-lobe core");
-    let weights:Vec<_>=weights.iter().zip(&mask).map(|(w,m)|if *m{*w}else{0.}).collect();
+    let initial_mask = mask.clone();
     let mut positions = before.to_vec();
     let mut phase = [0.; 16];
     let mut history = Vec::new();
-    let initial_cost = cost_masked(events, before, &phase,&mask);
     for _ in 0..iterations {
         phase = offsets(events, &positions, &phase,&mask)?;
         positions = alias::image_with_extent(events, &phase, extent)?.0;
+        let removed = retain_central(&mut mask, &positions);
+        if removed > 0 { eprintln!("excluded {removed} calibration pulses that moved to outer aliases"); }
+        ensure!(mask.iter().filter(|v| **v).count() >= 100, "too few stable main-lobe pulses");
+        let weights: Vec<_> = mask.iter().map(|keep| f64::from(*keep)).collect();
         // Coherence cannot identify a common phase plane. Resolve that gauge
         // with the zenith beam, in addition to fitting every channel offset.
         let center = calibration::template_peak(&positions, &weights, beam)?;
@@ -184,23 +195,32 @@ pub fn calibrate(
                 K * ((xy[ch][0] - xy[3][0]) * center[0] + (xy[ch][1] - xy[3][1]) * center[1]);
         }
         positions = alias::image_with_extent(events, &phase, extent)?.0;
+        retain_central(&mut mask, &positions);
         history.extend(phase);
         history.push(cost_masked(events, &positions, &phase,&mask));
     }
+    ensure!(mask.iter().filter(|v| **v).count() >= 100, "too few stable main-lobe pulses");
     let final_cost = cost_masked(events, &positions, &phase,&mask);
+    let initial_cost = cost_masked(events, before, &[0.;16], &mask);
     let robust_weights=phase_weights(events,&positions,&phase,&mask);
     Ok(Solution {
         phase,
         after: positions,
         history,
         costs: [initial_cost, final_cost],
-        mask,initial_center,robust_weights,
+        mask,initial_mask,initial_center,robust_weights,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn moved_aliases_are_excluded_without_reentering_the_core() {
+        let mut mask = vec![true, true, false];
+        assert_eq!(retain_central(&mut mask, &[0.,0.,1., 0.17,0.,1., 0.,0.,1.]), 1);
+        retain_central(&mut mask, &[0.;9]);
+        assert_eq!(mask, [true,false,false]);
+    }
     #[test]fn perfect_coherence_does_not_accept_wrong_steering(){
         assert!(!acceptable([1_f64.to_radians().sin(),0.],[0.999,1.],Some([0.01,0.001])));
         assert!(acceptable([0.0001,-0.0001],[0.999,0.9995],Some([0.01,0.001])));

@@ -91,7 +91,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let mut phase = [0.; 16];
     let mut phase_history = Vec::new();
     let mut costs = None;
-    let mut calibration_mask=vec![true;np];let mut selection_center=center;let mut robust_weights=None;
+    let mut calibration_mask=vec![true;np];let mut selection_center=center;let mut robust_weights=None;let mut initial_core=None;
     let xy = &events[0].xy;
     if !args.fit_channel_phases {
         for (channels, reference) in [((1..8).collect::<Vec<_>>(), 3), (vec![9, 10, 15], 9)] {
@@ -114,6 +114,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         phase_history = solution.history;
         costs = Some(solution.costs);
         calibration_mask=solution.mask;selection_center=solution.initial_center;robust_weights=Some(solution.robust_weights);
+        initial_core = Some(solution.initial_mask);
         (solution.after, anchors.clone())
     } else {
         alias::image_with_extent(&events, &phase, args.extent_deg)?
@@ -162,7 +163,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         &h,
         "calibration",
         if args.fit_channel_phases {
-            "nine receiver phase offsets, sole reference C; frozen connected -6 dB main-lobe mask and 4 degree guard; equal total phase-fit weight per meteor, SNR relative within meteor; MAD-scaled Huber residual weights; pulse-count-based robust zenith constraint; edge points excluded"
+            "nine receiver phase offsets, sole reference C; initial connected -6 dB main-lobe mask, permanently exclude pulses moving beyond 4 degree guard; same final mask for before/after comparison; equal total phase-fit weight per meteor, SNR relative within meteor; MAD-scaled Huber residual weights; pulse-count-based robust zenith constraint; edge points excluded"
         } else {
             "pointing-gradient only"
         },
@@ -170,6 +171,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     if args.fit_channel_phases {
         io::scalar(&h, "phase_reference_channel", &3_i32)?;
         io::data(&h,"calibration_main_lobe_mask",&calibration_mask,&[np])?;
+        if let Some(mask) = initial_core { io::data(&h, "initial_main_lobe_mask", &mask, &[np])?; }
         io::scalar(&h,"main_lobe_gain_cutoff_db",&-6_f64)?;
         io::scalar(&h,"calibration_accepted",&acceptable)?;
         io::scalar(&h,"steering_ok",&steering_ok)?;
