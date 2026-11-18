@@ -3,7 +3,7 @@
 mod pipeline {
     use anyhow::{ensure, Result};
     use clap::Parser;
-    use maarsy_native::study::io;
+    use maarsy_native::study::{io,radiant::geminid_with_limits};
     use nalgebra::{DMatrix, DVector};
     use rand::{Rng, SeedableRng, rngs::StdRng};
     use serde_json::json;
@@ -15,6 +15,9 @@ mod pipeline {
         #[arg(long)] output: PathBuf,
         /// Exclude calibration dates without changing shower membership or pulse masks.
         #[arg(long)] minimum_epoch_utc: Option<f64>,
+        #[arg(long,default_value_t=5.)] radiant_radius_deg:f64,
+        #[arg(long,default_value_t=30000.)] geocentric_speed_min:f64,
+        #[arg(long,default_value_t=40000.)] geocentric_speed_max:f64,
     }
     fn quantile(v: &[f64], q: f64) -> f64 {
         let mut sorted = v.to_vec(); sorted.sort_by(f64::total_cmp);
@@ -45,6 +48,8 @@ mod pipeline {
             let epoch=h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?;
             if args.minimum_epoch_utc.is_some_and(|t| epoch<t) { continue; }
             if !h.dataset("geminid_member")?.read_scalar::<bool>()? { continue; }
+            let reference: [f64;6] = h.dataset("reference_radiant")?.read_raw::<f64>()?.try_into().map_err(|_|anyhow::anyhow!("reference radiant dimensions"))?;
+            if !geminid_with_limits(&reference,args.radiant_radius_deg,args.geocentric_speed_min,args.geocentric_speed_max){continue;}
             members += 1;
             let row = (|| -> Result<Vec<[f64;6]>> {
                 let mut row=Vec::new();
@@ -68,6 +73,8 @@ mod pipeline {
         io::text_data(&output,"event_name",&names)?;
         io::text_data(&output,"excluded_events",&excluded)?;
         io::scalar(&output,"reference_selected_geminids",&(members as u64))?;
+        io::scalar(&output,"radiant_selection_radius_deg",&args.radiant_radius_deg)?;
+        io::data(&output,"geocentric_speed_selection_mps",&[args.geocentric_speed_min,args.geocentric_speed_max],&[2])?;
         io::data(&output,"epoch_utc_unix",&epochs,&[n])?;
         let hour: Vec<_> = epochs.iter().map(|t| (t/3600.+16.04139069818655/15.).rem_euclid(24.)).collect();
         io::data(&output,"local_mean_solar_hour",&hour,&[n])?;
@@ -80,6 +87,8 @@ mod pipeline {
         println!("ENU-to-GCRS radiant change: median {:.4}, maximum {:.4} arcmin",quantile(&frame_offsets,0.5),quantile(&frame_offsets,1.));
         io::text_attr(&output,"uncertainty","hourly 95 percent event-resampling intervals; excludes systematic antenna calibration and trajectory model uncertainty")?;
         io::text_attr(&output,"comparison","same reference-selected meteors converged in all three cases; same original pulse masks; geocentric incoming asymptotes, solar longitude at detection")?;
+        let longitude_center=quantile(&all[0].iter().map(|r|r[3]).collect::<Vec<_>>(),0.5);
+        io::text_attr(&output,"longitude_representation","canonical angles in radiant dataset; regression and plotted angles unwrapped around the reference-case median")?;
         let mut series = Vec::new();
         for (i,case) in CASES.iter().enumerate() {
             let group = output.create_group(case)?;
@@ -88,7 +97,7 @@ mod pipeline {
             let design = DMatrix::from_fn(n,4,|r,c| match c {0=>1.,1=>solar[r]-center,2=>(std::f64::consts::TAU*hour[r]/24.).cos(),_=>(std::f64::consts::TAU*hour[r]/24.).sin()});
             let mut axes=Vec::new();
             for axis in [3,4] {
-                let y = DVector::from_iterator(n,all[i].iter().map(|r|r[axis]));
+                let y = DVector::from_iterator(n,all[i].iter().map(|r|if axis==3 {longitude_center+(r[axis]-longitude_center+180.).rem_euclid(360.)-180.}else{r[axis]}));
                 let q=robust(&design,&y)?;
                 let residual: Vec<_> = (0..n).map(|r|y[r]-q[0]-q[1]*(solar[r]-center)).collect();
                 let ag=group.create_group(if axis==3{"longitude"}else{"latitude"})?;
@@ -115,7 +124,7 @@ mod pipeline {
                 let ci=[quantile(&amplitudes,0.025),quantile(&amplitudes,0.975)];
                 io::data(&ag,"daily_peak_to_peak_bootstrap_deg",&amplitudes,&[amplitudes.len()])?;
                 io::data(&ag,"daily_peak_to_peak_ci95_deg",&ci,&[2])?;
-                axes.push(json!({"raw":all[i].iter().map(|r|r[axis]).collect::<Vec<_>>(),"hourly":bins,"daily_peak_to_peak_deg":amplitude,"daily_peak_to_peak_ci95_deg":ci,"solar_slope":q[1]}));
+                axes.push(json!({"raw":y.as_slice(),"hourly":bins,"daily_peak_to_peak_deg":amplitude,"daily_peak_to_peak_ci95_deg":ci,"solar_slope":q[1]}));
             }
             println!("{case}: {n} paired meteors; daily peak-to-peak longitude {:.4}, latitude {:.4} deg",axes[0]["daily_peak_to_peak_deg"].as_f64().unwrap(),axes[1]["daily_peak_to_peak_deg"].as_f64().unwrap());
             series.push(json!({"case":case,"axes":axes}));
