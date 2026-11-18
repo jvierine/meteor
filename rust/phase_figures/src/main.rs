@@ -1,12 +1,88 @@
 //! Publication-sized figures for the phase calibration memo. No rendered provenance.
-use anyhow::Result;
+use anyhow::{ensure, Result};
 use rustplotlib::*;
 use serde_json::Value;
 use std::{fs,path::Path};
 
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
+
+struct FullArrayBeam {
+    grid: Vec<f64>,
+    gain: Vec<f64>,
+}
+impl FullArrayBeam {
+    fn load(path: &Path) -> Result<Self> {
+        let mut grid = Vec::new();
+        let mut gain = Vec::new();
+        for line in fs::read_to_string(path)?.lines() {
+            let words: Vec<_> = line.split_whitespace().collect();
+            if words.first() == Some(&"Dcosx/Dcosy") {
+                grid = words[1..].iter().map(|v| v.parse()).collect::<Result<_, _>>()?;
+            } else if !grid.is_empty() && words.len() == grid.len() + 1 {
+                for v in &words[1..] {
+                    let g: f64 = v.parse()?;
+                    gain.push(if g < 1e-3 { 1e-4 } else { g });
+                }
+            }
+        }
+        ensure!(grid.len() > 2 && gain.len() == grid.len() * grid.len(), "beam grid dimensions");
+        Ok(Self { grid, gain })
+    }
+    fn sample(&self, east: f64, north: f64) -> f64 {
+        let n = self.grid.len();
+        let step = self.grid[1] - self.grid[0];
+        let e = (east - self.grid[0]) / step;
+        let r = (north - self.grid[0]) / step;
+        let i = e.floor() as isize;
+        let j = r.floor() as isize;
+        if i < 0 || j < 0 || i as usize + 1 >= n || j as usize + 1 >= n {
+            return 1e-4;
+        }
+        let de = e - i as f64;
+        let dn = r - j as f64;
+        // Match maarsy_config.get_beam_pattern_func_full(): RGI points
+        // are (east, north), indexing the first and second table axes.
+        let k = i as usize * n + j as usize;
+        (1. - de) * ((1. - dn) * self.gain[k] + dn * self.gain[k + 1])
+            + de * ((1. - dn) * self.gain[k + n] + dn * self.gain[k + n + 1])
+    }
+    fn contour(&self, limit: f64, scale: usize) -> Result<Contour> {
+        let n = (2. * limit / 0.05).ceil() as usize + 1;
+        let angle: Vec<_> = (0..n).map(|i| -limit + 2. * limit * i as f64 / (n - 1) as f64).collect();
+        let reference = self.sample(0., 0.);
+        let gain = angle.iter().flat_map(|north| angle.iter().map(move |east| {
+            10. * (self.sample(east.to_radians().sin(), north.to_radians().sin()) / reference).log10()
+        })).collect();
+        let mut contours = Contour::new(angle.clone(), angle, gain, vec![-20., -10., -3.], scale, false)?;
+        contours.width_pt = 0.65;
+        Ok(contours)
+    }
+}
+
+#[cfg(test)]
+mod beam_tests {
+    use super::*;
+    #[test]
+    fn interpolation_matches_configuration_axis_order() {
+        let beam = FullArrayBeam { grid: vec![-1., 0., 1.], gain: (1..=9).map(f64::from).collect() };
+        assert_eq!(beam.sample(-0.5, 0.5), 4.);
+        assert_eq!(beam.sample(0.5, -0.5), 6.);
+    }
+    #[test]
+    fn full_array_has_main_lobe_and_sidelobe_contours() {
+        let beam = FullArrayBeam::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cal/maarsy_antenna_00.txt")).unwrap();
+        let contours = beam.contour(10., 0).unwrap();
+        for level in [-20., -10., -3.] {
+            assert!(!contours.segments(level).is_empty(), "missing {level} dB contour");
+        }
+        let center = contours.values[200 * 401 + 200];
+        assert!(center.abs() < 1e-10);
+    }
+}
 fn pointing(input:&Value,dest:&Path)->Result<()>{
     fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,175.)?;
+    let beam = FullArrayBeam::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cal/maarsy_antenna_00.txt"))?;
+    let black = f.scale(Scale::new([-20., -3.], Normalization::Linear, ColorMap::new(vec![[0.; 3], [0.; 3]])?)?);
     let summed=input["histogram_quantity"].as_str()==Some("summed_linear_snr");
     let counted=input["histogram_quantity"].as_str()==Some("pulse_count");
     let (bounds,ticks,bar_label)=if summed||counted{
@@ -20,7 +96,7 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
         let x=19.+85.*i as f64;let mut axes=Axes::new([-limit,limit],[-limit,limit],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=ticks.clone();axes.yticks=ticks;
         let mut panel=Panel::new(Rect::new(x,28.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
         panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));
-        if let Some(outline)=input[format!("main_lobe_outline_{key}")].as_array(){let points=outline.iter().map(|p|[p[0].as_f64().unwrap(),p[1].as_f64().unwrap()]).collect();let mut line=Line::new(points,"#222222");line.width_pt=0.7;line.dash=Some("3 2".into());panel.push(Layer::Line(line));}
+        panel.push(Layer::Contour(beam.contour(limit, black)?));
         let mut cross=Line::new(vec![[-0.5,0.],[0.5,0.],[f64::NAN;2],[0.,-0.5],[0.,0.5]],"#333333");cross.width_pt=0.7;panel.push(Layer::Line(cross));f.panels.push(panel);
         let day=input["day"].as_str().unwrap();let period=input["period_label"].as_str().map(str::to_owned).unwrap_or_else(||format!("{}-{}-{}",&day[..4],&day[4..6],&day[6..]));let title=if i==0{format!(r"$\text{{{period}}}\quad\text{{Original}}$")}else if input["calibration_accepted"].as_bool()==Some(false){r"$\text{Candidate (not accepted)}$".to_string()}else{r"$\text{Recalibrated}$".to_string()};f.labels.push(Label::new(title,x+30.5,4.));
         if let Some(c)=input["main_lobe_coherence_unweighted"][i].as_f64(){f.labels.push(Label::new(format!(r"$\overline{{C}}_{{\mathrm{{core}}}}={c:.6}$"),x+30.5,18.));}
