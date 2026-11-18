@@ -18,4 +18,7 @@ mpi="${MPIEXEC:-/home/julia/anaconda3/bin/mpiexec}"
     --root "$out/raw" --days "$@" --fit-channel-phases \
     --extent-deg 10 --iterations 3 --output "$out/calibration" \
     > "$out/fit.log" 2>&1
+key="$(IFS=_; echo "$*")"
+"$repo/rust/target/release/maarsy_publish_calibration" \
+    --input "$out/calibration/$key/positions.h5" --root "$root"
 printf 'Completed four-date calibration: %s\n' "$*"
