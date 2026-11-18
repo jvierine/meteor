@@ -1,5 +1,37 @@
 # December 2022 Geminid review
 
+## Latest memo update, November 18 evening
+
+The displayed range is now December 5--16: 1,263 broad paired events and
+655 strict independent-date events (excluding calibration date December 12).
+New results are in `dec05_16_full`, `dec05_16_independent`,
+`audit/catalogue_dec05_16.h5`, and `wmpl_bundle_dec05_16.h5` (170,100 pulses).
+The same-state WMPL check covers all 1,263 events; median Vg difference is
+0.05145 m/s and radiant separation 0.3042 arcsec. This is not a fresh
+independent WMPL trajectory fit or a full archived REBOUND-element comparison.
+
+At the user's request the memo no longer uses the harmonic/trend fit or its
+amplitudes. Figure summaries use direct hourly medians, centered by the overall
+median only, with event-bootstrap intervals. Earlier harmonic products below
+are retained as superseded experiments, not the current displayed result.
+The orbit-lookback/solar-reference panel and the unverified public-catalogue
+units-error discussion have been removed from the memo.
+
+`speed_direct_dec05_16/speed_hypothesis.h5` retains the 655 paired fixed-speed
+counterfactuals. Both fitted directions and positions stay fixed, with no
+refit/reselection. Common pooled maximum ground speed is 42.3542 km/s and p95
+is 37.2639 km/s. Recalibrated direct hourly-median spans (longitude, latitude)
+are (1.8438,1.0638) deg at measured speeds, (2.1953,0.8745) at the maximum,
+and (1.9516,1.0574) at p95. There is no removal of the daily pattern; the small
+latitude improvement depends on the chosen fixed speed. HDF5 retains exact
+event radiants, epochs, bin medians and uncertainties; Rustplotlib renders
+`geminid_fixed_speed.pdf`. The measured-speed recalculation matches the
+existing paired radiant datasets within 1e-8 in their stored units.
+
+The public comparison text describes MAARSY's REBOUND numerical propagation
+and WMPL's analytic corrections, without implementation-language discussion.
+One updated Zenodo catalogue file is planned; no Zenodo changes have been made.
+
 Development is on `main`; the phase-calibration branch was fast-forwarded into
 main and pushed. Preserve the unrelated local Python edits and the offloaded
 `data` symlink; do not stage the apparent data-file deletions.

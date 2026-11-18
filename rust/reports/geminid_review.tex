@@ -21,13 +21,14 @@
 \makeuitmemo
 
 \textbf{Abstract.} This memo clarifies the MAARSY catalogue parameters, compares WMPL orbit
-calculations with the orbital elements obtained using our numerical orbit
+calculations with the orbital elements obtained using our REBOUND numerical orbit
 propagator, and investigates the diurnal variation of Geminid radiants.
 We confirm that \texttt{vels} is ground-relative speed and that \texttt{slon}
 is referenced to the solar longitude at the orbit epoch, typically about
 12 hours before detection.
 One updated catalogue file will be provided on the existing Zenodo record
 with the requested parameter changes.
+Fixing the fitted speed does not remove the diurnal radiant variation.
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -42,9 +43,8 @@ catalogue file will include \texttt{kep\_t0\_unix} (Unix UTC seconds).
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/figures/geminid_speed_and_epoch.include.tex}
-\caption{Catalogue Geminids during December 8--16. Left: fitted ground speed
-and Earth-relative speed reconstructed at the orbit epoch. Right: the change
-in the solar zero point between the orbit epoch and detection.}
+\caption{Catalogue Geminids during December 5--16: fitted ground speed
+and Earth-relative speed reconstructed at the orbit epoch.}
 \end{figure}
 
 \clearpage
@@ -65,7 +65,7 @@ phase corrections in radians (bottom).}
 \textbf{3. Does recalibration remove the daily radiant variation?}
 
 No. The independent check excludes December 12 because it contributed to the
-calibration. It uses 640 paired events on December 8--11 and 13--16, selected once from
+calibration. It uses 655 paired events on December 5--11 and 13--16, selected once from
 the original radiant within $5^\circ$ of RA $113.2^\circ$, declination
 $32.5^\circ$, and $30<V_g<40$ km\,s$^{-1}$. Selection and the original pulse
 masks are held fixed across both refits, which use GCRS propagation. ``Original'' denotes the
@@ -76,24 +76,13 @@ comparison; these are not simply the archived orbit values.
 \centering
 \input{geminid_memo/figures/geminid_daily_radiants.include.tex}
 \caption{Independent-date hourly medians and 95\% event-bootstrap intervals,
-after removing the solar trend. Dashed grey: apparent radiant elevation
+relative to each sample's overall median. Dashed grey: apparent radiant elevation
 (right axes), not the echo's viewing elevation.}
 \end{figure}
 
-\begin{center}
-\begin{tabular}{lcc}
-\toprule
-Fit & Longitude peak-to-peak & Latitude peak-to-peak\\
- & $[{}^\circ]$ & $[{}^\circ]$\\
-\midrule
-Original & 0.630 [0.334, 0.979] & 0.527 [0.337, 0.811]\\
-Recalibrated & 0.487 [0.193, 0.840] & 0.609 [0.415, 0.866]\\
-\bottomrule
-\end{tabular}
-\end{center}
-Bracketed intervals are 95\% event-resampling intervals; systematic calibration
-and trajectory-model uncertainty are excluded. Longitude improves modestly;
-the latitude variation remains.
+The curves are direct hourly medians; no daily harmonic or solar-trend model
+is fitted. The intervals describe event resampling and exclude systematic
+calibration and trajectory-model uncertainty.
 
 \clearpage
 \textbf{Velocity dependence of zenithal attraction}
@@ -114,7 +103,7 @@ the incoming hyperbolic trajectory.
 For the independent sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
 at fixed measured direction gives median angular sensitivity
 0.100$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
-0.054--0.169$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
+0.053--0.169$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
 1 km\,s$^{-1}$ error does not by itself produce a degree-scale radiant shift
 for these geometries. Some daily ground-speed variation is physically
 expected from Earth rotation and detection-height/deceleration differences;
@@ -128,9 +117,36 @@ same events; colours match Figure 3. Grey: radiant elevation (right axis).}
 \end{figure}
 
 \clearpage
+\textbf{Does fixing the speed reduce the daily variation?}
+
+For the same 655 events, we retain each fitted position and velocity direction
+and replace the ground-relative speed by the common sample maximum,
+42.35 km\,s$^{-1}$, before recomputing the rotation and zenithal-attraction
+corrections. There is no refitting or change in event selection.
+The daily pattern remains. For the recalibrated fits, the span of the direct
+hourly medians changes from $1.84^\circ$ to $2.20^\circ$ in longitude and
+from $1.06^\circ$ to $0.87^\circ$ in latitude.
+Repeating with the 95th-percentile speed, 37.26 km\,s$^{-1}$, gives
+$1.95^\circ$ and $1.06^\circ$, respectively. The small latitude improvement
+at the maximum speed therefore does not establish speed variation as the
+explanation of the observed daily pattern.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/geminid_fixed_speed.include.tex}
+\caption{Direct hourly radiant medians with measured speeds (left) and a
+common fixed ground speed (right); each curve is centered on its overall
+median. The same events, fitted positions and velocity directions are used
+throughout. Intervals are 95\% event-bootstrap intervals.}
+\end{figure}
+
+\clearpage
 \textbf{WMPL reference check}
 
-Using the same fitted states for 1,203 meteors, WMPL and our MAARSY
+MAARSY uses REBOUND numerical orbit propagation, whereas WMPL uses analytic
+corrections; no substantial difference is expected, and the geocentric
+comparison shows close agreement.
+Using the same fitted states for 1,263 meteors, WMPL and our MAARSY
 geocentric conversion agree to median differences of 0.051 m\,s$^{-1}$ in
 $V_g$ and 0.30 arcsec in radiant direction; this checks the conversion,
 not an independent trajectory fit.
@@ -173,22 +189,19 @@ print("RA, Dec [deg]:", np.degrees([orbit.ra_g, orbit.dec_g]))
 The flags apply Earth's rotation correction once to the ground-relative input.
 
 \clearpage
-\textbf{Complete paired sample: December 8--16, 2022}
+\textbf{Complete paired sample: December 5--16, 2022}
 
-Daily peak-to-peak amplitudes are $2\sqrt{c^2+d^2}$ from a robust model with an
-intercept, a linear solar-longitude trend, and
-$c\cos(2\pi h/24)+d\sin(2\pi h/24)$. The broad 1,203-event sample gives about
-$0.81\to0.67^\circ$ in longitude and $0.75\to0.87^\circ$ in latitude.
-A matching GMN sample has not been used, so the claimed $0.1^\circ$ agreement
-of absolute daily medians is not tested.
+The broad sample contains 1,263 paired events. The lower panels show direct
+hourly medians relative to each sample's overall median, without fitting a
+daily variation model.
 
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/phase_figures/geminid_gcrs_radiant_history.include.tex}
-\caption{All 1,203 paired events from the broad reference selection
+\caption{All 1,263 paired events from the broad reference selection
 ($10^\circ$ radiant radius and $28<V_g<42$ km\,s$^{-1}$).
 Top: individual geocentric radiants using the detection-time solar zero point;
-longitude is unwrapped around the reference median. Bottom: solar-trend-removed
+longitude is unwrapped around the reference median. Bottom: median-centered
 hourly medians, 95\% event-bootstrap intervals, and apparent radiant elevation
 on the right axes (dashed grey). All paired events, including outliers, remain
 in this overview. December 12 is part of the calibration sample; the
