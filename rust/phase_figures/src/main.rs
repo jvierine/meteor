@@ -115,7 +115,7 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
     }
     let filename=format!("calibration_{}.pdf",input["day"].as_str().unwrap());f.save_for_article(dest.join(&filename),&format!("phase_figures/{filename}"))?;Ok(())
 }
-fn geminid_gcrs(input: &Value, dest: &Path) -> Result<()> {
+fn geminid_gcrs(input: &Value, dest: &Path, geometry: Option<&Value>) -> Result<()> {
     let layout = ArticleLayout::new(179.324, 11.)?;
     let mut f = layout.figure(1., 180.)?;
     let days = values(&input["december_utc_day"]);
@@ -136,7 +136,9 @@ fn geminid_gcrs(input: &Value, dest: &Path) -> Result<()> {
             let xlabel = if row == 0 { r"$\mathrm{UTC\ day\ in\ December\ 2022}$" } else { r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm{h}]$" };
             let mut axes = Axes::new(if row==0 {[12.,17.]}else{[0.,24.]}, [lo-pad,hi+pad], xlabel, ylabel);
             axes.xticks = if row==0 {vec![12.,13.,14.,15.,16.,17.]} else {vec![0.,6.,12.,18.,24.]};
-            let mut p = Panel::new(Rect::new(22.+axis as f64*86.,30.+row as f64*80.,62.,50.),axes);
+            if row==1 && geometry.is_some(){axes.secondary_y=Some(SecondaryAxis::new(r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",vec![0.,30.,60.,90.],|e|lo-pad+e/90.*(hi-lo+2.*pad))?);}
+            let mut p = Panel::new(Rect::new(18.+axis as f64*95.,30.+row as f64*80.,49.,50.),axes);
+            if row==1 {if let Some(g)=geometry{let points=g["hourly_elevation"].as_array().unwrap().iter().map(|b|[b[0].as_f64().unwrap(),lo-pad+b[1].as_f64().unwrap()/90.*(hi-lo+2.*pad)]).collect();let mut line=Line::new(points,"#666666");line.dash=Some("3 2".into());p.push(Layer::Line(line));}}
             for (i,s) in series.iter().enumerate() {
                 let style = LineStyle::for_series(i);
                 let color = [1,3,5].map(|at| u8::from_str_radix(&style.color[at..at+2],16).unwrap() as f64/255.);
@@ -166,7 +168,7 @@ fn main()->Result<()> {
     let args:Vec<String>=std::env::args().collect();
     let input:Value=serde_json::from_str(&fs::read_to_string(&args[1])?)?;
     let dest=Path::new(&args[2]);fs::create_dir_all(dest)?;
-    if input["kind"].as_str()==Some("geminid_gcrs"){return geminid_gcrs(&input,dest);}
+    if input["kind"].as_str()==Some("geminid_gcrs"){let geometry=args.get(3).map(|p|fs::read_to_string(p).and_then(|s|serde_json::from_str::<Value>(&s).map_err(std::io::Error::other))).transpose()?;return geminid_gcrs(&input,dest,geometry.as_ref());}
     if input["kind"].as_str()==Some("pointing"){return pointing(&input,dest);}
     let layout=ArticleLayout::new(179.324,11.)?;
     let months=input["months"].as_array().unwrap();

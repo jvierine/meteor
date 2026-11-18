@@ -1,0 +1,12 @@
+[package]
+name = "maarsy-catalogue-figures"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+hdf5 = { package = "hdf5-metno", version = "=0.12.6" }
+nalgebra = "0.33"
+rand = "0.8"
+rustplotlib = { path = "../../../rustplotlib" }
+[workspace]

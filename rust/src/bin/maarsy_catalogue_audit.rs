@@ -22,6 +22,9 @@ mod audit {
         output: PathBuf,
         #[arg(long)]
         inventory_root: Option<PathBuf>,
+        /// Compact, row-addressable 2016--2023 detection/orbit epoch index.
+        #[arg(long)]
+        epoch_index: Option<PathBuf>,
     }
     fn wrap(v: f64) -> f64 {
         (v + 180.).rem_euclid(360.) - 180.
@@ -205,6 +208,15 @@ mod audit {
         let g: Vec<_> = rows.iter().filter(|r| r[16] > 0.).collect();
         let delta = |a: usize, b: usize| g.iter().map(|r| r[a] - r[b]).collect::<Vec<_>>();
         let mut inventory = Vec::new();
+        let epoch_index = if let Some(path) = &a.epoch_index {
+            ensure!(
+                a.inventory_root.is_some() && !path.exists(),
+                "epoch index needs inventory root and a new output path"
+            );
+            Some(hdf5::File::create(path.with_extension("partial.h5"))?)
+        } else {
+            None
+        };
         if let Some(root) = a.inventory_root {
             for year in 2016..=2023 {
                 for month in 1..=12 {
@@ -230,9 +242,49 @@ mod audit {
                     } else {
                         0
                     };
+                    if let Some(index) = &epoch_index {
+                        let g = index.create_group(&format!("{year}{month:02}"))?;
+                        io::text_attr(&g, "source_catalogue", &p.to_string_lossy())?;
+                        let t = h.dataset("t0")?.read_raw::<f64>()?;
+                        let kt = if let Some(key) = key {
+                            h.dataset(key)?.read_raw::<f64>()?
+                        } else {
+                            vec![f64::NAN; count]
+                        };
+                        ensure!(kt.len() == count, "epoch shape mismatch");
+                        let names = io::strings(&h.dataset("fn")?)?;
+                        let names: Vec<hdf5::types::FixedAscii<96>> = names
+                            .iter()
+                            .map(|name| {
+                                let base = std::path::Path::new(name)
+                                    .file_name()
+                                    .unwrap()
+                                    .to_string_lossy();
+                                hdf5::types::FixedAscii::from_ascii(base.as_bytes())
+                            })
+                            .collect::<std::result::Result<_, _>>()?;
+                        g.new_dataset_builder()
+                            .with_data(&t)
+                            .deflate(6)
+                            .create("t_detection_unix")?;
+                        g.new_dataset_builder()
+                            .with_data(&kt)
+                            .deflate(6)
+                            .create("kep_t0")?;
+                        g.new_dataset_builder()
+                            .with_data(&names)
+                            .deflate(6)
+                            .create("event_name")?;
+                    }
                     inventory.push(json!({"month":format!("{year}{month:02}"),"rows":count,"orbit_epoch_key":key,"finite_orbit_epochs":valid}));
                 }
             }
+        }
+        if let Some(index) = epoch_index {
+            io::text_attr(&index,"convention","Original catalogue row order within each YYYYMM group; kep_t0 is Unix UTC at the stored finite-distance orbit epoch; no orbit recomputation")?;
+            drop(index);
+            let path = a.epoch_index.as_ref().unwrap();
+            std::fs::rename(path.with_extension("partial.h5"), path)?;
         }
         let summary = json!({"selected_rows":rows.len(),"excluded_rows":issues.len(),"reference_geminids":g.len(),
             "ground_minus_orbit_Vg_km_s_q16_q50_q84":[quantile(&delta(3,5),0.16),quantile(&delta(3,5),0.5),quantile(&delta(3,5),0.84)],
