@@ -13,6 +13,8 @@ struct Args {
     output: PathBuf,
     #[arg(long)]
     day: Option<String>,
+    #[arg(long,num_args=1..)]
+    days: Vec<String>,
     #[arg(long, default_value = "cal/maarsy_antenna_00.txt")]
     beam_pattern: PathBuf,
     #[arg(long, default_value_t = 0)]
@@ -119,6 +121,16 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     }
     let branch_changes = changed_branch.iter().filter(|v| **v).count();
     let after_center = calibration::template_peak(&after, &weights, &args.beam_pattern)?;
+    let sum_weight = weights.iter().sum::<f64>();
+    let mean_coherence = |p: &[f64]| {
+        weights
+            .iter()
+            .enumerate()
+            .map(|(i, w)| w * p[3 * i + 2])
+            .sum::<f64>()
+            / sum_weight
+    };
+    let image_coherence = [mean_coherence(&before), mean_coherence(&after)];
     let tmp = dest.join("positions.partial.h5");
     let h = hdf5::File::create(&tmp)?;
     io::text_attr(&h,"method","anemone precision; hexagon branch selection among anemone-compatible directions; peak-SNR pulse anchor; forward/backward temporal continuity")?;
@@ -138,11 +150,32 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         io::data(&h, "complex_phase_cost_before_after", &c, &[2])?;
         io::data(
             &h,
+            "mean_phase_cosine_before_after",
+            &c.map(|v| 1. - 0.5 * v),
+            &[2],
+        )?;
+        io::data(
+            &h,
             "phase_iteration_history",
             &phase_history,
             &[args.iterations, 17],
         )?;
     }
+    io::data(
+        &h,
+        "mean_anemone_imaging_coherence_before_after",
+        &image_coherence,
+        &[2],
+    )?;
+    io::text_data(
+        &h,
+        "observation_days",
+        &if args.days.is_empty() {
+            vec![job.day.clone()]
+        } else {
+            args.days.clone()
+        },
+    )?;
     io::text_attr(
         &h,
         "source_commit",
@@ -239,12 +272,25 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     h.flush()?;
     drop(h);
     std::fs::rename(tmp, dest.join("positions.h5"))?;
-    let spec = json!({"kind":"pointing","independent_channel_phases":args.fit_channel_phases,"histogram_quantity":"summed_linear_snr","day":job.day,"events":events.len(),"pulses":np,"extent_deg":limit,"edges":edges,"hist_before":hb,"hist_after":ha,"phase_deg":phase.map(f64::to_degrees),"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees())});
+    let period_label = if args.days.len() == 2 {
+        let d = &args.days[0];
+        format!(
+            "{}-{}-{}/{}",
+            &d[..4],
+            &d[4..6],
+            &d[6..],
+            &args.days[1][6..]
+        )
+    } else {
+        let d = &job.day;
+        format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..])
+    };
+    let spec = json!({"kind":"pointing","period_label":period_label,"independent_channel_phases":args.fit_channel_phases,"histogram_quantity":"summed_linear_snr","day":job.day,"events":events.len(),"pulses":np,"extent_deg":limit,"edges":edges,"hist_before":hb,"hist_after":ha,"phase_deg":phase.map(f64::to_degrees),"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees())});
     std::fs::write(
         dest.join("plot_spec.json"),
         serde_json::to_vec_pretty(&spec)?,
     )?;
-    let result = json!({"day":job.day,"events":events.len(),"pulses":np,"phase_cost_before_after":costs,"branch_changes_after_recalibration":branch_changes,"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees()),"seconds":start.elapsed().as_secs_f64(),"rank":rank,"status":"complete"});
+    let result = json!({"day":job.day,"events":events.len(),"pulses":np,"phase_cost_before_after":costs,"mean_phase_cosine_before_after":costs.map(|c|c.map(|v|1.-v/2.)),"mean_imaging_coherence_before_after":image_coherence,"branch_changes_after_recalibration":branch_changes,"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees()),"seconds":start.elapsed().as_secs_f64(),"rank":rank,"status":"complete"});
     std::fs::write(
         dest.join("complete.json"),
         serde_json::to_vec_pretty(&result)?,
@@ -255,7 +301,7 @@ fn main() -> Result<()> {
     hdf5::silence_errors(true);
     let args = Args::parse();
     ensure!(
-        args.day.is_some() || args.sidecar.is_some() || args.monthly,
+        args.day.is_some() || !args.days.is_empty() || args.sidecar.is_some() || args.monthly,
         "choose --day or --sidecar; a monthly run requires explicit --monthly"
     );
     ensure!(
@@ -280,6 +326,18 @@ fn main() -> Result<()> {
                 day,
                 folder: path.parent().unwrap().into(),
                 names: events.iter().map(|e| e.name.clone()).collect(),
+            }]
+        } else if !args.days.is_empty() {
+            let days = io::day_jobs(&args.root, &args.days, 0)?;
+            ensure!(
+                days.iter().all(|j| j.folder == days[0].folder),
+                "two-day pilot currently requires dates in the same month"
+            );
+            vec![io::Job {
+                mode: "phasecal-two-days".into(),
+                day: args.days.join("_"),
+                folder: days[0].folder.clone(),
+                names: days.into_iter().flat_map(|j| j.names).collect(),
             }]
         } else if let Some(d) = &args.day {
             ensure!(

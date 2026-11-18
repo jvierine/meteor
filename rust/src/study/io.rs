@@ -26,6 +26,50 @@ pub struct Job {
     pub folder: PathBuf,
     pub names: Vec<String>,
 }
+pub fn day_jobs(root: &Path, days: &[String], maximum: usize) -> Result<Vec<Job>> {
+    ensure!(
+        !days.is_empty() && days.len() <= 2,
+        "pilot requires one day or two consecutive days"
+    );
+    let parsed: Vec<_> = days
+        .iter()
+        .map(|d| chrono::NaiveDate::parse_from_str(d, "%Y%m%d"))
+        .collect::<std::result::Result<_, _>>()?;
+    ensure!(
+        parsed.windows(2).all(|d| (d[1] - d[0]).num_days() == 1),
+        "days must be consecutive and increasing"
+    );
+    let mut jobs = Vec::new();
+    for day in days {
+        let folder = root.join(&day[..4]).join(&day[4..6]);
+        let h = File::open(folder.join("kep_collect.h5"))?;
+        let mut names: Vec<_> = strings(&h.dataset("fn")?)?
+            .iter()
+            .filter_map(|s| {
+                Path::new(s)
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+            })
+            .filter(|s| s.starts_with(day))
+            .collect();
+        names.sort();
+        names.dedup();
+        ensure!(!names.is_empty(), "no catalogue events for {day}");
+        if maximum > 0 && names.len() > maximum {
+            ensure!(maximum >= 2, "sample must contain at least two events");
+            names = (0..maximum)
+                .map(|i| names[i * (names.len() - 1) / (maximum - 1)].clone())
+                .collect();
+        }
+        jobs.push(Job {
+            mode: "two-day-pilot".into(),
+            day: day.clone(),
+            folder,
+            names,
+        });
+    }
+    Ok(jobs)
+}
 
 pub fn strings(dataset: &hdf5::Dataset) -> Result<Vec<String>> {
     // Legacy empty catalogues use NumPy's default float dtype for fn=[].

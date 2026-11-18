@@ -15,9 +15,9 @@ struct Args {
     months: Vec<String>,
     #[arg(long)]
     single_event: Option<PathBuf>,
-    #[arg(long, default_value_t = 4)]
+    #[arg(long, default_value_t = 0)]
     incoh: usize,
-    #[arg(long, default_value_t = 32)]
+    #[arg(long, default_value_t = 0)]
     fft_factor: usize,
     #[arg(long, default_value_t = 4)]
     interpolation: usize,
@@ -25,12 +25,20 @@ struct Args {
     overwrite: bool,
     #[arg(long)]
     common_reference: bool,
+    #[arg(long,num_args=1..)]
+    days: Vec<String>,
+    #[arg(long, default_value_t = 400)]
+    events_per_day: usize,
 }
 fn run() -> Result<()> {
     let args = Args::parse();
     ensure!(
-        !args.common_reference || args.single_event.is_some(),
-        "common-reference raw correlation tests require --single-event; no batch run before review"
+        !args.common_reference
+            || args.single_event.is_some()
+            || (!args.days.is_empty()
+                && args.days.len() <= 2
+                && (2..=400).contains(&args.events_per_day)),
+        "common-reference pilot requires one event or at most two days with <=400 events per day"
     );
     let universe = mpi::initialize().context("MPI already initialized")?;
     let world = universe.world();
@@ -43,6 +51,14 @@ fn run() -> Result<()> {
                 path.parent().unwrap().into(),
                 path.file_name().unwrap().to_string_lossy().into_owned(),
             )]
+        } else if !args.days.is_empty() {
+            let mut selected = Vec::new();
+            for job in io::day_jobs(&args.root, &args.days, args.events_per_day)? {
+                let (events, errors) = io::read_events(&job);
+                ensure!(errors.is_empty(), "source read errors: {errors:?}");
+                selected.extend(events.iter().map(|e| (job.folder.clone(), e.name.clone())));
+            }
+            selected
         } else {
             io::inventory(&args.root, &args.months)?
                 .iter()
@@ -103,17 +119,23 @@ fn run() -> Result<()> {
                     .context("expected .ud3.h5 source")?,
             );
             let voltage = matched::read_ud3(&raw)?;
+            let source = hdf5::File::open(&event.path)?;
+            let incoh = if args.incoh > 0 {
+                args.incoh
+            } else {
+                voltage.pulses + 1 - source.dataset("zxc")?.shape()[0]
+            };
+            let code_samples = 16 * (voltage.sampling_rate * 2e-6).round() as usize;
+            let fft_factor = if args.fft_factor > 0 {
+                args.fft_factor
+            } else {
+                source.dataset("rrvec")?.size() / code_samples
+            };
             ensure!(
                 (voltage.epoch - event.epoch).abs() < 0.0001,
                 "raw/catalogue epoch mismatch"
             );
-            let m = matched::measure(
-                &voltage,
-                &pairs,
-                args.incoh,
-                args.fft_factor,
-                args.interpolation,
-            )?;
+            let m = matched::measure(&voltage, &pairs, incoh, fft_factor, args.interpolation)?;
             ensure!(!m.aliased,"native bank prefers aliased code for a previously accepted event; inspect explicitly");
             std::fs::create_dir_all(destination.parent().unwrap())?;
             let tmp = destination.with_extension(format!("rank{rank}.partial.h5"));
@@ -138,7 +160,7 @@ fn run() -> Result<()> {
             )?;
             io::scalar(&h, "t0", &voltage.epoch)?;
             io::scalar(&h, "do_orbit", &true)?;
-            io::scalar(&h, "incoh_int", &(args.incoh as u64))?;
+            io::scalar(&h, "incoh_int", &(incoh as u64))?;
             io::attr(&h, "sampling_rate_hz", &voltage.sampling_rate)?;
             io::attr(&h, "frequency_hz", &53.5e6)?;
             io::attr(&h, "range_interpolation_factor", &(m.interpolation as u64))?;
@@ -238,6 +260,26 @@ fn run() -> Result<()> {
         mpi::collective::SystemOperation::sum(),
     );
     ensure!(total == 0, "{total} native raw-measurement jobs failed");
+    if rank == 0 && !args.days.is_empty() {
+        let mut catalogues = std::collections::BTreeMap::<PathBuf, Vec<String>>::new();
+        for (_, name) in &jobs {
+            let folder = args.output.join(&name[..4]).join(&name[4..6]);
+            catalogues
+                .entry(folder.clone())
+                .or_default()
+                .push(folder.join(name).to_string_lossy().into_owned());
+        }
+        for (folder, names) in catalogues {
+            let h = hdf5::File::create(folder.join("kep_collect.h5"))?;
+            io::text_data(&h, "fn", &names)?;
+            io::text_attr(
+                &h,
+                "selection",
+                "bounded accepted-event two-day common-reference raw pilot",
+            )?;
+            h.flush()?;
+        }
+    }
     Ok(())
 }
 fn main() {
