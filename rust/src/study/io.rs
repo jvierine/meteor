@@ -28,16 +28,16 @@ pub struct Job {
 }
 pub fn day_jobs(root: &Path, days: &[String], maximum: usize) -> Result<Vec<Job>> {
     ensure!(
-        !days.is_empty() && days.len() <= 2,
-        "pilot requires one day or two consecutive days"
+        !days.is_empty() && days.len() <= 4,
+        "calibration sample requires one to four dates"
     );
     let parsed: Vec<_> = days
         .iter()
         .map(|d| chrono::NaiveDate::parse_from_str(d, "%Y%m%d"))
         .collect::<std::result::Result<_, _>>()?;
     ensure!(
-        parsed.windows(2).all(|d| (d[1] - d[0]).num_days() == 1),
-        "days must be consecutive and increasing"
+        parsed.windows(2).all(|d| d[1] > d[0]),
+        "days must be distinct and increasing"
     );
     let mut jobs = Vec::new();
     for day in days {
@@ -62,7 +62,7 @@ pub fn day_jobs(root: &Path, days: &[String], maximum: usize) -> Result<Vec<Job>
                 .collect();
         }
         jobs.push(Job {
-            mode: "two-day-pilot".into(),
+            mode: "selected-day-calibration".into(),
             day: day.clone(),
             folder,
             names,
@@ -755,6 +755,26 @@ pub fn sidecar(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn four_spaced_dates_preserve_all_entries_and_reject_duplicates() {
+        let root = std::env::temp_dir().join(format!("maarsy-four-days-{}", std::process::id()));
+        let folder = root.join("2022/12");
+        std::fs::create_dir_all(&folder).unwrap();
+        let days: Vec<String> = ["20221204", "20221212", "20221220", "20221228"].map(str::to_owned).into();
+        {
+            let h = hdf5::File::create(folder.join("kep_collect.h5")).unwrap();
+            let names: Vec<_> = days.iter().flat_map(|d| (0..5).map(move |i| format!("{d}_{i:04}_event.ud3.h5"))).collect();
+            super::text_data(&h, "fn", &names).unwrap();
+        }
+        let jobs = super::day_jobs(&root, &days, 0).unwrap();
+        assert_eq!(jobs.len(), 4);
+        assert!(jobs.iter().all(|j| j.names.len() == 5));
+        assert!(super::day_jobs(&root, &days, 2).unwrap().iter().all(|j| j.names.len() == 2));
+        assert!(super::day_jobs(&root, &[days[0].clone(), days[0].clone()], 0).is_err());
+        assert!(super::day_jobs(&root, &[days[1].clone(), days[0].clone()], 0).is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn legacy_ranges_preserve_measured_retained_values_and_all_rows() {
         let path =

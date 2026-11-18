@@ -145,6 +145,11 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let outline_before=pattern.core_outline(selection_center,-6.);let outline_after=pattern.core_outline([0.,0.],-6.);
     let tmp = dest.join("positions.partial.h5");
     let h = hdf5::File::create(&tmp)?;
+    if !args.days.is_empty() {
+        io::text_data(&h, "sample_dates", &args.days)?;
+        let counts: Vec<_> = args.days.iter().map(|date| events.iter().filter(|e| e.name.starts_with(date)).count() as u64).collect();
+        io::data(&h, "accepted_events_per_date", &counts, &[counts.len()])?;
+    }
     io::text_attr(&h,"method","anemone precision; hexagon branch selection among anemone-compatible directions; peak-SNR pulse anchor; forward/backward temporal continuity")?;
     io::text_attr(
         &h,
@@ -296,7 +301,10 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     h.flush()?;
     drop(h);
     std::fs::rename(tmp, dest.join("positions.h5"))?;
-    let period_label = if args.days.len() == 2 {
+    let period_label = if args.days.len() > 2 {
+        let d = &args.days[0];
+        format!("{}-{}: {}", &d[..4], &d[4..6], args.days.iter().map(|day| day[6..].to_string()).collect::<Vec<_>>().join(", "))
+    } else if args.days.len() == 2 {
         let d = &args.days[0];
         format!(
             "{}-{}-{}/{}",
@@ -355,10 +363,10 @@ fn main() -> Result<()> {
             let days = io::day_jobs(&args.root, &args.days, 0)?;
             ensure!(
                 days.iter().all(|j| j.folder == days[0].folder),
-                "two-day pilot currently requires dates in the same month"
+                "combined calibration requires dates in the same month"
             );
             vec![io::Job {
-                mode: "phasecal-two-days".into(),
+                mode: "phasecal-selected-days".into(),
                 day: args.days.join("_"),
                 folder: days[0].folder.clone(),
                 names: days.into_iter().flat_map(|j| j.names).collect(),

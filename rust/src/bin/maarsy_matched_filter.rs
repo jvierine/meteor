@@ -27,6 +27,7 @@ struct Args {
     common_reference: bool,
     #[arg(long,num_args=1..)]
     days: Vec<String>,
+    /// Maximum catalogue entries per date; zero uses all entries.
     #[arg(long, default_value_t = 400)]
     events_per_day: usize,
 }
@@ -36,9 +37,9 @@ fn run() -> Result<()> {
         !args.common_reference
             || args.single_event.is_some()
             || (!args.days.is_empty()
-                && args.days.len() <= 2
-                && (2..=400).contains(&args.events_per_day)),
-        "common-reference pilot requires one event or at most two days with <=400 events per day"
+                && args.days.len() <= 4
+                && (args.events_per_day == 0 || (2..=400).contains(&args.events_per_day))),
+        "common-reference sample requires one event or up to four dates; events-per-day is 0 (all) or 2--400"
     );
     let universe = mpi::initialize().context("MPI already initialized")?;
     let world = universe.world();
@@ -56,6 +57,7 @@ fn run() -> Result<()> {
             for job in io::day_jobs(&args.root, &args.days, args.events_per_day)? {
                 let (events, errors) = io::read_events(&job);
                 ensure!(errors.is_empty(), "source read errors: {errors:?}");
+                println!("{}: {} accepted meteors from {} catalogue entries", job.day, events.len(), job.names.len());
                 selected.extend(events.iter().map(|e| (job.folder.clone(), e.name.clone())));
             }
             selected
@@ -275,7 +277,7 @@ fn run() -> Result<()> {
             io::text_attr(
                 &h,
                 "selection",
-                "bounded accepted-event two-day common-reference raw pilot",
+                "accepted-event selected-day common-reference raw measurements",
             )?;
             h.flush()?;
         }
