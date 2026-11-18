@@ -18,7 +18,10 @@ pub struct Voltage {
     pub sampling_rate: f64,
 }
 pub fn read_ud3(path: &Path) -> Result<Voltage> {
-    let mut reader = BufReader::new(std::fs::File::open(path)?);
+    let actual=if path.exists(){path.to_path_buf()}else{path.with_extension("ud3.bz2")};
+    let file=std::fs::File::open(&actual).with_context(||format!("raw voltage {}",actual.display()))?;
+    let stream:Box<dyn Read>=if actual.extension().is_some_and(|e|e=="bz2"){Box::new(bzip2::read::MultiBzDecoder::new(file))}else{Box::new(file)};
+    let mut reader = BufReader::new(stream);
     let mut fields = BTreeMap::new();
     let epoch;
     loop {
@@ -368,6 +371,18 @@ pub fn measure(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compressed_raw_voltage_replays_without_unpacking_source(){
+        use std::io::Write;
+        let base=std::env::temp_dir().join(format!("maarsy-raw-{}.ud3",std::process::id()));
+        let compressed=base.with_extension("ud3.bz2");
+        let file=std::fs::File::create(&compressed).unwrap();
+        let mut encoder=bzip2::write::BzEncoder::new(file,bzip2::Compression::default());
+        encoder.write_all(b"EXPTAG meso017\nGATES 2\nM_GATES 2\nM_RESOLUTION 300\nM_RANGE 90000\nDATA 1000\n").unwrap();
+        for _ in 0..10*2*16{encoder.write_all(&[3,0,254,255]).unwrap();}encoder.finish().unwrap();
+        let v=read_ud3(&base).unwrap();assert_eq!(v.pulses,10);assert_eq!(v.ranges,2);assert_eq!(v.z[0],C::new(3.,-2.));
+        std::fs::remove_file(compressed).unwrap();
+    }
     #[test]
     fn coded_echo_recovers_gate_and_doppler() {
         let np = 24;
