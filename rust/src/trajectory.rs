@@ -10,7 +10,7 @@ fn norm(p: &[f64]) -> f64 {
 fn wrap(v: f64) -> f64 {
     v.sin().atan2(v.cos())
 }
-fn lerp(x: f64, grid: &[f64], y: &[f64]) -> Option<f64> {
+pub(crate) fn lerp(x: f64, grid: &[f64], y: &[f64]) -> Option<f64> {
     if x < grid[0] || x > grid[grid.len() - 1] || !x.is_finite() {
         return None;
     }
@@ -20,7 +20,7 @@ fn lerp(x: f64, grid: &[f64], y: &[f64]) -> Option<f64> {
         .min(grid.len() - 2);
     Some(y[j] + (y[j + 1] - y[j]) * (x - grid[j]) / (grid[j + 1] - grid[j]))
 }
-fn height(p: &[f64; 3], a: &[f64]) -> f64 {
+pub(crate) fn height(p: &[f64; 3], a: &[f64]) -> f64 {
     let x = p[0] / 1000.;
     let y = p[1] / 1000.;
     let z = (p[2] - 95000.) / 1000.;
@@ -38,18 +38,24 @@ fn height(p: &[f64; 3], a: &[f64]) -> f64 {
 }
 
 pub struct Context<'a> {
-    t: &'a [f64],
-    measured: &'a [f64],
-    phase: &'a [f64],
-    snr: &'a [f64],
-    coeff: &'a [f64],
-    heights: &'a [f64],
-    density: &'a [f64],
+    pub(crate) t: &'a [f64],
+    pub(crate) measured: &'a [f64],
+    pub(crate) phase: &'a [f64],
+    pub(crate) snr: &'a [f64],
+    pub(crate) coeff: &'a [f64],
+    pub(crate) heights: &'a [f64],
+    pub(crate) density: &'a [f64],
     // dt, wavelength, range_gate, m_range, SNR-roughness-enabled
-    config: &'a [f64],
+    pub(crate) config: &'a [f64],
+    #[cfg(feature = "pipeline")]
+    pub(crate) gcrs: Option<&'a crate::study::gcrs::Geometry>,
 }
 impl Context<'_> {
     fn forward(&self, x: &[f64], out: &mut [f64]) -> bool {
+        #[cfg(feature = "pipeline")]
+        if let Some(geometry) = self.gcrs {
+            return geometry.forward(x, self.t, self.coeff, self.heights, self.density, self.config, out);
+        }
         let n = self.t.len();
         let dt = self.config[0];
         let wavelength = self.config[1];
@@ -192,6 +198,8 @@ pub unsafe extern "C" fn maarsy_drag_forward(
         heights: slice::from_raw_parts(heights, nh),
         density: slice::from_raw_parts(rho, nh),
         config: slice::from_raw_parts(config, 5),
+        #[cfg(feature = "pipeline")]
+        gcrs: None,
     };
     if c.forward(
         slice::from_raw_parts(x, 7),
@@ -238,8 +246,17 @@ pub unsafe extern "C" fn maarsy_drag_fit(
         heights: slice::from_raw_parts(heights, nh),
         density: slice::from_raw_parts(rho, nh),
         config: slice::from_raw_parts(config, 5),
+        #[cfg(feature = "pipeline")]
+        gcrs: None,
     };
-    let starts = slice::from_raw_parts(starts, ns * 7);
+    fit_context(&c, slice::from_raw_parts(starts, ns * 7), maxeval,
+        slice::from_raw_parts_mut(result, 11), slice::from_raw_parts_mut(cov, 49),
+        slice::from_raw_parts_mut(stddev, 4), slice::from_raw_parts_mut(predicted, n * 4))
+}
+
+pub(crate) fn fit_context(c: &Context<'_>, starts: &[f64], maxeval: u32,
+    result: &mut [f64], covariance: &mut [f64], stddev: &mut [f64], out: &mut [f64]) -> i32 {
+    let n = c.t.len();
     let lower = [-30., -30., 50., -700., -700., -1000., -4.];
     let upper = [30., 30., 150., 700., 700., 1000., 0.];
     let mut best = 1e100;
@@ -291,15 +308,12 @@ pub unsafe extern "C" fn maarsy_drag_fit(
     if bestx.is_empty() || best >= 1e99 {
         return -4;
     }
-    let result = slice::from_raw_parts_mut(result, 11);
     result[..7].copy_from_slice(&bestx);
     result[7] = best;
     result[8] = best_status;
     result[9] = evaluations as f64;
     result[10] = 0.;
-    let out = slice::from_raw_parts_mut(predicted, n * 4);
     c.forward(&bestx, out);
-    let stddev = slice::from_raw_parts_mut(stddev, 4);
     let mut residuals = vec![0.; n * 4];
     for i in 0..n {
         for j in 0..3 {
@@ -315,7 +329,6 @@ pub unsafe extern "C" fn maarsy_drag_fit(
             / n as f64)
             .sqrt();
     }
-    let covariance = slice::from_raw_parts_mut(cov, 49);
     covariance.fill(f64::NAN);
     if stddev.iter().any(|v| !v.is_finite() || *v <= 0.) {
         return 0;

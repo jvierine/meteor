@@ -14,6 +14,7 @@ pub struct Fit {
     pub heights: Vec<f64>,
     pub density: Vec<f64>,
     pub drivers: [f64; 3],
+    pub gcrs_state: Option<[f64; 6]>,
 }
 pub fn fit(
     e: &Event,
@@ -22,6 +23,13 @@ pub fn fit(
     atmosphere: &Atmosphere,
     max_starts: usize,
 ) -> Result<Fit> {
+    fit_model(e, directions, coefficients, atmosphere, max_starts, None)
+}
+pub fn fit_gcrs(e: &Event, directions: &[f64], coefficients: &[f64], atmosphere: &Atmosphere, max_starts: usize, frames: &super::radiant::Frames) -> Result<Fit> {
+    let geometry = super::gcrs::Geometry::new(frames, e.epoch, e.time.iter().copied().fold(0., f64::max))?;
+    fit_model(e, directions, coefficients, atmosphere, max_starts, Some(&geometry))
+}
+fn fit_model(e: &Event, directions: &[f64], coefficients: &[f64], atmosphere: &Atmosphere, max_starts: usize, geometry: Option<&super::gcrs::Geometry>) -> Result<Fit> {
     ensure!(
         coefficients.len() == 10 && directions.len() == e.time.len() * 3,
         "invalid fit geometry"
@@ -101,27 +109,8 @@ pub fn fit(
     let mut covariance = vec![0.; 49];
     let mut std = [0.; 4];
     let mut predicted = vec![0.; n * 4];
-    let status = unsafe {
-        crate::maarsy_drag_fit(
-            t.as_ptr(),
-            xyz.as_ptr(),
-            phase.as_ptr(),
-            snr.as_ptr(),
-            n,
-            coefficients.as_ptr(),
-            heights.as_ptr(),
-            density.as_ptr(),
-            heights.len(),
-            config.as_ptr(),
-            starts.as_ptr(),
-            starts.len() / 7,
-            10000,
-            result.as_mut_ptr(),
-            covariance.as_mut_ptr(),
-            std.as_mut_ptr(),
-            predicted.as_mut_ptr(),
-        )
-    };
+    let context = crate::trajectory::Context { t: &t, measured: &xyz, phase: &phase, snr: &snr, coeff: coefficients, heights: &heights, density: &density, config: &config, gcrs: geometry };
+    let status = crate::trajectory::fit_context(&context, &starts, 10000, &mut result, &mut covariance, &mut std, &mut predicted);
     ensure!(status == 0, "native drag fit status={status}");
     Ok(Fit {
         result,
@@ -132,9 +121,13 @@ pub fn fit(
         heights,
         density,
         drivers,
+        gcrs_state: geometry.map(|g| g.state(&result[..7])),
     })
 }
 pub fn write(group: &Group, f: &Fit) -> Result<()> {
+    io::text_attr(group, "propagation_frame", if f.gcrs_state.is_some() { "GCRS; central Earth gravity and drag relative to the co-rotating atmosphere; moving station at every pulse" } else { "legacy fixed local ENU" })?;
+    io::text_attr(group, "parameter_frame", "physical ENU initial position and ground-relative velocity at the event's voltage epoch; seventh parameter is the original drag scale")?;
+    if let Some(state) = f.gcrs_state { io::data(group, "initial_gcrs_state_m_mps", &state, &[6])?; }
     io::data(group, "xhat", &f.result[..7], &[7])?;
     io::scalar(group, "cost", &f.result[7])?;
     io::scalar(group, "optimizer_status", &(f.result[8] as i32))?;

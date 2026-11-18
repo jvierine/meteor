@@ -7,6 +7,10 @@ pub struct Frames {
     eop: Vec<[f64; 4]>,
 }
 impl Frames {
+    #[cfg(test)]
+    pub(crate) fn zero_eop_fixture() -> Self {
+        Self { eop: vec![[59000., 0., 0., 0.], [61000., 0., 0., 0.], [62000., 0., 0., 0.]] }
+    }
     pub fn load(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path)?;
         let mut eop = Vec::new();
@@ -24,7 +28,7 @@ impl Frames {
         ensure!(eop.len() > 2, "empty IERS C04 table");
         Ok(Self { eop })
     }
-    fn orientation(&self, epoch: f64) -> Result<Matrix3<f64>> {
+    pub fn orientation(&self, epoch: f64) -> Result<Matrix3<f64>> {
         let day = 40587. + epoch / 86400.;
         let j = self.eop.partition_point(|v| v[0] <= day).saturating_sub(1);
         ensure!(
