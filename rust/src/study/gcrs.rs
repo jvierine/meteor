@@ -123,4 +123,24 @@ mod tests {
         let expected = 100000. - 0.5 * 3.986004418e14 / (r*r) * t*t;
         assert!((out[6] - expected).abs() < 0.002, "{} vs {expected}", out[6]);
     }
+    #[test]
+    fn inertial_fit_recovers_a_synthetic_entry_from_a_perturbed_start() {
+        let g = Geometry::new(&Frames::zero_eop_fixture(), 1671062400., 0.3).unwrap();
+        let truth = [100., -200., 100000., 6000., 14000., -30000., 0.05];
+        let times: Vec<_> = (0..100).map(|i| i as f64 * 0.002).collect();
+        let coeff = [95.,0.,0.,1.,0.,0.,0.,0.,0.,0.];
+        let heights = [0.,200000.]; let density = [5e-9,5e-9];
+        let config = [0.001,299792458./53.5e6,150.,80000.,0.];
+        let mut measurements = vec![0.;times.len()*4];
+        assert!(g.forward(&truth, &times, &coeff, &heights, &density, &config, &mut measurements));
+        let xyz: Vec<_> = measurements.chunks_exact(4).flat_map(|p| p[..3].iter().copied()).collect();
+        let phase: Vec<_> = measurements.chunks_exact(4).map(|p|p[3]).collect();
+        let snr = vec![63.;times.len()];
+        let context = crate::trajectory::Context { t:&times, measured:&xyz, phase:&phase, snr:&snr, coeff:&coeff, heights:&heights, density:&density, config:&config, gcrs:Some(&g) };
+        let start = [110.,-210.,100005.,6020.,13980.,-29970.,0.055];
+        let mut result = [0.;11]; let mut covariance = [0.;49]; let mut std = [0.;4]; let mut predicted=vec![0.;measurements.len()];
+        assert_eq!(crate::trajectory::fit_context(&context, &start, 10000, &mut result, &mut covariance, &mut std, &mut predicted), 0);
+        assert!((0..3).map(|i|(result[i]-truth[i]).powi(2)).sum::<f64>().sqrt() < 0.05, "{result:?}");
+        assert!((3..6).map(|i|(result[i]-truth[i]).powi(2)).sum::<f64>().sqrt() < 1., "{result:?}");
+    }
 }
