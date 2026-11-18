@@ -71,12 +71,131 @@ pub fn beam_peak(positions: &[f64], weights: &[f64]) -> Result<[f64; 2]> {
 }
 
 /// A pointing-only phase gradient preserves the original relative calibration.
+pub fn template_peak(
+    positions: &[f64],
+    weights: &[f64],
+    path: &std::path::Path,
+) -> Result<[f64; 2]> {
+    let text = std::fs::read_to_string(path)?;
+    let mut grid = Vec::new();
+    let mut gain = Vec::new();
+    for line in text.lines() {
+        let words: Vec<_> = line.split_whitespace().collect();
+        if words.first() == Some(&"Dcosx/Dcosy") {
+            grid = words[1..]
+                .iter()
+                .map(|s| s.parse::<f64>())
+                .collect::<std::result::Result<_, _>>()?;
+        } else if !grid.is_empty() && words.len() == grid.len() + 1 {
+            gain.extend(
+                words[1..]
+                    .iter()
+                    .map(|s| s.parse::<f64>())
+                    .collect::<std::result::Result<Vec<_>, _>>()?,
+            );
+        }
+    }
+    ensure!(
+        grid.len() > 2 && gain.len() == grid.len() * grid.len(),
+        "beam grid dimensions"
+    );
+    let sample = |l: f64, m: f64| {
+        let step = grid[1] - grid[0];
+        let x = (l - grid[0]) / step;
+        let y = (m - grid[0]) / step;
+        let ix = x.floor() as isize;
+        let iy = y.floor() as isize;
+        if ix < 0 || iy < 0 || ix as usize + 1 >= grid.len() || iy as usize + 1 >= grid.len() {
+            return 0.;
+        }
+        let dx = x - ix as f64;
+        let dy = y - iy as f64;
+        let i = iy as usize * grid.len() + ix as usize;
+        (1. - dy) * ((1. - dx) * gain[i] + dx * gain[i + 1])
+            + dy * ((1. - dx) * gain[i + grid.len()] + dx * gain[i + grid.len() + 1])
+    };
+    let n = 61usize;
+    let limit = 6.1_f64.to_radians().sin();
+    let step = 2. * limit / n as f64;
+    let mut hist = vec![0.; n * n];
+    for (i, &w) in weights.iter().enumerate() {
+        let x = ((positions[3 * i] + limit) / step).floor() as isize;
+        let y = ((positions[3 * i + 1] + limit) / step).floor() as isize;
+        if w > 0. && x >= 0 && y >= 0 && x < n as isize && y < n as isize {
+            hist[y as usize * n + x as usize] += w;
+        }
+    }
+    let mut positive: Vec<_> = hist.iter().copied().filter(|w| *w > 0.).collect();
+    positive.sort_by(f64::total_cmp);
+    ensure!(!positive.is_empty(), "empty beam histogram");
+    let scale = positive[positive.len() / 2];
+    let mut cells = Vec::new();
+    for y in 0..n {
+        for x in 0..n {
+            let l = -limit + (x as f64 + 0.5) * step;
+            let m = -limit + (y as f64 + 0.5) * step;
+            if l * l + m * m < 5.0_f64.to_radians().sin().powi(2) {
+                cells.push((l, m, (1. + hist[y * n + x] / scale).ln()));
+            }
+        }
+    }
+    let count = cells.len() as f64;
+    let sy = cells.iter().map(|v| v.2).sum::<f64>();
+    let syy = cells.iter().map(|v| v.2 * v.2).sum::<f64>();
+    let objective = |center: &[f64], _: Option<&mut [f64]>, _: &mut ()| {
+        let mut sx = 0.;
+        let mut sxx = 0.;
+        let mut sxy = 0.;
+        for &(l, m, y) in &cells {
+            let x = (1. + sample(l - center[0], m - center[1]) / 0.003).ln();
+            sx += x;
+            sxx += x * x;
+            sxy += x * y;
+        }
+        (sxy - sx * sy / count)
+            / ((sxx - sx * sx / count) * (syy - sy * sy / count))
+                .max(1e-30)
+                .sqrt()
+    };
+    let bound = 2.0_f64.to_radians().sin();
+    let mut center = vec![0.; 2];
+    let mut best = -2.;
+    for i in 0..=40 {
+        for j in 0..=40 {
+            let c = [
+                -bound + 2. * bound * i as f64 / 40.,
+                -bound + 2. * bound * j as f64 / 40.,
+            ];
+            let score = objective(&c, None, &mut ());
+            if score > best {
+                best = score;
+                center.copy_from_slice(&c);
+            }
+        }
+    }
+    let mut opt = Nlopt::new(Algorithm::Neldermead, 2, objective, Target::Maximize, ());
+    opt.set_lower_bounds(&[-bound; 2])
+        .map_err(|e| anyhow::anyhow!("bounds: {e:?}"))?;
+    opt.set_upper_bounds(&[bound; 2])
+        .map_err(|e| anyhow::anyhow!("bounds: {e:?}"))?;
+    opt.set_initial_step(&[0.0005; 2])
+        .map_err(|e| anyhow::anyhow!("step: {e:?}"))?;
+    opt.set_xtol_abs(&[1e-7; 2])
+        .map_err(|e| anyhow::anyhow!("tolerance: {e:?}"))?;
+    opt.set_maxeval(200)
+        .map_err(|e| anyhow::anyhow!("evaluations: {e:?}"))?;
+    opt.optimize(&mut center)
+        .map_err(|e| anyhow::anyhow!("template registration: {e:?}"))?;
+    Ok([center[0], center[1]])
+}
+
 pub fn center_beam(
     events: &[Event],
     selected: &[usize],
     channels: &[usize],
     reference: usize,
     radius: f64,
+    beam_pattern: Option<&std::path::Path>,
 ) -> Result<Calibration> {
     let first = &events[0];
     let pairs: Vec<_> = selected.iter().map(|&i| first.pairs[i]).collect();
@@ -103,7 +222,11 @@ pub fn center_beam(
         }
     }
     let before = image(&z, &baseline, radius)?;
-    let peak = beam_peak(&before, &weights)?;
+    let peak = if let Some(path) = beam_pattern {
+        template_peak(&before, &weights, path)?
+    } else {
+        beam_peak(&before, &weights)?
+    };
     let mut phase = [0.; 16];
     for &ch in channels {
         phase[ch] = -K
@@ -372,6 +495,44 @@ pub fn calibrate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn beam_template_recovers_known_pointing_offset() {
+        let path =
+            std::env::temp_dir().join(format!("maarsy-beam-template-{}.txt", std::process::id()));
+        let grid: Vec<_> = (0..=100).map(|i| -0.15 + 0.003 * i as f64).collect();
+        let gain = |l: f64, m: f64| (-(l * l + m * m) / (2. * 0.018_f64.powi(2))).exp();
+        let mut text = String::from("Synthetic test beam\nDcosx/Dcosy");
+        for x in &grid {
+            text.push_str(&format!(" {x}"));
+        }
+        text.push('\n');
+        for y in &grid {
+            text.push_str(&y.to_string());
+            for x in &grid {
+                text.push_str(&format!(" {}", gain(*x, *y)));
+            }
+            text.push('\n');
+        }
+        std::fs::write(&path, text).unwrap();
+        let mut positions = Vec::new();
+        let mut weights = Vec::new();
+        let truth = [0.008, -0.006];
+        let limit = 6.1_f64.to_radians().sin();
+        for y in 0..61 {
+            for x in 0..61 {
+                let l = -limit + (x as f64 + 0.5) * 2. * limit / 61.;
+                let m = -limit + (y as f64 + 0.5) * 2. * limit / 61.;
+                positions.extend([l, m, 1.]);
+                weights.push(gain(l - truth[0], m - truth[1]));
+            }
+        }
+        let recovered = template_peak(&positions, &weights, &path).unwrap();
+        assert!(
+            (recovered[0] - truth[0]).abs() < 0.001 && (recovered[1] - truth[1]).abs() < 0.001,
+            "{recovered:?}"
+        );
+        std::fs::remove_file(path).unwrap();
+    }
     #[test]
     fn pointing_gradient_moves_an_echo_to_zenith_without_changing_coherence() {
         let baseline = [12., 0., 0., 15., -12., 15., 20., 9., -7., -11.];

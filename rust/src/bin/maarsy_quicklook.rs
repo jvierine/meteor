@@ -22,6 +22,8 @@ struct Args {
     all_events: bool,
     #[arg(long)]
     center_only: bool,
+    #[arg(long)]
+    beam_pattern: Option<PathBuf>,
 }
 fn main() -> Result<()> {
     hdf5::silence_errors(true);
@@ -120,7 +122,14 @@ fn main() -> Result<()> {
         };
         let cal_start = Instant::now();
         let cal = if args.center_only {
-            calibration::center_beam(&events, &selected, &channels, reference, radius)?
+            calibration::center_beam(
+                &events,
+                &selected,
+                &channels,
+                reference,
+                radius,
+                args.beam_pattern.as_deref(),
+            )?
         } else {
             calibration::calibrate(
                 &events,
@@ -150,7 +159,9 @@ fn main() -> Result<()> {
         io::text_attr(
             &file,
             "pointing_assumption",
-            if args.center_only {
+            if args.beam_pattern.is_some() {
+                "training spatial beam pattern is aligned with the supplied zenith beam template; pointing phase gradient only; held-out events are not used for alignment"
+            } else if args.center_only {
                 "training central SNR-density peak is assumed zenith; phase-gradient only, no free channel selfcal; kernel sigma 0.75 degrees, central radius 3 degrees; recentering is not independent validation"
             } else {
                 "training SNR-weighted median is forced to zenith; recentering alone is not validation"
@@ -221,7 +232,11 @@ fn main() -> Result<()> {
                 .map(|(&w, &h)| if h == held { w } else { 0. })
                 .collect();
             for positions in [&cal.before, &cal.after] {
-                let peak = calibration::beam_peak(positions, &w)?;
+                let peak = if let Some(path) = &args.beam_pattern {
+                    calibration::template_peak(positions, &w, path)?
+                } else {
+                    calibration::beam_peak(positions, &w)?
+                };
                 peaks.extend(peak.map(|v| (-v).asin().to_degrees()));
             }
         }
@@ -231,6 +246,9 @@ fn main() -> Result<()> {
             &peaks,
             &[2, 2, 2],
         )?;
+        if args.beam_pattern.is_some() {
+            io::text_attr(&file,"pointing_estimator","template correlation: log(1+SNR-bin/median-positive-bin) vs log(1+beam_gain/0.003); radius 5 degrees; 61 bins; original raw cross-phases are corrected and re-imaged")?;
+        }
         io::data(
             &file,
             "heldout_snr_weighted_coherence_before_after",
