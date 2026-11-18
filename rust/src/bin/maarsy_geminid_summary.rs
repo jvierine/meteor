@@ -1,0 +1,113 @@
+//! Paired radiant histories and solar-trend/diurnal decomposition, native HDF5.
+#[cfg(feature = "pipeline")]
+mod pipeline {
+    use anyhow::{ensure, Result};
+    use clap::Parser;
+    use maarsy_native::study::io;
+    use nalgebra::{DMatrix, DVector};
+    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use serde_json::json;
+    use std::path::PathBuf;
+    const CASES: [&str;3] = ["original_enu", "original_gcrs", "calibrated_gcrs"];
+    #[derive(Parser)]
+    struct Args { #[arg(long)] input: PathBuf, #[arg(long)] output: PathBuf }
+    fn quantile(v: &[f64], q: f64) -> f64 {
+        let mut sorted = v.to_vec(); sorted.sort_by(f64::total_cmp);
+        let p = q * (sorted.len()-1) as f64; let i = p.floor() as usize;
+        sorted[i] + (sorted[p.ceil() as usize] - sorted[i]) * (p-i as f64)
+    }
+    fn robust(a: &DMatrix<f64>, b: &DVector<f64>) -> Result<DVector<f64>> {
+        let mut q = a.clone().svd(true,true).solve(b,1e-10).map_err(|e| anyhow::anyhow!(e))?;
+        for _ in 0..30 {
+            let residual = a * &q - b;
+            let r: Vec<_> = residual.iter().copied().collect(); let median = quantile(&r,0.5);
+            let scale = (1.4826 * quantile(&r.iter().map(|v|(v-median).abs()).collect::<Vec<_>>(),0.5)).max(0.05);
+            let w = residual.map(|r| (1.5*scale/r.abs().max(1e-30)).min(1.).sqrt());
+            let aw = DMatrix::from_fn(a.nrows(),a.ncols(),|i,j| a[(i,j)]*w[i]);
+            let next = aw.svd(true,true).solve(&b.component_mul(&w),1e-10).map_err(|e| anyhow::anyhow!(e))?;
+            let difference = (&q - &next).norm(); q = next;
+            if difference < 1e-9 { break; }
+        }
+        Ok(q)
+    }
+    pub fn run() -> Result<()> {
+        let args = Args::parse(); std::fs::create_dir_all(&args.output)?;
+        let mut paths: Vec<_> = std::fs::read_dir(&args.input)?.filter_map(|e| e.ok().map(|e|e.path())).filter(|p|p.file_name().unwrap().to_string_lossy().ends_with("_event.ud3.h5")).collect(); paths.sort();
+        let mut names=Vec::new(); let mut excluded=Vec::new(); let mut epochs=Vec::new(); let mut all = vec![Vec::<[f64;6]>::new();3];
+        let mut members=0;
+        for path in paths {
+            let h = hdf5::File::open(&path)?;
+            if !h.dataset("geminid_member")?.read_scalar::<bool>()? { continue; }
+            members += 1;
+            let row = (|| -> Result<Vec<[f64;6]>> {
+                let mut row=Vec::new();
+                for case in CASES {
+                    let group = h.group(case)?;
+                    ensure!(group.dataset("converged")?.read_scalar::<bool>()?, "{case} did not converge");
+                    let r: [f64;6] = group.dataset("radiant")?.read_raw::<f64>()?.try_into().map_err(|_| anyhow::anyhow!("radiant dimensions"))?;
+                    ensure!(r.iter().all(|v|v.is_finite()), "nonfinite radiant"); row.push(r);
+                }
+                Ok(row)
+            })();
+            match row {
+                Ok(row) => { names.push(path.file_name().unwrap().to_string_lossy().into_owned()); epochs.push(h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?); for i in 0..3 { all[i].push(row[i]); } }
+                Err(e) => excluded.push(format!("{}: {e:#}",path.file_name().unwrap().to_string_lossy())),
+            }
+        }
+        println!("Reference-selected Geminids: {members}; paired converged: {}; excluded: {}", epochs.len(), excluded.len());
+        ensure!(epochs.len() >= 20, "only {} paired converged Geminids from {members} selected members",epochs.len());
+        let n=epochs.len();
+        let output = hdf5::File::create(args.output.join("radiant_history.h5"))?;
+        io::text_data(&output,"event_name",&names)?;
+        io::text_data(&output,"excluded_events",&excluded)?;
+        io::scalar(&output,"reference_selected_geminids",&(members as u64))?;
+        io::data(&output,"epoch_utc_unix",&epochs,&[n])?;
+        let hour: Vec<_> = epochs.iter().map(|t| (t/3600.+16.04139069818655/15.).rem_euclid(24.)).collect();
+        io::data(&output,"local_mean_solar_hour",&hour,&[n])?;
+        let frame_offsets: Vec<_> = all[0].iter().zip(&all[1]).map(|(a,b)| {
+            let (ra, dec) = (a[0].to_radians(), a[1].to_radians());
+            let (rb, db) = (b[0].to_radians(), b[1].to_radians());
+            (dec.sin()*db.sin()+dec.cos()*db.cos()*(ra-rb).cos()).clamp(-1.,1.).acos().to_degrees()*60.
+        }).collect();
+        io::data(&output,"ENU_to_GCRS_radiant_separation_arcmin",&frame_offsets,&[n])?;
+        println!("ENU-to-GCRS radiant change: median {:.4}, maximum {:.4} arcmin",quantile(&frame_offsets,0.5),quantile(&frame_offsets,1.));
+        io::text_attr(&output,"uncertainty","hourly 95 percent event-resampling intervals; excludes systematic antenna calibration and trajectory model uncertainty")?;
+        io::text_attr(&output,"comparison","same reference-selected meteors converged in all three cases; same original pulse masks; geocentric incoming asymptotes, solar longitude at detection")?;
+        let mut series = Vec::new();
+        for (i,case) in CASES.iter().enumerate() {
+            let group = output.create_group(case)?;
+            io::data(&group,"radiant",&all[i].iter().flatten().copied().collect::<Vec<_>>(),&[n,6])?;
+            let solar: Vec<_> = all[i].iter().map(|r|r[5]).collect(); let center = quantile(&solar,0.5);
+            let design = DMatrix::from_fn(n,4,|r,c| match c {0=>1.,1=>solar[r]-center,2=>(std::f64::consts::TAU*hour[r]/24.).cos(),_=>(std::f64::consts::TAU*hour[r]/24.).sin()});
+            let mut axes=Vec::new();
+            for axis in [3,4] {
+                let y = DVector::from_iterator(n,all[i].iter().map(|r|r[axis]));
+                let q=robust(&design,&y)?;
+                let residual: Vec<_> = (0..n).map(|r|y[r]-q[0]-q[1]*(solar[r]-center)).collect();
+                let ag=group.create_group(if axis==3{"longitude"}else{"latitude"})?;
+                io::data(&ag,"intercept_solar_slope_daily_cos_sin",q.as_slice(),&[4])?;
+                io::data(&ag,"solar_detrended_residual_deg",&residual,&[n])?;
+                let mut rng=StdRng::seed_from_u64(20261118+axis as u64); let mut bins=Vec::new();
+                for h in 0..24 {
+                    let values: Vec<_>=(0..n).filter(|r|hour[*r]>=h as f64&&hour[*r]<(h+1) as f64).map(|r|residual[r]).collect();
+                    if values.len()<5 {continue;}
+                    let draws: Vec<_>=(0..200).map(|_|quantile(&(0..values.len()).map(|_|values[rng.gen_range(0..values.len())]).collect::<Vec<_>>(),0.5)).collect();
+                    bins.push([h as f64+0.5,quantile(&values,0.5),quantile(&draws,0.025),quantile(&draws,0.975),values.len() as f64]);
+                }
+                io::data(&ag,"hourly_median_lower_upper_count",&bins.iter().flatten().copied().collect::<Vec<_>>(),&[bins.len(),5])?;
+                let amplitude=2.*q[2].hypot(q[3]); io::scalar(&ag,"daily_peak_to_peak_deg",&amplitude)?;
+                axes.push(json!({"raw":all[i].iter().map(|r|r[axis]).collect::<Vec<_>>(),"hourly":bins,"daily_peak_to_peak_deg":amplitude,"solar_slope":q[1]}));
+            }
+            println!("{case}: {n} paired meteors; daily peak-to-peak longitude {:.4}, latitude {:.4} deg",axes[0]["daily_peak_to_peak_deg"].as_f64().unwrap(),axes[1]["daily_peak_to_peak_deg"].as_f64().unwrap());
+            series.push(json!({"case":case,"axes":axes}));
+        }
+        output.flush()?;
+        let day: Vec<_> = epochs.iter().map(|t|(t-1669852800.)/86400.+1.).collect();
+        std::fs::write(args.output.join("plot_spec.json"),serde_json::to_vec(&json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"december_utc_day":day,"series":series}))?)?;
+        Ok(())
+    }
+}
+#[cfg(feature = "pipeline")]
+fn main() -> anyhow::Result<()> { pipeline::run() }
+#[cfg(not(feature = "pipeline"))]
+fn main() { eprintln!("Build with --features pipeline"); std::process::exit(2); }

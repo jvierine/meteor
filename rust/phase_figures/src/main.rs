@@ -115,10 +115,58 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
     }
     let filename=format!("calibration_{}.pdf",input["day"].as_str().unwrap());f.save_for_article(dest.join(&filename),&format!("phase_figures/{filename}"))?;Ok(())
 }
+fn geminid_gcrs(input: &Value, dest: &Path) -> Result<()> {
+    let layout = ArticleLayout::new(179.324, 11.)?;
+    let mut f = layout.figure(1., 180.)?;
+    let days = values(&input["december_utc_day"]);
+    let series = input["series"].as_array().unwrap();
+    let names = [r"$\mathrm{Original/ENU}$", r"$\mathrm{Original/GCRS}$", r"$\mathrm{Calibrated/GCRS}$"];
+    let shapes = [MarkerShape::Circle, MarkerShape::Square, MarkerShape::Triangle];
+    for axis in 0..2 {
+        for row in 0..2 {
+            let mut ys = Vec::new();
+            for s in series {
+                if row == 0 { ys.extend(values(&s["axes"][axis]["raw"])); }
+                else { for bin in s["axes"][axis]["hourly"].as_array().unwrap() { ys.push(bin[2].as_f64().unwrap()); ys.push(bin[3].as_f64().unwrap()); } }
+            }
+            let lo = ys.iter().copied().fold(f64::INFINITY,f64::min);
+            let hi = ys.iter().copied().fold(f64::NEG_INFINITY,f64::max);
+            let pad = ((hi-lo)*0.12).max(0.1);
+            let ylabel = match (row, axis) { (0,0) => r"$\lambda-\lambda_\odot\;[{}^\circ]$", (0,_) => r"$\beta\;[{}^\circ]$", (_,0) => r"$\Delta(\lambda-\lambda_\odot)\;[{}^\circ]$", _ => r"$\Delta\beta\;[{}^\circ]$" };
+            let xlabel = if row == 0 { r"$\mathrm{UTC\ day\ in\ December\ 2022}$" } else { r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm{h}]$" };
+            let mut axes = Axes::new(if row==0 {[12.,17.]}else{[0.,24.]}, [lo-pad,hi+pad], xlabel, ylabel);
+            axes.xticks = if row==0 {vec![12.,13.,14.,15.,16.,17.]} else {vec![0.,6.,12.,18.,24.]};
+            let mut p = Panel::new(Rect::new(22.+axis as f64*86.,30.+row as f64*80.,62.,50.),axes);
+            for (i,s) in series.iter().enumerate() {
+                let style = LineStyle::for_series(i);
+                let color = [1,3,5].map(|at| u8::from_str_radix(&style.color[at..at+2],16).unwrap() as f64/255.);
+                let points: Vec<[f64;2]> = if row==0 { days.iter().copied().zip(values(&s["axes"][axis]["raw"])).map(|(x,y)|[x,y]).collect() } else {s["axes"][axis]["hourly"].as_array().unwrap().iter().map(|b|[b[0].as_f64().unwrap(),b[1].as_f64().unwrap()]).collect()};
+                if row==1 {
+                    let bounds:Vec<_> = s["axes"][axis]["hourly"].as_array().unwrap().iter().map(|b|[b[2].as_f64().unwrap(),b[3].as_f64().unwrap()]).collect();
+                    p.errorbars(&points,None,Some(&bounds),&style.color,0.8,2.5,0.8)?;
+                    let mut line = Vec::new();
+                    for point in &points {if line.last().is_some_and(|last:&[f64;2]|point[0]-last[0]>1.5){line.push([f64::NAN;2]);}line.push(*point);}
+                    p.push(Layer::Line(style.line(line)));
+                }
+                p.markers(&mut f,&points,&MarkerStyle {shape:shapes[i],size_pt:if row==0{2.2}else{3.},color})?;
+            }
+            if row==0 && axis==0 {
+                let mut legend = Legend::new((0..3).map(|i| LegendEntry::marker(names[i],shapes[i],LineStyle::for_series(i).color)).collect());
+                legend.position = LegendPosition::OutsideAboveCenter;
+                p.legend = Some(legend);
+            }
+            f.panels.push(p);
+        }
+    }
+    f.labels.push(Label::new(format!(r"$N={}\;\mathrm{{paired\ Geminids}}$",input["events"].as_u64().unwrap()),139.,13.));
+    f.save_for_article(dest.join("geminid_gcrs_radiant_history.pdf"),"phase_figures/geminid_gcrs_radiant_history.pdf")?;
+    Ok(())
+}
 fn main()->Result<()> {
     let args:Vec<String>=std::env::args().collect();
     let input:Value=serde_json::from_str(&fs::read_to_string(&args[1])?)?;
     let dest=Path::new(&args[2]);fs::create_dir_all(dest)?;
+    if input["kind"].as_str()==Some("geminid_gcrs"){return geminid_gcrs(&input,dest);}
     if input["kind"].as_str()==Some("pointing"){return pointing(&input,dest);}
     let layout=ArticleLayout::new(179.324,11.)?;
     let months=input["months"].as_array().unwrap();
