@@ -18,9 +18,18 @@ pub struct Voltage {
     pub sampling_rate: f64,
 }
 pub fn read_ud3(path: &Path) -> Result<Voltage> {
-    let actual=if path.exists(){path.to_path_buf()}else{path.with_extension("ud3.bz2")};
-    let file=std::fs::File::open(&actual).with_context(||format!("raw voltage {}",actual.display()))?;
-    let stream:Box<dyn Read>=if actual.extension().is_some_and(|e|e=="bz2"){Box::new(bzip2::read::MultiBzDecoder::new(file))}else{Box::new(file)};
+    let actual = if path.exists() {
+        path.to_path_buf()
+    } else {
+        path.with_extension("ud3.bz2")
+    };
+    let file = std::fs::File::open(&actual)
+        .with_context(|| format!("raw voltage {}", actual.display()))?;
+    let stream: Box<dyn Read> = if actual.extension().is_some_and(|e| e == "bz2") {
+        Box::new(bzip2::read::MultiBzDecoder::new(file))
+    } else {
+        Box::new(file)
+    };
     let mut reader = BufReader::new(stream);
     let mut fields = BTreeMap::new();
     let epoch;
@@ -71,7 +80,11 @@ pub fn read_ud3(path: &Path) -> Result<Voltage> {
             )
         })
         .collect::<Vec<_>>();
-    let resolution = if number("M_RESOLUTION")>0.{number("M_RESOLUTION")}else{number("RESOLUTION")};
+    let resolution = if number("M_RESOLUTION") > 0. {
+        number("M_RESOLUTION")
+    } else {
+        number("RESOLUTION")
+    };
     ensure!(
         resolution == 150. || resolution == 300.,
         "unsupported UD3 range resolution {resolution}"
@@ -372,23 +385,39 @@ pub fn measure(
 mod tests {
     use super::*;
     #[test]
-    fn legacy_plain_resolution_header_is_read_without_guessing(){
-        let path=std::env::temp_dir().join(format!("maarsy-legacy-header-{}.ud3",std::process::id()));
-        let mut bytes=b"EXPTAG meso017\nGATES 2\nRESOLUTION 300\nRANGE 90000\nDATA 1000\n".to_vec();bytes.extend(vec![0_u8;10*2*16*4]);
-        std::fs::write(&path,bytes).unwrap();let v=read_ud3(&path).unwrap();
-        assert_eq!(v.sampling_rate,500000.);assert_eq!(v.minimum_range,90000.);assert_eq!(v.pulses,10);
+    fn legacy_plain_resolution_header_is_read_without_guessing() {
+        let path =
+            std::env::temp_dir().join(format!("maarsy-legacy-header-{}.ud3", std::process::id()));
+        let mut bytes =
+            b"EXPTAG meso017\nGATES 2\nRESOLUTION 300\nRANGE 90000\nDATA 1000\n".to_vec();
+        bytes.extend(vec![0_u8; 10 * 2 * 16 * 4]);
+        std::fs::write(&path, bytes).unwrap();
+        let v = read_ud3(&path).unwrap();
+        assert_eq!(v.sampling_rate, 500000.);
+        assert_eq!(v.minimum_range, 90000.);
+        assert_eq!(v.pulses, 10);
         std::fs::remove_file(path).unwrap();
     }
     #[test]
-    fn compressed_raw_voltage_replays_without_unpacking_source(){
+    fn compressed_raw_voltage_replays_without_unpacking_source() {
         use std::io::Write;
-        let base=std::env::temp_dir().join(format!("maarsy-raw-{}.ud3",std::process::id()));
-        let compressed=base.with_extension("ud3.bz2");
-        let file=std::fs::File::create(&compressed).unwrap();
-        let mut encoder=bzip2::write::BzEncoder::new(file,bzip2::Compression::default());
-        encoder.write_all(b"EXPTAG meso017\nGATES 2\nM_GATES 2\nM_RESOLUTION 300\nM_RANGE 90000\nDATA 1000\n").unwrap();
-        for _ in 0..10*2*16{encoder.write_all(&[3,0,254,255]).unwrap();}encoder.finish().unwrap();
-        let v=read_ud3(&base).unwrap();assert_eq!(v.pulses,10);assert_eq!(v.ranges,2);assert_eq!(v.z[0],C::new(3.,-2.));
+        let base = std::env::temp_dir().join(format!("maarsy-raw-{}.ud3", std::process::id()));
+        let compressed = base.with_extension("ud3.bz2");
+        let file = std::fs::File::create(&compressed).unwrap();
+        let mut encoder = bzip2::write::BzEncoder::new(file, bzip2::Compression::default());
+        encoder
+            .write_all(
+                b"EXPTAG meso017\nGATES 2\nM_GATES 2\nM_RESOLUTION 300\nM_RANGE 90000\nDATA 1000\n",
+            )
+            .unwrap();
+        for _ in 0..10 * 2 * 16 {
+            encoder.write_all(&[3, 0, 254, 255]).unwrap();
+        }
+        encoder.finish().unwrap();
+        let v = read_ud3(&base).unwrap();
+        assert_eq!(v.pulses, 10);
+        assert_eq!(v.ranges, 2);
+        assert_eq!(v.z[0], C::new(3., -2.));
         std::fs::remove_file(compressed).unwrap();
     }
     #[test]
