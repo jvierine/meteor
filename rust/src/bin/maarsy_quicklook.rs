@@ -18,6 +18,10 @@ struct Args {
     max_events: usize,
     #[arg(long, default_value_t = 2)]
     iterations: usize,
+    #[arg(long)]
+    all_events: bool,
+    #[arg(long)]
+    center_only: bool,
 }
 fn main() -> Result<()> {
     hdf5::silence_errors(true);
@@ -52,7 +56,11 @@ fn main() -> Result<()> {
         "too few catalogue entries on requested day"
     );
     let available = names.len();
-    let candidates = (args.max_events * 4).min(names.len());
+    let candidates = if args.all_events {
+        names.len()
+    } else {
+        (args.max_events * 4).min(names.len())
+    };
     let selected = (0..candidates)
         .map(|i| names[i * (names.len() - 1) / (candidates - 1)].clone())
         .collect();
@@ -65,13 +73,29 @@ fn main() -> Result<()> {
     let (pool, errors) = io::read_events(&job);
     ensure!(errors.is_empty(), "event read errors: {errors:?}");
     let mut events = Vec::new();
-    for training in [true, false] {
-        let quota = if training { args.max_events * 4 / 5 } else { args.max_events - args.max_events * 4 / 5 };
-        let subset: Vec<_> = pool.iter().filter(|e| e.train == training).collect();
-        ensure!(subset.len() >= quota, "only {} eligible {} events in {} candidates", subset.len(), if training {"training"} else {"validation"}, candidates);
-        for i in 0..quota { events.push(subset[i*(subset.len()-1)/(quota-1)].clone()); }
+    if args.all_events {
+        events = pool;
+    } else {
+        for training in [true, false] {
+            let quota = if training {
+                args.max_events * 4 / 5
+            } else {
+                args.max_events - args.max_events * 4 / 5
+            };
+            let subset: Vec<_> = pool.iter().filter(|e| e.train == training).collect();
+            ensure!(
+                subset.len() >= quota,
+                "only {} eligible {} events in {} candidates",
+                subset.len(),
+                if training { "training" } else { "validation" },
+                candidates
+            );
+            for i in 0..quota {
+                events.push(subset[i * (subset.len() - 1) / (quota - 1)].clone());
+            }
+        }
     }
-    events.sort_by(|a,b| a.name.cmp(&b.name));
+    events.sort_by(|a, b| a.name.cmp(&b.name));
     io::geometry(&events)?;
     if world.rank() == 0 {
         io::sidecar(&job, &events, &errors, &args.output, 0, world.size(), true)?;
@@ -95,25 +119,42 @@ fn main() -> Result<()> {
             ("hexagon", vec![0, 1, 2], vec![9, 10, 15], 9, 0.305)
         };
         let cal_start = Instant::now();
-        let cal = calibration::calibrate(
-            &events,
-            &selected,
-            &channels,
-            reference,
-            args.iterations,
-            radius,
-        )?;
-        let file = hdf5::File::create(args.output.join(format!("{name}.h5")))?;
+        let cal = if args.center_only {
+            calibration::center_beam(&events, &selected, &channels, reference, radius)?
+        } else {
+            calibration::calibrate(
+                &events,
+                &selected,
+                &channels,
+                reference,
+                args.iterations,
+                radius,
+            )?
+        };
+        let temporary = args.output.join(format!("{name}.partial.h5"));
+        let file = hdf5::File::create(&temporary)?;
         io::text_attr(
             &file,
             "scope",
             "small calibration-only feedback test; not a monthly drift or radiant result",
         )?;
-        io::text_attr(&file,"selection","time-stratified catalogue candidates; current do_orbit=true; fixed filename hash train/test, 80/20 event quotas; all valid pulses")?;
+        io::text_attr(
+            &file,
+            "selection",
+            if args.all_events {
+                "all catalogue events for one day with current do_orbit=true; fixed filename hash train/test; all valid pulses"
+            } else {
+                "time-stratified accepted events; fixed filename hash train/test, 80/20 event quotas; all valid pulses"
+            },
+        )?;
         io::text_attr(
             &file,
             "pointing_assumption",
-            "training SNR-weighted median is forced to zenith; recentering alone is not validation",
+            if args.center_only {
+                "training central SNR-density peak is assumed zenith; phase-gradient only, no free channel selfcal; kernel sigma 0.75 degrees, central radius 3 degrees; recentering is not independent validation"
+            } else {
+                "training SNR-weighted median is forced to zenith; recentering alone is not validation"
+            },
         )?;
         io::text_data(
             &file,
@@ -172,6 +213,24 @@ fn main() -> Result<()> {
         io::data(&file, "heldout_hist_after", &hold_after, &[bins, bins])?;
         io::data(&file, "angle_edges_deg", &edges, &[bins + 1])?;
         let validation = [coherence(&cal.before), coherence(&cal.after)];
+        let mut peaks = Vec::new();
+        for held in [false, true] {
+            let w: Vec<_> = weights
+                .iter()
+                .zip(&heldout)
+                .map(|(&w, &h)| if h == held { w } else { 0. })
+                .collect();
+            for positions in [&cal.before, &cal.after] {
+                let peak = calibration::beam_peak(positions, &w)?;
+                peaks.extend(peak.map(|v| (-v).asin().to_degrees()));
+            }
+        }
+        io::data(
+            &file,
+            "central_peak_train_test_before_after_east_north_deg",
+            &peaks,
+            &[2, 2, 2],
+        )?;
         io::data(
             &file,
             "heldout_snr_weighted_coherence_before_after",
@@ -179,6 +238,8 @@ fn main() -> Result<()> {
             &[2],
         )?;
         file.flush()?;
+        drop(file);
+        std::fs::rename(temporary, args.output.join(format!("{name}.h5")))?;
         let phase: Vec<_> = cal.phase.iter().map(|v| v.to_degrees()).collect();
         let spec = json!({"months":[{"day":args.day,"row_label":"All pulses","edges":edges,"hist_before":before,"hist_after":after,"phase_deg":phase},
             {"day":args.day,"row_label":"Held-out pulses","edges":edges,"hist_before":hold_before,"hist_after":hold_after,"phase_deg":phase}],"geminids":{}});
@@ -188,7 +249,7 @@ fn main() -> Result<()> {
         )?;
         println!(
             "{}",
-            json!({"stage":"quicklook","group":name,"catalogue_events_in_day":available,"accepted_events":events.len(),"training_events":events.iter().filter(|e|e.train).count(),"heldout_events":events.iter().filter(|e|!e.train).count(),"pulses":n,"heldout_pulses":heldout.iter().filter(|v|**v).count(),"heldout_coherence_before_after":validation,"calibration_seconds":cal_start.elapsed().as_secs_f64(),"elapsed_seconds":started.elapsed().as_secs_f64(),"mpi_ranks":world.size()})
+            json!({"stage":"quicklook","group":name,"method":if args.center_only{"pointing phase gradient"}else{"selfcal"},"catalogue_events_in_day":available,"accepted_events":events.len(),"training_events":events.iter().filter(|e|e.train).count(),"heldout_events":events.iter().filter(|e|!e.train).count(),"pulses":n,"heldout_pulses":heldout.iter().filter(|v|**v).count(),"central_peaks_train_before_after_test_before_after_deg":peaks,"heldout_coherence_before_after":validation,"calibration_seconds":cal_start.elapsed().as_secs_f64(),"elapsed_seconds":started.elapsed().as_secs_f64(),"mpi_ranks":world.size()})
         );
     }
     Ok(())

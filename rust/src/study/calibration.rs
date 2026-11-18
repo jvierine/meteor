@@ -12,6 +12,117 @@ pub struct Calibration {
     pub history: Vec<f64>,
     pub history_width: usize,
 }
+
+/// Peak of the central SNR-weighted distribution, not the median of sidelobes.
+pub fn beam_peak(positions: &[f64], weights: &[f64]) -> Result<[f64; 2]> {
+    ensure!(positions.len() == weights.len() * 3, "peak dimensions");
+    let radius = 3.0_f64.to_radians().sin();
+    let width = 0.75_f64.to_radians().sin();
+    let points: Vec<_> = weights
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &w)| {
+            let l = positions[3 * i];
+            let m = positions[3 * i + 1];
+            (w > 0. && w.is_finite() && l * l + m * m < radius * radius).then_some((l, m, w))
+        })
+        .collect();
+    ensure!(points.len() >= 20, "too few central pulses for beam peak");
+    let total = points.iter().map(|v| v.2).sum::<f64>();
+    let density = |x: &[f64], _: Option<&mut [f64]>, _: &mut ()| {
+        points
+            .iter()
+            .map(|&(l, m, w)| {
+                w * (-((l - x[0]).powi(2) + (m - x[1]).powi(2)) / (2. * width * width)).exp()
+            })
+            .sum::<f64>()
+            / total
+    };
+    let bound = 2.0_f64.to_radians().sin();
+    let mut peak = vec![0., 0.];
+    let mut best = -1.;
+    for i in 0..=20 {
+        for j in 0..=20 {
+            let x = [
+                -bound + 2. * bound * i as f64 / 20.,
+                -bound + 2. * bound * j as f64 / 20.,
+            ];
+            let score = density(&x, None, &mut ());
+            if score > best {
+                best = score;
+                peak.copy_from_slice(&x);
+            }
+        }
+    }
+    let mut opt = Nlopt::new(Algorithm::Neldermead, 2, density, Target::Maximize, ());
+    opt.set_lower_bounds(&[-bound; 2])
+        .map_err(|e| anyhow::anyhow!("peak bounds: {e:?}"))?;
+    opt.set_upper_bounds(&[bound; 2])
+        .map_err(|e| anyhow::anyhow!("peak bounds: {e:?}"))?;
+    opt.set_initial_step(&[0.001; 2])
+        .map_err(|e| anyhow::anyhow!("peak step: {e:?}"))?;
+    opt.set_xtol_abs(&[1e-7; 2])
+        .map_err(|e| anyhow::anyhow!("peak tolerance: {e:?}"))?;
+    opt.set_maxeval(200)
+        .map_err(|e| anyhow::anyhow!("peak evaluations: {e:?}"))?;
+    opt.optimize(&mut peak)
+        .map_err(|e| anyhow::anyhow!("peak optimizer: {e:?}"))?;
+    Ok([peak[0], peak[1]])
+}
+
+/// A pointing-only phase gradient preserves the original relative calibration.
+pub fn center_beam(
+    events: &[Event],
+    selected: &[usize],
+    channels: &[usize],
+    reference: usize,
+    radius: f64,
+) -> Result<Calibration> {
+    let first = &events[0];
+    let pairs: Vec<_> = selected.iter().map(|&i| first.pairs[i]).collect();
+    let baseline: Vec<_> = pairs
+        .iter()
+        .flat_map(|[a, b]| {
+            [
+                K * (first.xy[*b][0] - first.xy[*a][0]),
+                K * (first.xy[*b][1] - first.xy[*a][1]),
+            ]
+        })
+        .collect();
+    let mut z = Vec::new();
+    let mut weights = Vec::new();
+    for e in events {
+        for p in 0..e.time.len() {
+            weights.push(if e.train { e.snr[p] } else { 0. });
+            for (&idx, &[a, b]) in selected.iter().zip(&pairs) {
+                z.push(
+                    e.raw[p * e.pairs.len() + idx]
+                        * C::from_polar(1., (PHASE_DEG[b] - PHASE_DEG[a]).to_radians()),
+                );
+            }
+        }
+    }
+    let before = image(&z, &baseline, radius)?;
+    let peak = beam_peak(&before, &weights)?;
+    let mut phase = [0.; 16];
+    for &ch in channels {
+        phase[ch] = -K
+            * ((first.xy[ch][0] - first.xy[reference][0]) * peak[0]
+                + (first.xy[ch][1] - first.xy[reference][1]) * peak[1]);
+    }
+    for (i, v) in z.iter_mut().enumerate() {
+        let [a, b] = pairs[i % pairs.len()];
+        *v *= C::from_polar(1., phase[b] - phase[a]);
+    }
+    let after = image(&z, &baseline, radius)?;
+    Ok(Calibration {
+        before,
+        after,
+        phase,
+        history: peak.to_vec(),
+        history_width: 2,
+    })
+}
 pub fn image(z: &[C], baseline: &[f64], radius: f64) -> Result<Vec<f64>> {
     let nb = baseline.len() / 2;
     ensure!(nb > 0 && z.len() % nb == 0, "invalid imaging arrays");
@@ -261,6 +372,25 @@ pub fn calibrate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pointing_gradient_moves_an_echo_to_zenith_without_changing_coherence() {
+        let baseline = [12., 0., 0., 15., -12., 15., 20., 9., -7., -11.];
+        let offset = [0.013, -0.008];
+        let raw: Vec<_> = baseline
+            .chunks(2)
+            .map(|b| C::from_polar(1., b[0] * offset[0] + b[1] * offset[1]))
+            .collect();
+        let before = image(&raw, &baseline, 0.105).unwrap();
+        let corrected: Vec<_> = raw
+            .iter()
+            .zip(baseline.chunks(2))
+            .map(|(z, b)| z * C::from_polar(1., -b[0] * offset[0] - b[1] * offset[1]))
+            .collect();
+        let after = image(&corrected, &baseline, 0.105).unwrap();
+        assert!((before[0] - offset[0]).abs() < 1e-6 && (before[1] - offset[1]).abs() < 1e-6);
+        assert!(after[0].abs() < 1e-6 && after[1].abs() < 1e-6);
+        assert!((before[2] - after[2]).abs() < 1e-10);
+    }
     #[test]
     fn receiver_phase_fit_recovers_known_offsets() {
         let d = [-1., 0., 0., -1., -1., 1.];
