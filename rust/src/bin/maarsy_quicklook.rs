@@ -27,8 +27,8 @@ fn main() -> Result<()> {
         "invalid day"
     );
     ensure!(
-        (30..=100).contains(&args.max_events),
-        "quick test restricted to 30--100 events"
+        (30..=1000).contains(&args.max_events),
+        "single-day test restricted to 30--1000 events"
     );
     let universe = mpi::initialize().context("MPI initialized")?;
     let world = universe.world();
