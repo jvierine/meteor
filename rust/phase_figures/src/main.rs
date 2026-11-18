@@ -5,6 +5,12 @@ use serde_json::Value;
 use std::{fs,path::Path};
 
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
+fn calibration_display_extent(input:&Value)->Result<f64>{
+    let data_limit=input["extent_deg"].as_f64().unwrap_or(6.1);
+    let limit=input["display_extent_deg"].as_f64().unwrap_or(data_limit.min(7.));
+    ensure!(limit.is_finite()&&limit>0.&&limit<=data_limit,"display extent must lie inside the computed field");
+    Ok(limit)
+}
 
 struct FullArrayBeam {
     grid: Vec<f64>,
@@ -63,6 +69,15 @@ impl FullArrayBeam {
 mod beam_tests {
     use super::*;
     #[test]
+    fn central_view_preserves_the_stored_search_extent(){
+        let input=serde_json::json!({"extent_deg":10.});
+        assert_eq!(calibration_display_extent(&input).unwrap(),7.);
+        assert_eq!(input["extent_deg"].as_f64(),Some(10.));
+        assert_eq!(calibration_display_extent(&serde_json::json!({"extent_deg":6.1})).unwrap(),6.1);
+        assert_eq!(calibration_display_extent(&serde_json::json!({"extent_deg":10.,"display_extent_deg":5.})).unwrap(),5.);
+        assert!(calibration_display_extent(&serde_json::json!({"extent_deg":10.,"display_extent_deg":11.})).is_err());
+    }
+    #[test]
     fn interpolation_matches_configuration_axis_order() {
         let beam = FullArrayBeam { grid: vec![-1., 0., 1.], gain: (1..=9).map(f64::from).collect() };
         assert_eq!(beam.sample(-0.5, 0.5), 4.);
@@ -92,7 +107,8 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
     }else{([0.00001,0.05],vec![0.00001,0.001,0.05],r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$")};
     let scale=f.scale(Scale::new(bounds,Normalization::Log,ColorMap::sequential())?);
     for (i,key) in ["before","after"].iter().enumerate(){
-        let limit=input["extent_deg"].as_f64().unwrap_or(6.1);let ticks=if limit>=10.{vec![-10.,-5.,0.,5.,10.]}else{vec![-4.,0.,4.]};
+        let limit=calibration_display_extent(input)?;
+        let ticks=if limit>=10.{vec![-10.,-5.,0.,5.,10.]}else if limit>=7.{vec![-6.,-3.,0.,3.,6.]}else{vec![-4.,0.,4.]};
         let x=19.+85.*i as f64;let mut axes=Axes::new([-limit,limit],[-limit,limit],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=ticks.clone();axes.yticks=ticks;
         let mut panel=Panel::new(Rect::new(x,28.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
         panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));
