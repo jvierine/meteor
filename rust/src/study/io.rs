@@ -209,9 +209,10 @@ fn read_event(path: &Path) -> Result<Option<Event>> {
         "invalid antenna geometry"
     );
     let xy = x.iter().zip(y).map(|(x, y)| [*x, y]).collect();
-    let old: BTreeSet<_> = h.dataset("gidx")?.read_raw::<i64>()?.into_iter().collect();
+    let old_indices = h.dataset("gidx")?.read_raw::<i64>()?;
+    let old: BTreeSet<_> = old_indices.iter().copied().collect();
     let times = h.dataset("t_idx")?.read_raw::<i64>()?;
-    let ranges = h.dataset("r")?.read_raw::<f64>()?;
+    let ranges = measured_ranges(&h, shape[0], &old_indices)?;
     let fit: BTreeSet<_> = h
         .dataset("msis_timevec")?
         .read_raw::<f64>()?
@@ -284,6 +285,37 @@ fn read_event(path: &Path) -> Result<Option<Event>> {
         minimum_range: rvec[0],
     };
     Ok(Some(event))
+}
+
+fn measured_ranges(h: &File, count: usize, retained: &[i64]) -> Result<Vec<f64>> {
+    if h.link_exists("r") {
+        let ranges = h.dataset("r")?.read_raw::<f64>()?;
+        ensure!(ranges.len() == count, "measured range array not aligned");
+        return Ok(ranges);
+    }
+    // Legacy rv contains measured (not trajectory-model) ranges at gidx rows.
+    // Coarse gates fill other rows for calibration; rv takes precedence for fits.
+    let mut ranges = vec![f64::NAN; count];
+    if h.link_exists("r_idx") && h.link_exists("rvec") {
+        let gates = h.dataset("r_idx")?.read_raw::<i64>()?;
+        let grid = h.dataset("rvec")?.read_raw::<f64>()?;
+        for (r, gate) in ranges.iter_mut().zip(gates) {
+            if gate >= 0 {
+                if let Some(value) = grid.get(gate as usize) {
+                    *r = *value;
+                }
+            }
+        }
+    }
+    if h.link_exists("rv") {
+        let rv = h.dataset("rv")?.read_raw::<f64>()?;
+        ensure!(rv.len() == retained.len(), "legacy rv/gidx mismatch");
+        for (&index, value) in retained.iter().zip(rv) {
+            ensure!(index >= 0 && (index as usize) < count, "invalid gidx");
+            ranges[index as usize] = value;
+        }
+    }
+    Ok(ranges)
 }
 pub fn read_events(job: &Job) -> (Vec<Event>, Vec<String>) {
     let mut events = Vec::new();
@@ -595,6 +627,22 @@ pub fn sidecar(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn legacy_ranges_preserve_measured_retained_values_and_all_rows() {
+        let path =
+            std::env::temp_dir().join(format!("maarsy-legacy-ranges-{}.h5", std::process::id()));
+        {
+            let h = hdf5::File::create(&path).unwrap();
+            super::data(&h, "rvec", &[90_000_f64, 90_150., 90_300.], &[3]).unwrap();
+            super::data(&h, "r_idx", &[0_i64, 1, 2, -1], &[4]).unwrap();
+            super::data(&h, "rv", &[90_162_f64, 90_288.], &[2]).unwrap();
+            let ranges = super::measured_ranges(&h, 4, &[1, 2]).unwrap();
+            assert_eq!(&ranges[..3], &[90_000., 90_162., 90_288.]);
+            assert!(ranges[3].is_nan());
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn legacy_empty_float_filename_array_is_an_empty_catalogue() {
         let path =

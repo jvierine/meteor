@@ -35,6 +35,11 @@ pub fn fit(
     let t: Vec<_> = indices.iter().map(|i| e.time[*i]).collect();
     let mut xyz = Vec::with_capacity(n * 3);
     for &i in &indices {
+        ensure!(
+            e.range[i].is_finite() && e.range[i] > 0.,
+            "missing measured range for original trajectory pulse {}",
+            e.pulse[i]
+        );
         let l = directions[3 * i];
         let m = directions[3 * i + 1];
         ensure!(
