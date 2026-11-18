@@ -17,13 +17,16 @@ are retained as superseded experiments, not the current displayed result.
 The orbit-lookback/solar-reference panel and the unverified public-catalogue
 units-error discussion have been removed from the memo.
 
-`speed_direct_dec05_16/speed_hypothesis.h5` retains the 655 paired fixed-speed
-counterfactuals. Both fitted directions and positions stay fixed, with no
-refit/reselection. Common pooled maximum ground speed is 42.3542 km/s and p95
-is 37.2639 km/s. Recalibrated direct hourly-median spans (longitude, latitude)
-are (1.8438,1.0638) deg at measured speeds, (2.1953,0.8745) at the maximum,
-and (1.9516,1.0574) at p95. There is no removal of the daily pattern; the small
-latitude improvement depends on the chosen fixed speed. HDF5 retains exact
+`speed_upper_hourly_dec05_16/speed_hypothesis.h5` retains the final 655 paired
+fixed-speed counterfactuals. Both fitted directions and positions stay fixed,
+with no refit/reselection. The reference 35.7384 km/s is the maximum of the
+original-phase hourly median ground speeds over bins with at least ten
+meteors. The user rejected the prior literal individual maximum 42.3542 km/s,
+which is an outlying fit, as a representative Geminid speed. Do not restore
+that comparison in the memo. Recalibrated direct hourly-median spans
+(longitude, latitude) are (1.8438,1.0638) deg at measured speeds and
+(1.8748,1.1296) at the final fixed reference. The daily pattern is essentially
+unchanged. HDF5 retains exact
 event radiants, epochs, bin medians and uncertainties; Rustplotlib renders
 `geminid_fixed_speed.pdf`. The measured-speed recalculation matches the
 existing paired radiant datasets within 1e-8 in their stored units.
