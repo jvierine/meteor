@@ -199,10 +199,11 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let histogram = |p: &[f64]| {
         let mut hist = vec![0.; bins * bins];
         for (i, &w) in weights.iter().enumerate() {
-            let x = (((-p[3 * i]).asin().to_degrees() + limit) / (2. * limit) * bins as f64).floor()
-                as isize;
-            let y = (((-p[3 * i + 1]).asin().to_degrees() + limit) / (2. * limit) * bins as f64)
-                .floor() as isize;
+            let x_angle=(-p[3*i]).asin().to_degrees();let y_angle=(-p[3*i+1]).asin().to_degrees();
+            if !x_angle.is_finite() || !y_angle.is_finite() || x_angle.abs()>limit+1e-9 || y_angle.abs()>limit+1e-9{continue;}
+            // As in a standard histogram, the last bin includes the upper edge.
+            let x=(((x_angle+limit)/(2.*limit)*bins as f64).floor() as isize).clamp(0,bins as isize-1);
+            let y=(((y_angle+limit)/(2.*limit)*bins as f64).floor() as isize).clamp(0,bins as isize-1);
             if x >= 0 && y >= 0 && x < bins as isize && y < bins as isize {
                 hist[y as usize * bins + x as usize] += w;
             }
