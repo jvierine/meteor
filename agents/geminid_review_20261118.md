@@ -2,6 +2,18 @@
 
 ## Latest memo update, November 18 evening
 
+The user explicitly requires INCLUDING December 12 even though it contributed
+to phase calibration. Do not reintroduce an independent-date exclusion.
+The current narrower reference selection is `dec05_16_strict_all`: 867 paired
+events including 212 on December 12, versus 655 in the superseded excluded-day
+experiment. `speed_strict_all_dec05_16` contains the corresponding updated
+fixed-speed test. Upper original-phase hourly-median speed is 35.7417 km/s.
+Measured/fixed recalibrated hourly spans are 1.7238/1.7749 deg in longitude
+and 1.2797/1.2508 deg in latitude. The pattern remains. Angular speed
+sensitivity is median 0.0992 deg/(km/s), 95% range 0.0529--0.1693.
+The memo no longer calls this sample independent or discusses excluding
+calibration dates. The older excluded-day results below are historical only.
+
 The displayed range is now December 5--16: 1,263 broad paired events and
 655 strict independent-date events (excluding calibration date December 12).
 New results are in `dec05_16_full`, `dec05_16_independent`,

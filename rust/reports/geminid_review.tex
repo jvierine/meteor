@@ -69,8 +69,8 @@ phase corrections in radians (bottom).}
 \clearpage
 \textbf{3. Does recalibration remove the daily radiant variation?}
 
-No. The independent check excludes December 12 because it contributed to the
-calibration. It uses 655 paired events on December 5--11 and 13--16, selected once from
+No. The comparison uses 867 paired events from December 5--16, including
+December 12, selected once from
 the original radiant within $5^\circ$ of RA $113.2^\circ$, declination
 $32.5^\circ$, and $30<V_g<40$ km\,s$^{-1}$. Selection and the original pulse
 masks are held fixed across both refits, which use GCRS propagation. ``Original'' denotes the
@@ -80,7 +80,7 @@ comparison; these are not simply the archived orbit values.
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/figures/geminid_daily_radiants.include.tex}
-\caption{Independent-date hourly medians and 95\% event-bootstrap intervals,
+\caption{Hourly medians and 95\% event-bootstrap intervals,
 relative to each sample's overall median. Dashed grey: apparent radiant elevation
 (right axes), not the echo's viewing elevation.}
 \end{figure}
@@ -105,9 +105,9 @@ state, keeps the geocentric azimuth fixed, and transforms the corrected
 radiant to J2000. It does not integrate the trajectory backward to remove
 zenithal attraction. Our MAARSY analysis obtains the same correction from
 the incoming hyperbolic trajectory.
-For the independent sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
+For this sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
 at fixed measured direction gives median angular sensitivity
-0.100$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
+0.099$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
 0.053--0.169$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
 1 km\,s$^{-1}$ error does not by itself produce a degree-scale radiant shift
 for these geometries. Some daily ground-speed variation is physically
@@ -124,14 +124,14 @@ same events; colours match Figure 3. Grey: radiant elevation (right axis).}
 \clearpage
 \textbf{Does fixing the speed reduce the daily variation?}
 
-For the same 655 events, we retain each fitted position and velocity direction
+For the same 867 events, we retain each fitted position and velocity direction
 and replace the ground-relative speed by 35.74 km\,s$^{-1}$, the highest
 original-phase hourly median among bins with at least ten meteors, before
 recomputing the rotation and zenithal-attraction corrections.
 There is no refitting or change in event selection.
 The daily variation is essentially unchanged: the recalibrated hourly-median
-span changes from $1.84^\circ$ to $1.87^\circ$ in longitude and from
-$1.06^\circ$ to $1.13^\circ$ in latitude.
+span changes from $1.72^\circ$ to $1.77^\circ$ in longitude and from
+$1.28^\circ$ to $1.25^\circ$ in latitude.
 
 \begin{figure}[h!]
 \centering
@@ -206,8 +206,7 @@ Top: individual geocentric radiants using the detection-time solar zero point;
 longitude is unwrapped around the reference median. Bottom: median-centered
 hourly medians, 95\% event-bootstrap intervals, and apparent radiant elevation
 on the right axes (dashed grey). All paired events, including outliers, remain
-in this overview. December 12 is part of the calibration sample; the
-independent-date results are reported separately. One accepted source event
+in this overview. One accepted source event
 has an Earth-bound fitted state and no usable geocentric radiant; that
 exclusion is recorded separately.}
 \end{figure}
