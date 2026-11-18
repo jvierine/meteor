@@ -92,7 +92,31 @@ pub fn phase_fit(summed: &[C], design: &[f64], initial: &[f64]) -> Result<Vec<f6
     let mut x = initial.to_vec();
     match optimizer.optimize(&mut x) {
         Ok(_) => Ok(x),
-        Err((status, _)) => bail!("native channel-phase optimizer: {status:?}"),
+        Err((_, _)) => {
+            // A near-stationary L-BFGS line search can fail its stringent step
+            // test. Refine the same objective from that solution, not a new fit.
+            let mut fallback =
+                Nlopt::new(Algorithm::Neldermead, nf, objective, Target::Minimize, ());
+            fallback
+                .set_initial_step(&vec![0.01; nf])
+                .map_err(|e| anyhow::anyhow!("phase fallback step: {e:?}"))?;
+            fallback
+                .set_xtol_abs(&vec![1e-6; nf])
+                .map_err(|e| anyhow::anyhow!("phase fallback tolerance: {e:?}"))?;
+            fallback
+                .set_ftol_rel(1e-9)
+                .map_err(|e| anyhow::anyhow!("phase fallback tolerance: {e:?}"))?;
+            fallback
+                .set_maxeval(3000)
+                .map_err(|e| anyhow::anyhow!("phase fallback budget: {e:?}"))?;
+            fallback
+                .set_stopval(1e-18)
+                .map_err(|e| anyhow::anyhow!("phase fallback stop: {e:?}"))?;
+            match fallback.optimize(&mut x) {
+                Ok((status, _)) if matches!(status as i32, 1..=4) => Ok(x),
+                other => bail!("native phase fallback did not converge: {other:?}"),
+            }
+        }
     }
 }
 pub fn calibrate(
