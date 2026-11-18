@@ -6,7 +6,7 @@ use std::{fs,path::Path};
 
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
 fn pointing(input:&Value,dest:&Path)->Result<()>{
-    fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,174.)?;
+    fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,163.)?;
     let scale=f.scale(Scale::new([0.00001,0.05],Normalization::Log,ColorMap::sequential())?);
     for (i,key) in ["before","after"].iter().enumerate(){
         let x=19.+85.*i as f64;let mut axes=Axes::new([-6.1,6.1],[-6.1,6.1],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=vec![-4.,0.,4.];axes.yticks=vec![-4.,0.,4.];
@@ -18,9 +18,9 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
     let mut cb=Colorbar::new(Rect::new(19.,93.,146.,2.),scale,r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$",vec![0.00001,0.001,0.05]);cb.horizontal=true;f.colorbars.push(cb);
     let phase=values(&input["phase_deg"]);
     for (column,(channels,labels,title)) in [(vec![1,2,3,4,5,6,7],vec!["A","B","C","D","E","F","M"],"Anemone"),(vec![9,10,15],vec!["B06","C02","B08"],"Hexagon")].iter().enumerate(){
-        let limit=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;
+        let raw=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;let step=if raw>10.{5.}else{1.};let limit=(raw/step).ceil()*step;
         let mut axes=Axes::new([0.5,channels.len() as f64+0.5],[-limit,limit],format!(r"$\mathrm{{{title}\ channel}}$"),r"$\Delta\phi\;[{}^\circ]$");axes.xticks=(1..=channels.len()).map(|i|i as f64).collect();axes.xticklabels=Some(labels.iter().map(|s|s.to_string()).collect());axes.yticks=vec![-limit,0.,limit];
-        let mut panel=Panel::new(Rect::new(19.+85.*column as f64,123.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
+        let mut panel=Panel::new(Rect::new(19.+85.*column as f64,112.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
         let points:Vec<_>=channels.iter().enumerate().map(|(i,ch)|[i as f64+1.,phase[*ch]]).collect();for p in &points{let mut stem=Line::new(vec![[p[0],0.],*p],"#171717");stem.width_pt=1.;panel.push(Layer::Line(stem));}
         panel.markers(&mut f,&points,&MarkerStyle{shape:MarkerShape::Circle,size_pt:4.,color:[0.09;3]})?;f.panels.push(panel);
     }
