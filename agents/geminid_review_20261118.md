@@ -1,0 +1,101 @@
+# December 2022 Geminid review
+
+Development is on `main`; the phase-calibration branch was fast-forwarded into
+main and pushed. Preserve the unrelated local Python edits and the offloaded
+`data` symlink; do not stage the apparent data-file deletions.
+
+The published comparison is the original-pulse-mask baseline, not the ongoing
+consensus-mask experiment. Its fitter was built from clean main at 848a1fc.
+The preserved executable SHA-256 is
+`1171a8d899004253aff27fe804d0323755fcb21dc4b13474f50286286f1f17c7`.
+Both receiver-phase cases use the same re-imaging procedure and original pulse
+mask. Do not identify these refits with the original archived orbit catalogue.
+
+## Access and products
+
+Use the direct VPN route from the global AGENTS instructions:
+`ssh -o ProxyJump=none -o ProxyCommand=none -o ControlPath=none -o BatchMode=yes j@revontuli.uit.no`.
+No reverse tunnel or cron job was created. The bounded MPI runs used 32 ranks
+under user systemd services; the WMPL observation export used one core.
+
+The clean main deployment is `/home/j/src/meteor_geminid_review` on Revontuli.
+GitHub access from that host was unavailable; code was deployed with a normal
+Git push over direct SSH into this clean checkout using updateInstead.
+Data were copied with rsync without permissions/ownership preservation.
+
+Remote products are under
+`/mnt/data/juha/maarsy_phase_study/geminid_review_dec2022_20261118`:
+
+- `fits`: December 8--16, 12,981 accepted source events; one Earth-bound
+  source state is recorded in an error file. There are 1,203 paired Geminids.
+- `extended_full`: 10-degree, 28--42 km/s reference selection.
+- `extended_independent`: 5-degree, 30--40 km/s reference selection, excluding
+  calibration date December 12. There are 640 paired events.
+- `audit/catalogue_dec08_16.h5`: corrected catalogue columns, explicit units,
+  legacy values and excluded-event diagnostics. 1,201 catalogue-state Geminids
+  contribute to its speed/epoch summaries; this is distinct from the per-event
+  refit sample, and the catalogue can be stale relative to event states.
+- `catalogue_epochs_2016_2023.h5`: 81 monthly groups, 1,403,407 finite orbit
+  epochs, original row order, event names, detection time and `kep_t0`.
+- `wmpl_bundle_dec08_16.h5`: 1,203 events and 162,072 pulses; raw visibilities,
+  uncertainties, measured range/Doppler, timing, original masks, original and
+  calibrated LOS, calibration corrections and fitted states/covariances.
+  This approximately 200 MB observation bundle remains on Revontuli.
+- `wmpl_bundle_dec08_16.wmpl_input.json`: small Rust-emitted interchange for
+  the secondary Python reference. The HDF5 bundle remains the science product.
+
+Local data and figures use the matching `results/` directory. Earlier
+December 12--16 pilots and summaries are retained but are superseded by the
+extended products for this memo.
+
+## Scientific findings
+
+`vels` is fitted ground-relative speed at voltage epoch t0, not Vg. The initial
+detection time can be slightly later and is retained separately. True
+two-body detected-state Vg and finite-distance orbit-epoch relative speed are
+separate fields; above-atmosphere extrapolation is separate again.
+
+The archived helper passes AU semimajor axes as metres and uses a north-based
+azimuth convention. The native literal-call reproduction matches December
+slon within about 3.3e-5 degrees. Do not describe this monthly field as ordinary
+lambda-minus-solar-longitude, or presume a separately generated public export
+uses exactly the same field mapping. Original catalogues were not modified.
+
+The solar-reference epoch difference is real: median 12.47 h and 0.528 degrees.
+The calibration does not eliminate the diurnal latitude variation. Beam
+centering is an imposed pointing constraint, not independent absolute proof.
+The December 8--11 and 13--16 independent sample has daily amplitudes
+0.630 to 0.487 degrees in longitude, and 0.527 to 0.609 in latitude, comparing
+original and calibrated phases with GCRS propagation. Event bootstrap uses
+identical resampling indices across cases; systematic errors are excluded.
+
+## Secondary WMPL check
+
+WMPL checkout: `/Users/jvi019/src/WesternMeteorPyLib`, unmodified commit
+`2d51ef30a6efc34c1af873efc900252732dc2fd5`. Use base conda. The wrapper is
+`rust/reference/wmpl_orbit_check.py`; it reads JSON only, not HDF5, and does not
+modify or translate WMPL. An existing DE430 kernel is supplied explicitly.
+
+For the same ECEF fitted states, rotate into WMPL's equatorial frame of date,
+then call calcOrbit with stations_fixed=True and rotation_correction=True.
+WMPL performs the rotation correction exactly once. Its zenithal-attraction
+step is the closed-form two-body correction, preserving azimuth. The extended
+comparison has no failures; calibrated-case median differences are 0.0514 m/s
+in Vg and 0.303 arcsec in radiant direction. This is not an independent WMPL
+trajectory fit: the stock trajectory solver requires two physical stations.
+
+The standalone Python example printed in the memo was extracted and executed
+successfully. Production processing and HDF5 I/O remain Rust.
+
+## Memo publication
+
+The exact UiT style and seal come from `jvierine/uit-memo-style`, commit
+`06dd4b15d32ddeaf06f6c9df583079b84f494c87`, vendored without edits. Rendered
+provenance is disabled. Figures use ArticleLayout at 179.324 mm manuscript
+linewidth and 11 pt body text; include generated TeX contracts without scaling.
+
+The Overleaf project is `67e129f221687be27ce5903f`; a clean independent clone
+is `/Users/jvi019/src/maarsy_catalogue_geminid_memo`. Do not overwrite the dirty
+older catalogue-paper checkout or the existing phase memo. The new root is
+`memo_geminid_velocity_radiants.tex`, with assets confined to `geminid_memo/`.
+The Overleaf canonical branch is master; meteor development remains on main.

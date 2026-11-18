@@ -6,23 +6,22 @@
 % WMPL is unmodified upstream 2d51ef30a6efc34c1af873efc900252732dc2fd5;
 % secondary Python wrapper: rust/reference/wmpl_orbit_check.py.
 % Figure inclusion contracts preserve 11 pt labels at their native physical size.
-\documentclass[11pt,a4paper]{article}
-\usepackage[textwidth=179.324mm,top=16mm,bottom=16mm]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern,graphicx,amsmath,booktabs}
-\usepackage[font=normalsize]{caption}
-\usepackage[hidelinks]{hyperref}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\setlength{\abovecaptionskip}{4pt}
+% UiT style is vendored without edits from uit-memo-style 06dd4b15d32d.
+\documentclass[11pt]{article}
+\usepackage{geminid_memo/template/uitmemo}
+\hidescriptprovenance
+\renewcommand{\uitseries}{SPACE PHYSICS MEMO SERIES}
+\renewcommand{\uitprefix}{MAARSY}
+\renewcommand{\uitlogo}{geminid_memo/assets/uit-circular-logo.pdf}
+\graphicspath{{geminid_memo/}}
+\captionsetup{font=normalsize}
 \begin{document}
-\begin{center}
-{\Large MAARSY Geminids: velocity, radiant and phase calibration}\\[4pt]
-{UiT Space Physics \hfill 18 November 2026}
-\end{center}
+\uitmemo{2}{18 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
+{December 2022 Geminids: velocity, radiant and phase calibration}
+\makeuitmemo
 
 \textbf{The velocity interpretation is confirmed; the diurnal radiant problem remains.}
-The December 2022 comparison contains 1,012 Geminids with converged fits in all
+The December 2022 comparison contains 1,203 Geminids with converged fits in all
 three cases. Recalibration modestly reduces the longitude variation but does not
 remove the latitude variation. A separate catalogue audit confirms a speed
 difference of about 1.8 km\,s$^{-1}$ and a solar-reference epoch difference of
@@ -39,8 +38,8 @@ in the observation bundle.
 
 For the catalogue-selected Geminids, the ground speed minus the Earth-relative
 speed reconstructed from the orbit at its stored epoch has median
-1.796 km\,s$^{-1}$; the 16th--84th percentile interval is
-1.663--1.938 km\,s$^{-1}$. This supports Peter's interpretation.
+1.795 km\,s$^{-1}$; the 16th--84th percentile interval is
+1.663--1.939 km\,s$^{-1}$. This supports Peter's interpretation.
 The new columns distinguish the rotation- and gravity-corrected $V_g$ of the
 detected state, the finite-distance orbit-epoch relative speed, and the
 above-atmosphere orbit estimate. The latter includes the atmospheric
@@ -51,8 +50,8 @@ orbit-epoch relative speed is not exactly the infinite-distance $V_g$.
 \textbf{2. Which solar epoch is used?}
 The historical collector calls the radiant helper at the orbit epoch but stores
 \texttt{sun\_lon} at detection. The Geminid orbit lookback has median
-12.47 h and 16th--84th percentiles 11.97--13.26 h. The corresponding solar
-advance is 0.528$^\circ$ (0.507--0.562$^\circ$).
+12.47 h and 16th--84th percentiles 11.97--13.30 h. The corresponding solar
+advance is 0.528$^\circ$ (0.507--0.563$^\circ$).
 For a fixed inertial radiant, changing the solar reference to detection changes
 $\lambda-\lambda_\odot$ by the negative of this advance.
 The orbit epoch is already present as \texttt{kepler\_t0} in all 81 available
@@ -62,8 +61,8 @@ event identity, preserving each catalogue's row order.
 
 \begin{figure}[h!]
 \centering
-\input{figures/geminid_speed_and_epoch.include.tex}
-\caption{Catalogue Geminids during December 12--16. Left: fitted ground speed
+\input{geminid_memo/figures/geminid_speed_and_epoch.include.tex}
+\caption{Catalogue Geminids during December 8--16. Left: fitted ground speed
 and Earth-relative speed reconstructed at the orbit epoch. Right: the change
 in the solar zero point between the orbit epoch and detection.}
 \end{figure}
@@ -88,7 +87,7 @@ absolute-pointing validation.
 
 \begin{figure}[h!]
 \centering
-\input{phase_figures/calibration_20221204_20221212_20221220_20221228.include.tex}
+\input{geminid_memo/phase_figures/calibration_20221204_20221212_20221220_20221228.include.tex}
 \caption{Original and recalibrated pulse-direction distributions, with
 full-array beam contours, and the fitted receiver phase corrections. C fixes
 the common phase gauge. The absolute pointing assumption is beam centering;
@@ -100,7 +99,7 @@ remaining diurnal behaviour.}
 \textbf{3. Does recalibration remove the daily radiant variation?}
 
 No. The independent check excludes December 12 because it contributed to the
-calibration. It uses 541 paired events on December 13--16, selected once from
+calibration. It uses 640 paired events on December 8--11 and 13--16, selected once from
 the original radiant within $5^\circ$ of RA $113.2^\circ$, declination
 $32.5^\circ$, and $30<V_g<40$ km\,s$^{-1}$. Selection and the original pulse
 masks are held fixed across all three refits. ``Original'' denotes the
@@ -109,7 +108,7 @@ comparison; these are not simply the archived orbit values.
 
 \begin{figure}[h!]
 \centering
-\input{figures/geminid_daily_radiants.include.tex}
+\input{geminid_memo/figures/geminid_daily_radiants.include.tex}
 \caption{Independent-date hourly medians and 95\% event-bootstrap intervals,
 after removing the solar trend. Dashed grey: apparent radiant elevation
 (right axes), not the echo's viewing elevation.}
@@ -121,9 +120,9 @@ after removing the solar trend. Dashed grey: apparent radiant elevation
 Fit & Longitude peak-to-peak & Latitude peak-to-peak\\
  & $[{}^\circ]$ & $[{}^\circ]$\\
 \midrule
-Original phases, fixed ENU & 0.703 [0.343, 1.113] & 0.501 [0.261, 0.821]\\
-Original phases, GCRS & 0.703 [0.343, 1.115] & 0.512 [0.274, 0.823]\\
-Calibrated phases, GCRS & 0.559 [0.216, 0.974] & 0.614 [0.352, 0.950]\\
+Original phases, fixed ENU & 0.631 [0.333, 0.979] & 0.518 [0.326, 0.800]\\
+Original phases, GCRS & 0.630 [0.334, 0.979] & 0.527 [0.337, 0.811]\\
+Calibrated phases, GCRS & 0.487 [0.193, 0.840] & 0.609 [0.415, 0.866]\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -131,48 +130,56 @@ Bracketed intervals are 95\% event-resampling intervals; systematic calibration
 and trajectory-model uncertainty are excluded. Longitude improves modestly;
 the latitude variation remains.
 
-\begin{figure}[h!]
-\centering
-\input{figures/geminid_ground_speed_and_sensitivity_compact.include.tex}
-\caption{Hourly fitted ground speed and speed-only radiant sensitivity for the
-same events; colours match Figure 3. Grey: radiant elevation (right axis).}
-\end{figure}
-
 \clearpage
-\textbf{Velocity dependence and the WMPL reference check}
+\textbf{Velocity dependence of zenithal attraction}
 
 Yes, a speed error affects zenithal-attraction removal. With inertial speed
 $v$, geocentric distance $r$, and apparent geocentric zenith distance $z$,
 \[
  V_g=\sqrt{v^2-\frac{2GM_\oplus}{r}},\qquad
  \Delta z=2\tan^{-1}\!\left[
- \frac{v-V_g}{v+V_g}\tan\frac{z}{2}\right],\qquad z_g=z+\Delta z.
+ \frac{v-V_g}{v+V_g}\tan\frac{z}{2}\right],\qquad z_g=z+|\Delta z|.
 \]
 The ground-relative velocity must first be corrected for Earth rotation.
+WMPL evaluates this closed-form zenithal-attraction formula at the reference
+state, keeps the geocentric azimuth fixed, and transforms the corrected
+radiant to J2000. It does not integrate the trajectory backward to remove
+zenithal attraction. The Rust incoming-hyperbola calculation is an equivalent
+two-body construction.
 For the independent sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
 at fixed measured direction gives median angular sensitivity
-0.101$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
-0.054--0.168$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
+0.100$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
+0.054--0.169$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
 1 km\,s$^{-1}$ error does not by itself produce a degree-scale radiant shift
 for these geometries. Some daily ground-speed variation is physically
 expected from Earth rotation and detection-height/deceleration differences;
 variation in this plot alone does not establish a speed bias.
 
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/geminid_ground_speed_and_sensitivity_compact.include.tex}
+\caption{Hourly fitted ground speed and speed-only radiant sensitivity for the
+same events; colours match Figure 3. Grey: radiant elevation (right axis).}
+\end{figure}
+
+\clearpage
+\textbf{WMPL reference check}
+
 Unmodified WesternMeteorPyLib (WMPL) was run as a secondary Python reference
-on all 1,012 fitted events in all three cases. Both implementations receive
+on all 1,203 fitted events in all three cases. Both implementations receive
 the same fitted position, ground-relative velocity and epoch. WMPL applies
 its own Earth-rotation, zenithal-attraction and orbit corrections.
 
 For calibrated/GCRS states, WMPL minus Rust $V_g$ has median
-$+0.0513$ m\,s$^{-1}$ and a central 95\% interval of
-$+0.0453$ to $+0.0590$ m\,s$^{-1}$. The radiant separation has median
-0.303 arcsec and a central 95\% interval of 0.076--0.479 arcsec. There were
+$+0.0514$ m\,s$^{-1}$ and a central 95\% interval of
+$+0.0449$ to $+0.0596$ m\,s$^{-1}$. The radiant separation has median
+0.303 arcsec and a central 95\% interval of 0.076--0.486 arcsec. There were
 no reference-calculation failures. This validates the conversion of a given
 fitted state, not the accuracy of the radar trajectory itself.
 
 \begin{figure}[h!]
 \centering
-\input{figures/wmpl_orbit_agreement.include.tex}
+\input{geminid_memo/figures/wmpl_orbit_agreement.include.tex}
 \caption{WMPL versus Rust for identical calibrated/GCRS fitted states.
 The disagreement is much smaller than the observed diurnal radiant change.}
 \end{figure}
@@ -181,7 +188,7 @@ The stock WMPL trajectory solver requires at least two observing stations;
 MAARSY supplies one radar with range and Doppler measurements. Consequently
 this is an orbit-correction comparison, \emph{not} an independent WMPL
 trajectory fit. No receiver channel has been treated as a fictitious second
-station. The intermediate HDF5 bundle retains 138,180 observed pulses,
+station. The intermediate HDF5 bundle retains 162,072 observed pulses,
 raw complex correlations and their available uncertainties, pulse timing,
 range, Doppler phase, antenna geometry, calibration, original masks,
 original/calibrated lines of sight, and paired fitted states/covariances.
@@ -253,25 +260,27 @@ orbit conversion of the fitted radar state. It does not invoke WMPL's
 multistation trajectory solver or independently estimate the trajectory.
 
 \clearpage
-\textbf{Complete paired sample: December 12--16, 2022}
+\textbf{Complete paired sample: December 8--16, 2022}
 
 Daily peak-to-peak amplitudes are $2\sqrt{c^2+d^2}$ from a robust model with an
 intercept, a linear solar-longitude trend, and
-$c\cos(2\pi h/24)+d\sin(2\pi h/24)$. The broad 1,012-event sample gives about
-$0.74\to0.62^\circ$ in longitude and $0.79\to0.93^\circ$ in latitude.
+$c\cos(2\pi h/24)+d\sin(2\pi h/24)$. The broad 1,203-event sample gives about
+$0.81\to0.67^\circ$ in longitude and $0.75\to0.87^\circ$ in latitude.
 A matching GMN sample has not been used, so the claimed $0.1^\circ$ agreement
 of absolute daily medians is not tested.
 
 \begin{figure}[h!]
 \centering
-\input{phase_figures/geminid_gcrs_radiant_history.include.tex}
-\caption{All 1,012 paired events from the broad reference selection
+\input{geminid_memo/phase_figures/geminid_gcrs_radiant_history.include.tex}
+\caption{All 1,203 paired events from the broad reference selection
 ($10^\circ$ radiant radius and $28<V_g<42$ km\,s$^{-1}$).
 Top: individual geocentric radiants using the detection-time solar zero point;
 longitude is unwrapped around the reference median. Bottom: solar-trend-removed
 hourly medians, 95\% event-bootstrap intervals, and apparent radiant elevation
 on the right axes (dashed grey). All paired events, including outliers, remain
 in this overview. December 12 is part of the calibration sample; the
-independent-date results are reported separately.}
+independent-date results are reported separately. One accepted source event
+has an Earth-bound fitted state and no usable geocentric radiant; that
+exclusion is recorded separately.}
 \end{figure}
 \end{document}
