@@ -1,0 +1,234 @@
+"""Read-only monthly/Geminid phase-calibration study, one independent day per MPI task.
+
+The direction-gradient gauge is set by training-event peak-SNR beam centering.
+It is an assumption, not an external absolute phase calibration. Held-out events
+never enter self-calibration. Original event HDF5 files are opened read-only.
+"""
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import traceback
+
+import h5py
+import numpy as np
+from mpi4py import MPI
+from scipy.optimize import least_squares
+
+from rust.native import image, line_fit
+
+C = 299792458.0
+K = 2*np.pi*53.5e6/C
+IPP = 0.001
+PHASE_DEG = np.array([160.706296,17.715985,5.499101,0.,-5.865708,-12.842389,4.229617,-8.033325,
+                      123.543139,76.720319,100.305434,59.669542,48.753974,108.650792,60.193235,76.198433])
+COMM = MPI.COMM_WORLD
+
+
+def text(a):
+    return a.decode() if isinstance(a, bytes) else str(a)
+
+
+def inventory(root, months=None):
+    jobs = []
+    for p in sorted(root.glob("20??/??/kep_collect.h5")):
+        ym = p.parent.parent.name+p.parent.name
+        if months and ym not in months:
+            continue
+        with h5py.File(p, "r") as h:
+            names = [Path(text(f)).name for f in h["fn"][()]]
+        counts = Counter(n[:8] for n in names if n[:8].isdigit())
+        if not counts:
+            continue
+        # Choose by calendar date and sample availability, never by inferred direction.
+        eligible = [d for d, n in counts.items() if n >= 100] or list(counts)
+        day = min(eligible, key=lambda d: (abs(int(d[-2:])-15), d))
+        jobs.append(("monthly", day, str(p.parent), [n for n in names if n.startswith(day)]))
+        if p.parent.name == "12":
+            for dd in range(12, 17):
+                d = ym+f"{dd:02d}"
+                if d in counts:
+                    jobs.append(("geminids", d, str(p.parent), [n for n in names if n.startswith(d)]))
+    return jobs
+
+
+def read_events(folder, names, max_samples):
+    events, errors = [], []
+    for name in names:
+        f = Path(folder)/name
+        try:
+            with h5py.File(f, "r") as h:
+                # Membership in kep_collect AND explicit accepted flag are required.
+                if "do_orbit" not in h or not bool(h["do_orbit"][()]):
+                    continue
+                pairs = h["pairs"][()].astype(int)
+                z = h["zxc"][()]
+                g = h["gidx"][()].astype(int)
+                g = g[(g >= 0) & (g < len(z))]
+                snr_all = h["snr"][()]
+                g = g[g < len(snr_all)]
+                valid = np.all(np.isfinite(z[g]), axis=1) & np.isfinite(snr_all[g]) & (snr_all[g] > 0)
+                g = g[valid]
+                if len(g) < 5:
+                    continue
+                # Deterministic uniform pulse sampling, always retaining the SNR peak.
+                peak = int(g[np.argmax(snr_all[g])])
+                if max_samples and len(g) > max_samples:
+                    g = np.unique(np.r_[g[np.linspace(0, len(g)-1, max_samples-1).astype(int)], peak])
+                xy = np.column_stack([h["x"][()], h["y"][()]])
+                phase = np.deg2rad(PHASE_DEG)
+                z = z[g]*np.exp(1j*(phase[pairs[:, 1]]-phase[pairs[:, 0]]))
+                events.append(dict(name=name, t0=float(h["t0"][()]),
+                    t=h["t_idx"][()][g]*IPP, r=h["r"][()][g], snr=snr_all[g], z=z,
+                    pairs=pairs, xy=xy, peak=int(np.flatnonzero(g == peak)[0]),
+                    train=int(hashlib.sha256(name.encode()).hexdigest()[:8],16)%5 != 0,
+                    original_state=h["msis_xhat"][()][:6] if "msis_xhat" in h else np.full(6,np.nan)))
+        except Exception as ex:
+            errors.append(f"{name}: {type(ex).__name__}: {ex}")
+    return events, errors
+
+
+def group_geometry(events, pair_indices, channels, reference):
+    pairs = events[0]["pairs"][pair_indices]
+    xy = events[0]["xy"]
+    baseline = K*(xy[pairs[:, 1]]-xy[pairs[:, 0]])
+    free = [ch for ch in channels if ch != reference]
+    design = np.array([[int(b == ch)-int(a == ch) for ch in free] for a,b in pairs], float)
+    return pairs, xy, baseline, free, design
+
+
+def calibrate(events, pair_indices, channels, reference, iterations, radius=0.105):
+    pairs, xy, baseline, free, design = group_geometry(events,pair_indices,channels,reference)
+    z = np.concatenate([e["z"][:, pair_indices] for e in events])
+    lengths = np.array([len(e["t"]) for e in events])
+    eid = np.repeat(np.arange(len(events)), lengths)
+    train_ev = np.array([e["train"] for e in events])
+    train = train_ev[eid]
+    # Each event has equal total weight, regardless of echo duration.
+    w = 1./lengths[eid]
+    starts = np.r_[0,np.cumsum(lengths)[:-1]]
+    peaks = starts+np.array([e["peak"] for e in events])
+    if train_ev.sum() < 20 or (~train_ev).sum() < 5:
+        raise ValueError("too few independent training/validation events")
+    phase = np.zeros(len(free))
+    before = image(z, baseline, radius=radius)
+    history = []
+    for _ in range(iterations):
+        current = image(z*np.exp(1j*(design@phase)),baseline,radius=radius)
+        model = current[:, :2]@baseline.T
+        unit = z/np.maximum(np.abs(z),1e-30)
+        summed = np.sum(w[train,None]*unit[train]*np.exp(-1j*model[train]),axis=0)
+        magnitude = np.abs(summed)
+        unit_sum = summed/np.maximum(magnitude,1e-30)
+        def resid(p):
+            q = (unit_sum*np.exp(1j*(design@p))-1.)*np.sqrt(magnitude)
+            return np.r_[q.real,q.imag]
+        result = least_squares(resid, phase, max_nfev=100, ftol=1e-9, xtol=1e-9, gtol=1e-9)
+        if not result.success:
+            raise RuntimeError("channel phase optimisation did not converge")
+        phase = result.x
+        current = image(z*np.exp(1j*(design@phase)),baseline,radius=radius)
+        center = np.median(current[peaks[train_ev], :2],axis=0)
+        phase -= K*((xy[free]-xy[reference])@center)
+        history.append(np.r_[phase, center, np.mean(current[train,2])])
+    after = image(z*np.exp(1j*(design@phase)),baseline,radius=radius)
+    full_phase = np.zeros(16)
+    full_phase[free] = np.angle(np.exp(1j*phase))
+    return dict(before=before, after=after, phase=full_phase, history=np.array(history),
+                eid=eid, peaks=peaks, train=train_ev, baseline=baseline)
+
+
+def run_day(job, args):
+    mode, day, folder, names = job
+    output = args.output/f"{mode}_{day}.h5"
+    if output.exists() and not args.overwrite:
+        return
+    events, errors = read_events(folder,names,args.max_samples if mode == "monthly" else 0)
+    if len(events) < 30:
+        raise ValueError(f"{day}: only {len(events)} usable accepted events")
+    if any(not np.array_equal(e["pairs"],events[0]["pairs"]) or not np.allclose(e["xy"],events[0]["xy"]) for e in events):
+        raise ValueError("geometry/pair ordering changes within one day")
+    ant = calibrate(events,np.arange(3,24),list(range(1,8)),3,args.iterations)
+    hexa = calibrate(events,np.arange(3),[9,10,15],9,args.iterations,radius=0.305)
+    temporary = output.with_suffix(".partial.h5")
+    with h5py.File(temporary,"w") as h:
+        h.attrs.update(schema="maarsy-phase-study-v1", date=day, mode=mode,
+            source_commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+            calibration_gauge="training event peak-SNR median direction is zenith",
+            event_selection="kep_collect membership AND do_orbit=True; fixed before recalibration",
+            direction_convention="native l=east,m=north; physical ENU=(-l,-m,+n)*range (legacy convention)",
+            caution="centering is assumed; coherence cannot identify a phase gradient; no production catalogue changed",
+            mpi_size=COMM.size, max_samples=args.max_samples, iterations=args.iterations)
+        string = h5py.string_dtype("utf-8")
+        h.create_dataset("event_name",data=[e["name"] for e in events],dtype=string)
+        h.create_dataset("read_errors",data=errors,dtype=string)
+        for k in ["t0","train","original_state"]:
+            h[k] = np.array([e[k] for e in events])
+        for k in ["t","r","snr"]:
+            h.create_dataset(k,data=np.concatenate([e[k] for e in events]),compression="gzip")
+        h["event_index"] = ant["eid"]
+        h["peak_index"] = ant["peaks"]
+        h["pairs"] = events[0]["pairs"]
+        h["antenna_xy_m"] = events[0]["xy"]
+        h["baseline_phase_deg"] = PHASE_DEG
+        for key,res in [("anemone",ant),("hexagon",hexa)]:
+            group = h.create_group(key)
+            for k in ["before","after","phase","history"]:
+                group.create_dataset(k,data=res[k],compression="gzip" if res[k].ndim>1 else None)
+        # Same pulse masks and same native diagnostic trajectory in both cases.
+        for label, directions in [("before",ant["before"]),("after",ant["after"])]:
+            states = np.full((len(events),6),np.nan)
+            rms = np.full((len(events),3),np.nan)
+            for i,e in enumerate(events):
+                mask = ant["eid"] == i
+                lm = directions[mask,:2]
+                p = np.column_stack([-lm[:,0],-lm[:,1],np.sqrt(np.maximum(0.,1.-np.sum(lm**2,axis=1)))])*e["r"][:,None]
+                if np.all(np.isfinite(p)):
+                    state = line_fit(e["t"],p,np.ones(len(p)))
+                    states[i] = state
+                    rms[i] = np.sqrt(np.mean((p-state[:3]-e["t"][:,None]*state[3:])**2,axis=0))
+            h[f"diagnostic_line_state_{label}"] = states
+            h[f"diagnostic_line_rms_{label}"] = rms
+    temporary.replace(output)
+    print(json.dumps(dict(rank=COMM.rank, day=day,mode=mode,accepted=len(events),read_errors=len(errors),
+        heldout=int((~ant["train"]).sum()),file=str(output))),flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root",type=Path,default=Path("/mnt/data/juha/maarsy"))
+    parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--months",nargs="*")
+    parser.add_argument("--iterations",type=int,default=5)
+    parser.add_argument("--max-samples",type=int,default=16)
+    parser.add_argument("--overwrite",action="store_true")
+    args = parser.parse_args()
+    args.output.mkdir(parents=True,exist_ok=True)
+    jobs = COMM.bcast(inventory(args.root,args.months) if COMM.rank == 0 else None,root=0)
+    if COMM.rank == 0:
+        with h5py.File(args.output/"manifest.h5","w") as h:
+            h.attrs.update(mpi_size=COMM.size,selection="calendar-nearest day to 15 with >=100 catalogue events, otherwise nearest available")
+            h.create_dataset("day",data=[j[1] for j in jobs],dtype=h5py.string_dtype())
+            h.create_dataset("mode",data=[j[0] for j in jobs],dtype=h5py.string_dtype())
+            h["catalogue_events"] = [len(j[3]) for j in jobs]
+        print(f"{len(jobs)} independent daily jobs on {COMM.size} MPI ranks",flush=True)
+    failed = 0
+    for job in jobs[COMM.rank::COMM.size]:
+        try:
+            run_day(job,args)
+        except Exception:
+            failed += 1
+            message = traceback.format_exc()
+            (args.output/f"{job[0]}_{job[1]}.error.txt").write_text(message)
+            print(message,flush=True)
+    failures = COMM.reduce(failed,root=0)
+    if COMM.rank == 0:
+        print(f"Daily jobs finished; failures={failures}",flush=True)
+
+
+if __name__ == "__main__":
+    main()
