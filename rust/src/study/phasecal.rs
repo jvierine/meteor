@@ -12,16 +12,43 @@ pub struct Solution {
     pub after: Vec<f64>,
     pub history: Vec<f64>,
     pub costs: [f64; 2],
+    pub mask:Vec<bool>,
+    pub initial_center:[f64;2],
+    pub robust_weights:Vec<f64>,
 }
-fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16]) -> Result<[f64; 16]> {
+pub fn acceptable(center:[f64;2],coherence:[f64;2],costs:Option<[f64;2]>)->bool{
+    center[0].asin().to_degrees().hypot(center[1].asin().to_degrees())<=0.15
+        &&coherence[1]+1e-6>=coherence[0]&&costs.is_none_or(|c|c[1]<=c[0]+1e-12)
+}
+fn phase_weights(events:&[Event],positions:&[f64],initial:&[f64;16],mask:&[bool])->Vec<f64>{
+    let nb=events[0].pairs.len();let mut errors=vec![0.;mask.len()*nb];let mut sample=Vec::new();let mut p=0;
+    for e in events{for i in 0..e.time.len(){if mask[p]{for(b,&[a,c])in e.pairs.iter().enumerate(){
+        let model=K*((e.xy[c][0]-e.xy[a][0])*positions[3*p]+(e.xy[c][1]-e.xy[a][1])*positions[3*p+1]);
+        let error=(e.raw[i*nb+b]*C::from_polar(1.,(PHASE_DEG[c]-PHASE_DEG[a]).to_radians()+initial[c]-initial[a]-model)).arg().abs();errors[p*nb+b]=error;sample.push(error);
+    }}p+=1;}}
+    sample.sort_by(f64::total_cmp);let scale=(1.4826*sample[sample.len()/2]).max(0.02);let cutoff=1.5*scale;
+    errors.iter().enumerate().map(|(i,&e)|if mask[i/nb]{(cutoff/e.max(1e-30)).min(1.)}else{0.}).collect()
+}
+/// Every meteor contributes unit total weight; SNR only distributes that
+/// weight between its retained main-lobe pulses.
+pub fn measurement_weights(events:&[Event],mask:&[bool])->Vec<f64>{
+    let mut result=Vec::with_capacity(mask.len());let mut offset=0;
+    for e in events{let selected=&mask[offset..offset+e.time.len()];let total=e.snr.iter().zip(selected).filter(|(_,m)|**m).map(|(w,_)|w).sum::<f64>();
+        result.extend(e.snr.iter().zip(selected).map(|(w,m)|if *m&&total>0.{*w/total}else{0.}));offset+=e.time.len();
+    }result
+}
+fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16],mask:&[bool]) -> Result<[f64; 16]> {
     let first = &events[0];
     let free = common_reference_channels(&first.pairs)?;
     let nb = first.pairs.len();
     let mut summed = vec![C::new(0., 0.); nb];
     let mut p = 0;
-    let sum_w = events.iter().flat_map(|e| &e.snr).sum::<f64>();
+    let weights=phase_weights(events,positions,initial,mask);
+    let balanced=measurement_weights(events,mask);let sum_w=balanced.iter().sum::<f64>();
     for e in events {
         for i in 0..e.time.len() {
+            if !mask[p]{p+=1;continue;}
+            ensure!(positions[3*p].hypot(positions[3*p+1])<4_f64.to_radians().sin(),"a calibration-core pulse moved outside the central guard; inspect alias tracking");
             let l = positions[3 * p];
             let m = positions[3 * p + 1];
             for (b, &[a, c]) in e.pairs.iter().enumerate() {
@@ -29,7 +56,7 @@ fn offsets(events: &[Event], positions: &[f64], initial: &[f64; 16]) -> Result<[
                 let model = K
                     * ((first.xy[c][0] - first.xy[a][0]) * l
                         + (first.xy[c][1] - first.xy[a][1]) * m);
-                summed[b] += e.snr[i] / sum_w * raw / raw.norm().max(1e-30)
+                summed[b] += balanced[p] / sum_w * weights[p*nb+b]*raw / raw.norm().max(1e-30)
                     * C::from_polar(1., (PHASE_DEG[c] - PHASE_DEG[a]).to_radians() - model);
             }
             p += 1;
@@ -86,11 +113,24 @@ pub fn common_reference_pairs(pairs: &[[usize; 2]]) -> Result<Vec<[usize; 2]>> {
     Ok(result)
 }
 pub fn cost(events: &[Event], positions: &[f64], phase: &[f64; 16]) -> f64 {
+    cost_masked(events,positions,phase,&vec![true;positions.len()/3])
+}
+/// Modulus of the mean phase-normalized response across all stored baselines.
+pub fn coherence(events:&[Event],positions:&[f64],phase:&[f64;16])->Vec<f64>{
+    let mut result=Vec::new();let mut p=0;
+    for e in events{let nb=e.pairs.len();for i in 0..e.time.len(){let mut sum=C::new(0.,0.);for (b,&[a,c])in e.pairs.iter().enumerate(){
+        let z=e.raw[i*nb+b];let model=K*((e.xy[c][0]-e.xy[a][0])*positions[3*p]+(e.xy[c][1]-e.xy[a][1])*positions[3*p+1]);
+        sum+=z/z.norm().max(1e-30)*C::from_polar(1.,(PHASE_DEG[c]-PHASE_DEG[a]).to_radians()+phase[c]-phase[a]-model);
+    }result.push(sum.norm()/nb as f64);p+=1;}}result
+}
+pub fn cost_masked(events:&[Event],positions:&[f64],phase:&[f64;16],mask:&[bool])->f64{
+    let balanced=measurement_weights(events,mask);
     let mut total = 0.;
     let mut sum_w = 0.;
     let mut p = 0;
     for e in events {
         for i in 0..e.time.len() {
+            if !mask[p]{p+=1;continue;}
             for (b, &[a, c]) in e.pairs.iter().enumerate() {
                 let z = e.raw[i * e.pairs.len() + b];
                 let model = K
@@ -101,8 +141,8 @@ pub fn cost(events: &[Event], positions: &[f64], phase: &[f64; 16]) -> f64 {
                         1.,
                         (PHASE_DEG[c] - PHASE_DEG[a]).to_radians() + phase[c] - phase[a] - model,
                     );
-                total += e.snr[i] * (residual - C::new(1., 0.)).norm_sqr();
-                sum_w += e.snr[i];
+                total += balanced[p] * (residual - C::new(1., 0.)).norm_sqr();
+                sum_w += balanced[p];
             }
             p += 1;
         }
@@ -121,13 +161,19 @@ pub fn calibrate(
         "use 1--10 bounded calibration iterations"
     );
     common_reference_channels(&events[0].pairs)?;
-    let weights: Vec<_> = events.iter().flat_map(|e| e.snr.iter().copied()).collect();
+    let weights=vec![1.;before.len()/3];
+    let initial_center=calibration::template_peak(before,&weights,beam)?;
+    let pattern=calibration::BeamPattern::load(beam)?;let component=pattern.main_lobe_component(-6.);
+    let threshold=pattern.sample(0.,0.)*10_f64.powf(-0.6);
+    let mask:Vec<_>=before.chunks_exact(3).map(|p|{let l=p[0]-initial_center[0];let m=p[1]-initial_center[1];p[0].hypot(p[1])<4_f64.to_radians().sin()&&pattern.in_component(l,m,&component)&&pattern.sample(l,m)>=threshold}).collect();
+    ensure!(mask.iter().filter(|v|**v).count()>=100,"fewer than 100 pulses in the connected -6 dB main-lobe core");
+    let weights:Vec<_>=weights.iter().zip(&mask).map(|(w,m)|if *m{*w}else{0.}).collect();
     let mut positions = before.to_vec();
     let mut phase = [0.; 16];
     let mut history = Vec::new();
-    let initial_cost = cost(events, before, &phase);
+    let initial_cost = cost_masked(events, before, &phase,&mask);
     for _ in 0..iterations {
-        phase = offsets(events, &positions, &phase)?;
+        phase = offsets(events, &positions, &phase,&mask)?;
         positions = alias::image_with_extent(events, &phase, extent)?.0;
         // Coherence cannot identify a common phase plane. Resolve that gauge
         // with the zenith beam, in addition to fitting every channel offset.
@@ -139,20 +185,27 @@ pub fn calibrate(
         }
         positions = alias::image_with_extent(events, &phase, extent)?.0;
         history.extend(phase);
-        history.push(cost(events, &positions, &phase));
+        history.push(cost_masked(events, &positions, &phase,&mask));
     }
-    let final_cost = cost(events, &positions, &phase);
+    let final_cost = cost_masked(events, &positions, &phase,&mask);
+    let robust_weights=phase_weights(events,&positions,&phase,&mask);
     Ok(Solution {
         phase,
         after: positions,
         history,
         costs: [initial_cost, final_cost],
+        mask,initial_center,robust_weights,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn perfect_coherence_does_not_accept_wrong_steering(){
+        assert!(!acceptable([1_f64.to_radians().sin(),0.],[0.999,1.],Some([0.01,0.001])));
+        assert!(acceptable([0.0001,-0.0001],[0.999,0.9995],Some([0.01,0.001])));
+        assert!(!acceptable([0.,0.],[0.999,0.995],Some([0.01,0.001])));
+    }
     #[test]
     fn independent_offsets_are_not_constrained_to_a_pointing_plane() {
         let xy = vec![
@@ -234,7 +287,8 @@ mod tests {
             range_gate: 150.,
             minimum_range: 80000.,
         };
-        let fitted = offsets(&[e], &positions, &[0.; 16]).unwrap();
+        let mut events=vec![e];
+        let fitted = offsets(&events, &positions, &[0.; 16],&vec![true;n]).unwrap();
         for ch in [1, 2, 4, 5, 6, 7, 9, 10, 15] {
             assert!(
                 (fitted[ch] - truth[ch]).abs() < 1e-6,
@@ -242,6 +296,12 @@ mod tests {
                 fitted[ch]
             );
         }
+        let e=&mut events[0];e.time.push(1.);e.snr.push(1e30);e.raw.extend(vec![C::from_polar(1.,2.3);e.pairs.len()]);positions.extend([0.17,-0.17,1.]);
+        let mut mask=vec![true;n];mask.push(false);let ignored=offsets(&events,&positions,&[0.;16],&mask).unwrap();
+        assert!(fitted.iter().zip(ignored).all(|(a,b)|(*a-b).abs()<1e-10),"an excluded edge pulse changed receiver phases");
+        let mut both=vec![events[0].clone(),events[0].clone()];let masks=mask.iter().chain(&mask).copied().collect::<Vec<_>>();
+        let first=measurement_weights(&both,&masks);both[1].snr.iter_mut().for_each(|w|*w*=1e12);let second=measurement_weights(&both,&masks);
+        assert!(first.iter().zip(second).all(|(a,b)|(*a-b).abs()<1e-12),"multiplying one meteor's SNR changed its calibration leverage");
     }
     #[test]
     fn disconnected_groups_do_not_get_a_silent_second_reference() {

@@ -81,10 +81,11 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let weights: Vec<_> = events.iter().flat_map(|e| e.snr.iter().copied()).collect();
     let np = weights.len();
     let (before, anchors) = alias::image_with_extent(&events, &[0.; 16], args.extent_deg)?;
-    let center = calibration::template_peak(&before, &weights, &args.beam_pattern)?;
+    let center = calibration::template_peak(&before, &vec![1.;np], &args.beam_pattern)?;
     let mut phase = [0.; 16];
     let mut phase_history = Vec::new();
     let mut costs = None;
+    let mut calibration_mask=vec![true;np];let mut selection_center=center;let mut robust_weights=None;
     let xy = &events[0].xy;
     if !args.fit_channel_phases {
         for (channels, reference) in [((1..8).collect::<Vec<_>>(), 3), (vec![9, 10, 15], 9)] {
@@ -106,6 +107,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         phase = solution.phase;
         phase_history = solution.history;
         costs = Some(solution.costs);
+        calibration_mask=solution.mask;selection_center=solution.initial_center;robust_weights=Some(solution.robust_weights);
         (solution.after, anchors.clone())
     } else {
         alias::image_with_extent(&events, &phase, args.extent_deg)?
@@ -120,7 +122,9 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         );
     }
     let branch_changes = changed_branch.iter().filter(|v| **v).count();
-    let after_center = calibration::template_peak(&after, &weights, &args.beam_pattern)?;
+    let core_weights:Vec<_>=weights.iter().zip(&calibration_mask).map(|(w,m)|if *m{*w}else{0.}).collect();
+    let core_snr=core_weights.iter().sum::<f64>();let core_count=calibration_mask.iter().filter(|m|**m).count();
+    let after_center = calibration::template_peak(&after, &calibration_mask.iter().map(|m|f64::from(*m)).collect::<Vec<_>>(), &args.beam_pattern)?;
     let sum_weight = weights.iter().sum::<f64>();
     let mean_coherence = |p: &[f64]| {
         weights
@@ -131,6 +135,14 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
             / sum_weight
     };
     let image_coherence = [mean_coherence(&before), mean_coherence(&after)];
+    let joint_before=phasecal::coherence(&events,&before,&[0.;16]);let joint_after=phasecal::coherence(&events,&after,&phase);
+    let core_mean=|p:&[f64]|core_weights.iter().enumerate().map(|(i,w)|w*p[i]).sum::<f64>()/core_snr;
+    let core_unweighted=|p:&[f64]|calibration_mask.iter().enumerate().filter(|(_,m)|**m).map(|(i,_)|p[i]).sum::<f64>()/core_count as f64;
+    let core_coherence=[core_mean(&joint_before),core_mean(&joint_after)];let core_plain=[core_unweighted(&joint_before),core_unweighted(&joint_after)];
+    let steering_ok=after_center[0].asin().to_degrees().hypot(after_center[1].asin().to_degrees())<=0.15;
+    let acceptable=phasecal::acceptable(after_center,core_plain,costs);
+    let pattern=calibration::BeamPattern::load(&args.beam_pattern)?;
+    let outline_before=pattern.core_outline(selection_center,-6.);let outline_after=pattern.core_outline([0.,0.],-6.);
     let tmp = dest.join("positions.partial.h5");
     let h = hdf5::File::create(&tmp)?;
     io::text_attr(&h,"method","anemone precision; hexagon branch selection among anemone-compatible directions; peak-SNR pulse anchor; forward/backward temporal continuity")?;
@@ -138,14 +150,26 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         &h,
         "calibration",
         if args.fit_channel_phases {
-            "six anemone and three hexagon receiver phase offsets; sole reference C; connected cross-array baselines; zenith beam template fixes otherwise unidentifiable common phase plane; all selected pulses"
+            "nine receiver phase offsets, sole reference C; frozen connected -6 dB main-lobe mask and 4 degree guard; equal total phase-fit weight per meteor, SNR relative within meteor; MAD-scaled Huber residual weights; pulse-count-based robust zenith constraint; edge points excluded"
         } else {
             "pointing-gradient only"
         },
     )?;
     if args.fit_channel_phases {
         io::scalar(&h, "phase_reference_channel", &3_i32)?;
+        io::data(&h,"calibration_main_lobe_mask",&calibration_mask,&[np])?;
+        io::scalar(&h,"main_lobe_gain_cutoff_db",&-6_f64)?;
+        io::scalar(&h,"calibration_accepted",&acceptable)?;
+        io::scalar(&h,"steering_ok",&steering_ok)?;
+        io::text_attr(&h,"acceptance_rule","main-lobe center within 0.15 degrees of zenith AND no decrease of same-mask arithmetic mean coherence >1e-6 AND no increase of same-mask equal-meteor phase residual cost")?;
+        io::data(&h,"calibration_equal_meteor_pulse_weight",&phasecal::measurement_weights(&events,&calibration_mask),&[np])?;
+        if let Some(w)=robust_weights{io::data(&h,"calibration_baseline_robust_weight",&w.iter().map(|w|*w as f32).collect::<Vec<_>>(),&[np,events[0].pairs.len()])?;}
     }
+    io::data(&h,"mean_main_lobe_coherence_snr_weighted_before_after",&core_coherence,&[2])?;
+    io::data(&h,"mean_main_lobe_coherence_unweighted_before_after",&core_plain,&[2])?;
+    io::text_attr(&h,"main_lobe_coherence_definition","per-pulse modulus of mean unit cross-visibility across all stored baselines, including C-to-hex; same fixed main-lobe sample for before/after; both arithmetic and linear-SNR-weighted means stored")?;
+    io::data(&h,"joint_coherence_before",&joint_before,&[np])?;io::data(&h,"joint_coherence_after",&joint_after,&[np])?;
+    io::scalar(&h,"calibration_pulses",&(core_count as u64))?;
     if let Some(c) = costs {
         io::data(&h, "complex_phase_cost_before_after", &c, &[2])?;
         io::data(
@@ -234,14 +258,14 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         offsets.push(offsets.last().unwrap() + e.time.len() as u64);
     }
     io::data(&h, "event_pulse_offset", &offsets, &[offsets.len()])?;
-    let bins = 2 * (args.extent_deg / 0.2).floor() as usize + 1;
+    let bins = 2 * (args.extent_deg / 0.1).floor() as usize + 1;
     let limit = args.extent_deg;
     let edges: Vec<_> = (0..=bins)
         .map(|i| -limit + 2. * limit * i as f64 / bins as f64)
         .collect();
     let histogram = |p: &[f64]| {
-        let mut hist = vec![0.; bins * bins];
-        for (i, &w) in weights.iter().enumerate() {
+        let mut hist = vec![0_u64; bins * bins];
+        for i in 0..weights.len() {
             let x_angle = (-p[3 * i]).asin().to_degrees();
             let y_angle = (-p[3 * i + 1]).asin().to_degrees();
             if !x_angle.is_finite()
@@ -257,7 +281,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
             let y = (((y_angle + limit) / (2. * limit) * bins as f64).floor() as isize)
                 .clamp(0, bins as isize - 1);
             if x >= 0 && y >= 0 && x < bins as isize && y < bins as isize {
-                hist[y as usize * bins + x as usize] += w;
+                hist[y as usize * bins + x as usize] += 1;
             }
         }
         hist
@@ -285,12 +309,12 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
         let d = &job.day;
         format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..])
     };
-    let spec = json!({"kind":"pointing","period_label":period_label,"independent_channel_phases":args.fit_channel_phases,"histogram_quantity":"summed_linear_snr","day":job.day,"events":events.len(),"pulses":np,"extent_deg":limit,"edges":edges,"hist_before":hb,"hist_after":ha,"phase_deg":phase.map(f64::to_degrees),"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees())});
+    let spec = json!({"kind":"pointing","calibration_accepted":acceptable,"calibration_pulses":core_count,"main_lobe_coherence":core_coherence,"main_lobe_coherence_unweighted":core_plain,"main_lobe_outline_before":outline_before,"main_lobe_outline_after":outline_after,"period_label":period_label,"independent_channel_phases":args.fit_channel_phases,"histogram_quantity":"pulse_count","day":job.day,"events":events.len(),"pulses":np,"extent_deg":limit,"edges":edges,"hist_before":hb,"hist_after":ha,"phase_deg":phase.map(f64::to_degrees),"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees())});
     std::fs::write(
         dest.join("plot_spec.json"),
         serde_json::to_vec_pretty(&spec)?,
     )?;
-    let result = json!({"day":job.day,"events":events.len(),"pulses":np,"phase_cost_before_after":costs,"mean_phase_cosine_before_after":costs.map(|c|c.map(|v|1.-v/2.)),"mean_imaging_coherence_before_after":image_coherence,"branch_changes_after_recalibration":branch_changes,"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees()),"seconds":start.elapsed().as_secs_f64(),"rank":rank,"status":"complete"});
+    let result = json!({"day":job.day,"events":events.len(),"pulses":np,"calibration_pulses":core_count,"mean_main_lobe_coherence_before_after":core_coherence,"unweighted_main_lobe_coherence_before_after":core_plain,"steering_ok":steering_ok,"calibration_accepted":acceptable,"phase_cost_before_after":costs,"mean_phase_cosine_before_after":costs.map(|c|c.map(|v|1.-v/2.)),"mean_imaging_coherence_before_after":image_coherence,"branch_changes_after_recalibration":branch_changes,"pointing_correction_deg":correction,"residual_center_deg":after_center.map(|v|(-v).asin().to_degrees()),"seconds":start.elapsed().as_secs_f64(),"rank":rank,"status":"complete"});
     std::fs::write(
         dest.join("complete.json"),
         serde_json::to_vec_pretty(&result)?,

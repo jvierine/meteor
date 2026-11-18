@@ -6,27 +6,34 @@ use std::{fs,path::Path};
 
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
 fn pointing(input:&Value,dest:&Path)->Result<()>{
-    fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,163.)?;
+    fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,175.)?;
     let summed=input["histogram_quantity"].as_str()==Some("summed_linear_snr");
-    let (bounds,ticks,bar_label)=if summed{
+    let counted=input["histogram_quantity"].as_str()==Some("pulse_count");
+    let (bounds,ticks,bar_label)=if summed||counted{
         let v:Vec<_>=["hist_before","hist_after"].iter().flat_map(|k|values(&input[*k])).filter(|v|*v>0.).collect();let lo=v.iter().copied().fold(f64::INFINITY,f64::min).log10().floor() as i32;let hi=v.iter().copied().fold(0.,f64::max).log10().ceil() as i32;
-        ([10_f64.powi(lo),10_f64.powi(hi.max(lo+1))],(lo..=hi.max(lo+1)).step_by(2).map(|p|10_f64.powi(p)).collect(),r"$\mathrm{Sum\ of\ linear\ pulse\ SNR}$")
+        let mut ticks:Vec<_>=(lo..=hi.max(lo+1)).step_by(2).map(|p|10_f64.powi(p)).collect();let upper=10_f64.powi(hi.max(lo+1));if ticks.last().copied()!=Some(upper){ticks.push(upper);}
+        ([10_f64.powi(lo),upper],ticks,if counted{r"$\mathrm{Head\ echo\ pulses\ per\ bin}$"}else{r"$\mathrm{Sum\ of\ linear\ pulse\ SNR}$"})
     }else{([0.00001,0.05],vec![0.00001,0.001,0.05],r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$")};
     let scale=f.scale(Scale::new(bounds,Normalization::Log,ColorMap::sequential())?);
     for (i,key) in ["before","after"].iter().enumerate(){
         let limit=input["extent_deg"].as_f64().unwrap_or(6.1);let ticks=if limit>=10.{vec![-10.,-5.,0.,5.,10.]}else{vec![-4.,0.,4.]};
         let x=19.+85.*i as f64;let mut axes=Axes::new([-limit,limit],[-limit,limit],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=ticks.clone();axes.yticks=ticks;
-        let mut panel=Panel::new(Rect::new(x,16.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
-        panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));let mut cross=Line::new(vec![[-0.5,0.],[0.5,0.],[f64::NAN;2],[0.,-0.5],[0.,0.5]],"#333333");cross.width_pt=0.7;panel.push(Layer::Line(cross));f.panels.push(panel);
-        let day=input["day"].as_str().unwrap();let period=input["period_label"].as_str().map(str::to_owned).unwrap_or_else(||format!("{}-{}-{}",&day[..4],&day[4..6],&day[6..]));let title=if i==0{format!(r"$\text{{{period}}}\quad\text{{Original}}$")}else{r"$\text{Recalibrated}$".to_string()};f.labels.push(Label::new(title,x+30.5,4.));
+        let mut panel=Panel::new(Rect::new(x,28.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
+        panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));
+        if let Some(outline)=input[format!("main_lobe_outline_{key}")].as_array(){let points=outline.iter().map(|p|[p[0].as_f64().unwrap(),p[1].as_f64().unwrap()]).collect();let mut line=Line::new(points,"#222222");line.width_pt=0.7;line.dash=Some("3 2".into());panel.push(Layer::Line(line));}
+        let mut cross=Line::new(vec![[-0.5,0.],[0.5,0.],[f64::NAN;2],[0.,-0.5],[0.,0.5]],"#333333");cross.width_pt=0.7;panel.push(Layer::Line(cross));f.panels.push(panel);
+        let day=input["day"].as_str().unwrap();let period=input["period_label"].as_str().map(str::to_owned).unwrap_or_else(||format!("{}-{}-{}",&day[..4],&day[4..6],&day[6..]));let title=if i==0{format!(r"$\text{{{period}}}\quad\text{{Original}}$")}else if input["calibration_accepted"].as_bool()==Some(false){r"$\text{Candidate (not accepted)}$".to_string()}else{r"$\text{Recalibrated}$".to_string()};f.labels.push(Label::new(title,x+30.5,4.));
+        if let Some(c)=input["main_lobe_coherence_unweighted"][i].as_f64(){f.labels.push(Label::new(format!(r"$\overline{{C}}_{{\mathrm{{core}}}}={c:.6}$"),x+30.5,18.));}
+        if let Some(c)=input["main_lobe_coherence"][i].as_f64(){f.labels.push(Label::new(format!(r"$\overline{{C}}_{{\mathrm{{core,SNR}}}}={c:.6}$"),x+30.5,24.));}
+        if i==0{if let Some(n)=input["calibration_pulses"].as_u64(){f.labels.push(Label::new(format!(r"$N_{{\mathrm{{core}}}}={n}\quad(-6\,\mathrm{{dB}})$"),x+30.5,11.));}}
         if i==1{let full=input["independent_channel_phases"].as_bool().unwrap_or(false);let c=values(&input[if full{"residual_center_deg"}else{"pointing_correction_deg"}]);let annotation=if full{format!(r"$\text{{Beam center:}}\ E={:+.2}^\circ,\ N={:+.2}^\circ$",c[0],c[1])}else{format!(r"$\Delta E={:+.2}^\circ,\quad\Delta N={:+.2}^\circ$",c[0],c[1])};f.labels.push(Label::new(annotation,x+30.5,11.));}
     }
-    let mut cb=Colorbar::new(Rect::new(19.,93.,146.,2.),scale,bar_label,ticks);cb.horizontal=true;f.colorbars.push(cb);
+    let mut cb=Colorbar::new(Rect::new(19.,105.,146.,2.),scale,bar_label,ticks);cb.horizontal=true;f.colorbars.push(cb);
     let phase=values(&input["phase_deg"]);
     for (column,(channels,labels,title)) in [(vec![1,2,3,4,5,6,7],vec!["A","B","C","D","E","F","M"],"Anemone"),(vec![9,10,15],vec!["B06","C02","B08"],"Hexagon")].iter().enumerate(){
         let raw=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;let step=if raw>10.{5.}else{1.};let limit=(raw/step).ceil()*step;
         let mut axes=Axes::new([0.5,channels.len() as f64+0.5],[-limit,limit],format!(r"$\mathrm{{{title}\ channel}}$"),r"$\Delta\phi\;[{}^\circ]$");axes.xticks=(1..=channels.len()).map(|i|i as f64).collect();axes.xticklabels=Some(labels.iter().map(|s|s.to_string()).collect());axes.yticks=vec![-limit,0.,limit];
-        let mut panel=Panel::new(Rect::new(19.+85.*column as f64,112.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
+        let mut panel=Panel::new(Rect::new(19.+85.*column as f64,124.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
         let points:Vec<_>=channels.iter().enumerate().map(|(i,ch)|[i as f64+1.,phase[*ch]]).collect();for p in &points{let mut stem=Line::new(vec![[p[0],0.],*p],"#171717");stem.width_pt=1.;panel.push(Layer::Line(stem));}
         panel.markers(&mut f,&points,&MarkerStyle{shape:MarkerShape::Circle,size_pt:4.,color:[0.09;3]})?;f.panels.push(panel);
     }

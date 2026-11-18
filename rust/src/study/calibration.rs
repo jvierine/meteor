@@ -70,12 +70,9 @@ pub fn beam_peak(positions: &[f64], weights: &[f64]) -> Result<[f64; 2]> {
     Ok([peak[0], peak[1]])
 }
 
-/// A pointing-only phase gradient preserves the original relative calibration.
-pub fn template_peak(
-    positions: &[f64],
-    weights: &[f64],
-    path: &std::path::Path,
-) -> Result<[f64; 2]> {
+pub struct BeamPattern {grid:Vec<f64>,gain:Vec<f64>}
+impl BeamPattern {
+pub fn load(path:&std::path::Path)->Result<Self>{
     let text = std::fs::read_to_string(path)?;
     let mut grid = Vec::new();
     let mut gain = Vec::new();
@@ -99,7 +96,10 @@ pub fn template_peak(
         grid.len() > 2 && gain.len() == grid.len() * grid.len(),
         "beam grid dimensions"
     );
-    let sample = |l: f64, m: f64| {
+    Ok(Self{grid,gain})
+}
+pub fn sample(&self,l:f64,m:f64)->f64{
+        let grid=&self.grid;let gain=&self.gain;
         let step = grid[1] - grid[0];
         let x = (l - grid[0]) / step;
         let y = (m - grid[0]) / step;
@@ -113,18 +113,42 @@ pub fn template_peak(
         let i = iy as usize * grid.len() + ix as usize;
         (1. - dy) * ((1. - dx) * gain[i] + dx * gain[i + 1])
             + dy * ((1. - dx) * gain[i + grid.len()] + dx * gain[i + grid.len() + 1])
-    };
-    let n = 61usize;
+}
+pub fn main_lobe_component(&self,cutoff_db:f64)->Vec<bool>{
+    let n=self.grid.len();let origin=(0..n).min_by(|a,b|self.grid[*a].abs().total_cmp(&self.grid[*b].abs())).unwrap();
+    let threshold=self.gain[origin*n+origin]*10_f64.powf(cutoff_db/10.);let mut mask=vec![false;n*n];let mut queue=std::collections::VecDeque::from([origin*n+origin]);
+    while let Some(i)=queue.pop_front(){if mask[i]||self.gain[i]<threshold{continue;}mask[i]=true;let x=i%n;let y=i/n;
+        if x>0{queue.push_back(i-1);}if x+1<n{queue.push_back(i+1);}if y>0{queue.push_back(i-n);}if y+1<n{queue.push_back(i+n);}
+    }mask
+}
+pub fn in_component(&self,l:f64,m:f64,component:&[bool])->bool{
+    let step=self.grid[1]-self.grid[0];let x=((l-self.grid[0])/step).round() as isize;let y=((m-self.grid[0])/step).round() as isize;let n=self.grid.len();
+    x>=0&&y>=0&&x<n as isize&&y<n as isize&&component[y as usize*n+x as usize]
+}
+pub fn core_outline(&self,center:[f64;2],cutoff_db:f64)->Vec<[f64;2]>{
+    let component=self.main_lobe_component(cutoff_db);let threshold=self.sample(0.,0.)*10_f64.powf(cutoff_db/10.);
+    (0..=180).map(|i|{let angle=std::f64::consts::TAU*i as f64/180.;let (s,c)=angle.sin_cos();let mut lo=0.;let mut hi=4_f64.to_radians().sin();
+        for step in 1..=100{let r=hi*step as f64/100.;if !self.in_component(r*c,r*s,&component)||self.sample(r*c,r*s)<threshold{hi=r;break;}}
+        for _ in 0..20{let r=(lo+hi)/2.;if self.in_component(r*c,r*s,&component)&&self.sample(r*c,r*s)>=threshold{lo=r;}else{hi=r;}}
+        [(-(center[0]+lo*c)).asin().to_degrees(),(-(center[1]+lo*s)).asin().to_degrees()]
+    }).collect()
+}
+}
+/// Robust registration of the central beam shape; outer aliases have no leverage.
+pub fn template_peak(positions:&[f64],weights:&[f64],path:&std::path::Path)->Result<[f64;2]>{
+    let beam=BeamPattern::load(path)?;
+    let n = 121usize;
     let limit = 6.1_f64.to_radians().sin();
     let step = 2. * limit / n as f64;
     let mut hist = vec![0.; n * n];
     for (i, &w) in weights.iter().enumerate() {
-        let x = ((positions[3 * i] + limit) / step).floor() as isize;
-        let y = ((positions[3 * i + 1] + limit) / step).floor() as isize;
-        if w > 0. && x >= 0 && y >= 0 && x < n as isize && y < n as isize {
-            hist[y as usize * n + x as usize] += w;
-        }
+        if w<=0.||positions[3*i].hypot(positions[3*i+1])>4_f64.to_radians().sin(){continue;}
+        let x=(positions[3*i]+limit)/step-0.5;let y=(positions[3*i+1]+limit)/step-0.5;let ix=x.floor() as isize;let iy=y.floor() as isize;
+        for (dx,wx) in [(0,1.-(x-ix as f64)),(1,x-ix as f64)]{for(dy,wy)in [(0,1.-(y-iy as f64)),(1,y-iy as f64)]{let xx=ix+dx;let yy=iy+dy;if xx>=0&&yy>=0&&xx<n as isize&&yy<n as isize{hist[yy as usize*n+xx as usize]+=w*wx*wy;}}}
     }
+    // A one-cell binomial kernel stabilizes registration against bin boundaries;
+    // the displayed histograms remain unsmoothed.
+    for horizontal in [true,false]{let original=hist.clone();for y in 1..n-1{for x in 1..n-1{let i=y*n+x;let offset=if horizontal{1}else{n};hist[i]=(original[i-offset]+2.*original[i]+original[i+offset])/4.;}}}
     let mut positive: Vec<_> = hist.iter().copied().filter(|w| *w > 0.).collect();
     positive.sort_by(f64::total_cmp);
     ensure!(!positive.is_empty(), "empty beam histogram");
@@ -134,7 +158,7 @@ pub fn template_peak(
         for x in 0..n {
             let l = -limit + (x as f64 + 0.5) * step;
             let m = -limit + (y as f64 + 0.5) * step;
-            if l * l + m * m < 5.0_f64.to_radians().sin().powi(2) {
+            if l * l + m * m < 3.5_f64.to_radians().sin().powi(2) {
                 cells.push((l, m, (1. + hist[y * n + x] / scale).ln()));
             }
         }
@@ -147,19 +171,21 @@ pub fn template_peak(
         let mut sxx = 0.;
         let mut sxy = 0.;
         for &(l, m, y) in &cells {
-            let x = (1. + sample(l - center[0], m - center[1]) / 0.003).ln();
+            let x = (1. + beam.sample(l - center[0], m - center[1]) / 0.003).ln();
             sx += x;
             sxx += x * x;
             sxy += x * y;
         }
-        (sxy - sx * sy / count)
-            / ((sxx - sx * sx / count) * (syy - sy * sy / count))
-                .max(1e-30)
-                .sqrt()
+        let mut slope=((sxy-sx*sy/count)/(sxx-sx*sx/count).max(1e-30)).max(0.);
+        let mut intercept=(sy-slope*sx)/count;let scale=(syy/count-(sy/count).powi(2)).max(1e-6).sqrt();
+        for _ in 0..3{let mut sums=[0.;5];for &(l,m,y) in &cells{let x=(1.+beam.sample(l-center[0],m-center[1])/0.003).ln();let r=((y-intercept-slope*x)/scale).abs();let w=(1.5/r.max(1e-30)).min(1.);sums[0]+=w;sums[1]+=w*x;sums[2]+=w*y;sums[3]+=w*x*x;sums[4]+=w*x*y;}
+            slope=((sums[4]-sums[1]*sums[2]/sums[0])/(sums[3]-sums[1]*sums[1]/sums[0]).max(1e-30)).max(0.);intercept=(sums[2]-slope*sums[1])/sums[0];
+        }
+        -cells.iter().map(|&(l,m,y)|{let x=(1.+beam.sample(l-center[0],m-center[1])/0.003).ln();let r=((y-intercept-slope*x)/scale).abs();if r<=1.5{0.5*r*r}else{1.5*(r-0.75)}}).sum::<f64>()/count
     };
     let bound = 2.0_f64.to_radians().sin();
     let mut center = vec![0.; 2];
-    let mut best = -2.;
+    let mut best = f64::NEG_INFINITY;
     for i in 0..=40 {
         for j in 0..=40 {
             let c = [
@@ -531,7 +557,15 @@ mod tests {
             (recovered[0] - truth[0]).abs() < 0.001 && (recovered[1] - truth[1]).abs() < 0.001,
             "{recovered:?}"
         );
+        positions.extend([0.17,-0.17,1.]);weights.push(1e30);
+        let with_edge=template_peak(&positions,&weights,&path).unwrap();
+        assert!((with_edge[0]-recovered[0]).abs()<1e-10&&(with_edge[1]-recovered[1]).abs()<1e-10,"edge points changed steering");
         std::fs::remove_file(path).unwrap();
+    }
+    #[test]fn main_lobe_component_excludes_disconnected_bright_lobes(){
+        let mut gain=vec![0.;25];gain[12]=1.;gain[0]=10.;
+        let beam=BeamPattern{grid:vec![-0.1,-0.05,0.,0.05,0.1],gain};let component=beam.main_lobe_component(-6.);
+        assert!(component[12]);assert!(!component[0]);assert!(!beam.in_component(-0.1,-0.1,&component));
     }
     #[test]
     fn pointing_gradient_moves_an_echo_to_zenith_without_changing_coherence() {
