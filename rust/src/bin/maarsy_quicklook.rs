@@ -52,8 +52,9 @@ fn main() -> Result<()> {
         "too few catalogue entries on requested day"
     );
     let available = names.len();
-    let selected = (0..args.max_events)
-        .map(|i| names[i * (names.len() - 1) / (args.max_events - 1)].clone())
+    let candidates = (args.max_events * 4).min(names.len());
+    let selected = (0..candidates)
+        .map(|i| names[i * (names.len() - 1) / (candidates - 1)].clone())
         .collect();
     let job = io::Job {
         mode: "quicklook".into(),
@@ -61,8 +62,16 @@ fn main() -> Result<()> {
         folder: args.folder,
         names: selected,
     };
-    let (events, errors) = io::read_events(&job);
+    let (pool, errors) = io::read_events(&job);
     ensure!(errors.is_empty(), "event read errors: {errors:?}");
+    let mut events = Vec::new();
+    for training in [true, false] {
+        let quota = if training { args.max_events * 4 / 5 } else { args.max_events - args.max_events * 4 / 5 };
+        let subset: Vec<_> = pool.iter().filter(|e| e.train == training).collect();
+        ensure!(subset.len() >= quota, "only {} eligible {} events in {} candidates", subset.len(), if training {"training"} else {"validation"}, candidates);
+        for i in 0..quota { events.push(subset[i*(subset.len()-1)/(quota-1)].clone()); }
+    }
+    events.sort_by(|a,b| a.name.cmp(&b.name));
     io::geometry(&events)?;
     if world.rank() == 0 {
         io::sidecar(&job, &events, &errors, &args.output, 0, world.size(), true)?;
@@ -100,7 +109,7 @@ fn main() -> Result<()> {
             "scope",
             "small calibration-only feedback test; not a monthly drift or radiant result",
         )?;
-        io::text_attr(&file,"selection","evenly spaced catalogue event names across one day, current do_orbit=true; all valid pulses")?;
+        io::text_attr(&file,"selection","time-stratified catalogue candidates; current do_orbit=true; fixed filename hash train/test, 80/20 event quotas; all valid pulses")?;
         io::text_attr(
             &file,
             "pointing_assumption",
