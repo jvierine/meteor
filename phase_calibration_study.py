@@ -20,6 +20,7 @@ from mpi4py import MPI
 from scipy.optimize import least_squares
 
 from rust.native import image, line_fit
+from rust.fitting import fit_pulses, write_fit
 
 C = 299792458.0
 K = 2*np.pi*53.5e6/C
@@ -67,26 +68,31 @@ def read_events(folder, names, max_samples):
                     continue
                 pairs = h["pairs"][()].astype(int)
                 z = h["zxc"][()]
-                g = h["gidx"][()].astype(int)
-                g = g[(g >= 0) & (g < len(z))]
                 snr_all = h["snr"][()]
-                g = g[g < len(snr_all)]
+                # zxc is NaN when the matched-filter pulse selection rejected it.
+                # Do not reuse imaging gidx: it depends on the old phase calibration.
+                g = np.arange(min(len(z),len(snr_all)),dtype=int)
                 valid = np.all(np.isfinite(z[g]), axis=1) & np.isfinite(snr_all[g]) & (snr_all[g] > 0)
                 g = g[valid]
                 if len(g) < 5:
                     continue
-                # Deterministic uniform pulse sampling, always retaining the SNR peak.
                 peak = int(g[np.argmax(snr_all[g])])
-                if max_samples and len(g) > max_samples:
-                    g = np.unique(np.r_[g[np.linspace(0, len(g)-1, max_samples-1).astype(int)], peak])
                 xy = np.column_stack([h["x"][()], h["y"][()]])
                 phase = np.deg2rad(PHASE_DEG)
                 z = z[g]*np.exp(1j*(phase[pairs[:, 1]]-phase[pairs[:, 0]]))
+                times=h["t_idx"][()][g]*IPP
+                fit_mask=np.isin(np.rint(times*1e9).astype(np.int64),np.rint(h["msis_timevec"][()]*1e9).astype(np.int64))
+                range_vec=h["rvec"][()]
+                original_parameters=h["msis_xhat"][()] if "msis_xhat" in h else np.full(7,np.nan)
                 events.append(dict(name=name, t0=float(h["t0"][()]),
                     t=h["t_idx"][()][g]*IPP, r=h["r"][()][g], snr=snr_all[g], z=z,
+                    original_gidx=np.isin(g,h["gidx"][()]),
+                    fit_mask=fit_mask, doppler_phase=np.angle(h["zpp"][()][0,g]),
+                    range_gate=float(range_vec[1]-range_vec[0]),minimum_range=float(range_vec[0]),
+                    original_parameters=original_parameters,
                     pairs=pairs, xy=xy, peak=int(np.flatnonzero(g == peak)[0]),
                     train=int(hashlib.sha256(name.encode()).hexdigest()[:8],16)%5 != 0,
-                    original_state=h["msis_xhat"][()][:6] if "msis_xhat" in h else np.full(6,np.nan)))
+                    original_state=original_parameters[:6]))
         except Exception as ex:
             errors.append(f"{name}: {type(ex).__name__}: {ex}")
     return events, errors
@@ -108,8 +114,8 @@ def calibrate(events, pair_indices, channels, reference, iterations, radius=0.10
     eid = np.repeat(np.arange(len(events)), lengths)
     train_ev = np.array([e["train"] for e in events])
     train = train_ev[eid]
-    # Each event has equal total weight, regardless of echo duration.
-    w = 1./lengths[eid]
+    w = np.concatenate([e["snr"] for e in events]).astype(float)
+    w /= np.mean(w[train])
     starts = np.r_[0,np.cumsum(lengths)[:-1]]
     peaks = starts+np.array([e["peak"] for e in events])
     if train_ev.sum() < 20 or (~train_ev).sum() < 5:
@@ -132,7 +138,8 @@ def calibrate(events, pair_indices, channels, reference, iterations, radius=0.10
             raise RuntimeError("channel phase optimisation did not converge")
         phase = result.x
         current = image(z*np.exp(1j*(design@phase)),baseline,radius=radius)
-        center = np.median(current[peaks[train_ev], :2],axis=0)
+        # Centre the actual SNR-weighted pulse distribution, not event peaks.
+        center = np.array([weighted_median(current[train,j],w[train]) for j in range(2)])
         phase -= K*((xy[free]-xy[reference])@center)
         history.append(np.r_[phase, center, np.mean(current[train,2])])
     after = image(z*np.exp(1j*(design@phase)),baseline,radius=radius)
@@ -142,12 +149,18 @@ def calibrate(events, pair_indices, channels, reference, iterations, radius=0.10
                 eid=eid, peaks=peaks, train=train_ev, baseline=baseline)
 
 
+def weighted_median(values, weights):
+    order = np.argsort(values)
+    cumulative = np.cumsum(weights[order])
+    return values[order[np.searchsorted(cumulative,cumulative[-1]/2)]]
+
+
 def run_day(job, args):
     mode, day, folder, names = job
     output = args.output/f"{mode}_{day}.h5"
     if output.exists() and not args.overwrite:
         return
-    events, errors = read_events(folder,names,args.max_samples if mode == "monthly" else 0)
+    events, errors = read_events(folder,names,0)
     if len(events) < 30:
         raise ValueError(f"{day}: only {len(events)} usable accepted events")
     if any(not np.array_equal(e["pairs"],events[0]["pairs"]) or not np.allclose(e["xy"],events[0]["xy"]) for e in events):
@@ -158,17 +171,19 @@ def run_day(job, args):
     with h5py.File(temporary,"w") as h:
         h.attrs.update(schema="maarsy-phase-study-v1", date=day, mode=mode,
             source_commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-            calibration_gauge="training event peak-SNR median direction is zenith",
+            calibration_gauge="training SNR-weighted all-pulse median direction is zenith",
             event_selection="kep_collect membership AND do_orbit=True; fixed before recalibration",
             direction_convention="native l=east,m=north; physical ENU=(-l,-m,+n)*range (legacy convention)",
             caution="centering is assumed; coherence cannot identify a phase gradient; no production catalogue changed",
-            mpi_size=COMM.size, max_samples=args.max_samples, iterations=args.iterations)
+            mpi_size=COMM.size, pulse_selection="all finite cross-correlations with positive SNR; no resampling or new coherence cut",iterations=args.iterations,
+            histogram_weight="linear per-pulse matched-filter SNR, not dB",
+            atmosphere_coordinates=args.atmosphere_coordinates)
         string = h5py.string_dtype("utf-8")
         h.create_dataset("event_name",data=[e["name"] for e in events],dtype=string)
         h.create_dataset("read_errors",data=errors,dtype=string)
         for k in ["t0","train","original_state"]:
             h[k] = np.array([e[k] for e in events])
-        for k in ["t","r","snr"]:
+        for k in ["t","r","snr","original_gidx"]:
             h.create_dataset(k,data=np.concatenate([e[k] for e in events]),compression="gzip")
         h["event_index"] = ant["eid"]
         h["peak_index"] = ant["peaks"]
@@ -179,6 +194,17 @@ def run_day(job, args):
             group = h.create_group(key)
             for k in ["before","after","phase","history"]:
                 group.create_dataset(k,data=res[k],compression="gzip" if res[k].ndim>1 else None)
+        h["height_coefficients"] = args.height_coeff
+        for label in ["before","after"]:
+            fits=h.create_group(f"native_drag_{label}")
+            for i,e in enumerate(events):
+                event_group=fits.create_group(str(i))
+                try:
+                    directions=ant[label][ant["eid"] == i,:2]
+                    fit=fit_pulses(e,directions,args.height_coeff,args.max_starts,args.atmosphere_coordinates)
+                    write_fit(event_group,fit)
+                except Exception as ex:
+                    event_group.attrs["error"] = f"{type(ex).__name__}: {ex}"
         # Same pulse masks and same native diagnostic trajectory in both cases.
         for label, directions in [("before",ant["before"]),("after",ant["after"])]:
             states = np.full((len(events),6),np.nan)
@@ -204,9 +230,13 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--months",nargs="*")
     parser.add_argument("--iterations",type=int,default=5)
-    parser.add_argument("--max-samples",type=int,default=16)
+    parser.add_argument("--height-model",type=Path,required=True)
+    parser.add_argument("--max-starts",type=int,default=9)
+    parser.add_argument("--atmosphere-coordinates",choices=["site","reference"],default="site")
     parser.add_argument("--overwrite",action="store_true")
     args = parser.parse_args()
+    with h5py.File(args.height_model,"r") as h:
+        args.height_coeff = h["xhat"][()]
     args.output.mkdir(parents=True,exist_ok=True)
     jobs = COMM.bcast(inventory(args.root,args.months) if COMM.rank == 0 else None,root=0)
     if COMM.rank == 0:

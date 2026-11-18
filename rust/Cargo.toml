@@ -9,6 +9,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 num-complex = "0.4"
 rustfft = "6"
+nalgebra = "0.33"
+nlopt = "0.8"
 
 [profile.release]
 lto = "thin"

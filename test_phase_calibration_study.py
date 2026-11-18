@@ -17,7 +17,7 @@ for i in range(100):
     lm += np.linspace(-0.003,0.003,5)[:,None]*np.array([1.,-0.2])
     # Calibration multiplies exp(i*(delta_b-delta_a)).
     z = np.exp(1j*(lm@baseline.T-delta[pairs[:,1]]+delta[pairs[:,0]]))
-    events.append(dict(pairs=pairs,xy=xy,z=z,t=np.arange(5)*.001,peak=2,train=i%5!=0))
+    events.append(dict(pairs=pairs,xy=xy,z=z,t=np.arange(5)*.001,snr=np.ones(5),peak=2,train=i%5!=0))
 r = calibrate(events,np.arange(3,24),list(range(1,8)),3,5)
 # A fitted plane and common phase are unobservable without an external source.
 ch=np.arange(1,8)

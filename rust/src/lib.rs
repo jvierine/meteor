@@ -2,6 +2,7 @@
 use num_complex::Complex64 as C;
 use rustfft::FftPlanner;
 use std::slice;
+mod trajectory;
 
 /// Forward, unnormalised FFT matched-filter bank. Missing end samples are zero.
 /// voltage shape [pulse,range,channel]; code shape [2,code_len].
