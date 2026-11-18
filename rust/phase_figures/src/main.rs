@@ -5,14 +5,36 @@ use serde_json::Value;
 use std::{fs,path::Path};
 
 fn values(v:&Value)->Vec<f64>{v.as_array().unwrap().iter().map(|x|x.as_f64().unwrap()).collect()}
+fn pointing(input:&Value,dest:&Path)->Result<()>{
+    fs::create_dir_all(dest)?;let layout=ArticleLayout::new(179.324,11.)?;let mut f=layout.figure(1.,174.)?;
+    let scale=f.scale(Scale::new([0.00001,0.05],Normalization::Log,ColorMap::sequential())?);
+    for (i,key) in ["before","after"].iter().enumerate(){
+        let x=19.+85.*i as f64;let mut axes=Axes::new([-6.1,6.1],[-6.1,6.1],r"$\mathrm{East}\;[{}^\circ]$",r"$\mathrm{North}\;[{}^\circ]$");axes.xticks=vec![-4.,0.,4.];axes.yticks=vec![-4.,0.,4.];
+        let mut panel=Panel::new(Rect::new(x,16.,61.,61.),axes);let edges=values(&input["edges"]);let mut density=values(&input[format!("hist_{key}")]);for v in &mut density{if *v<=0.{*v=f64::NAN;}}
+        panel.push(Layer::Pcolormesh(Field::new(edges.clone(),edges,density,scale)?));let mut cross=Line::new(vec![[-0.5,0.],[0.5,0.],[f64::NAN;2],[0.,-0.5],[0.,0.5]],"#333333");cross.width_pt=0.7;panel.push(Layer::Line(cross));f.panels.push(panel);
+        let day=input["day"].as_str().unwrap();let title=if i==0{format!(r"$\text{{{}-{}-{}}}\quad\text{{Original}}$",&day[..4],&day[4..6],&day[6..])}else{r"$\text{Recalibrated}$".to_string()};f.labels.push(Label::new(title,x+30.5,4.));
+        if i==1{let c=values(&input["pointing_correction_deg"]);f.labels.push(Label::new(format!(r"$\Delta E={:+.2}^\circ,\quad\Delta N={:+.2}^\circ$",c[0],c[1]),x+30.5,11.));}
+    }
+    let mut cb=Colorbar::new(Rect::new(19.,93.,146.,2.),scale,r"$\mathrm{Fraction\ of\ total\ pulse\ SNR\ per\ bin}$",vec![0.00001,0.001,0.05]);cb.horizontal=true;f.colorbars.push(cb);
+    let phase=values(&input["phase_deg"]);
+    for (column,(channels,labels,title)) in [(vec![1,2,3,4,5,6,7],vec!["A","B","C","D","E","F","M"],"Anemone"),(vec![9,10,15],vec!["B06","C02","B08"],"Hexagon")].iter().enumerate(){
+        let limit=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;
+        let mut axes=Axes::new([0.5,channels.len() as f64+0.5],[-limit,limit],format!(r"$\mathrm{{{title}\ channel}}$"),r"$\Delta\phi\;[{}^\circ]$");axes.xticks=(1..=channels.len()).map(|i|i as f64).collect();axes.xticklabels=Some(labels.iter().map(|s|s.to_string()).collect());axes.yticks=vec![-limit,0.,limit];
+        let mut panel=Panel::new(Rect::new(19.+85.*column as f64,123.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
+        let points:Vec<_>=channels.iter().enumerate().map(|(i,ch)|[i as f64+1.,phase[*ch]]).collect();for p in &points{let mut stem=Line::new(vec![[p[0],0.],*p],"#171717");stem.width_pt=1.;panel.push(Layer::Line(stem));}
+        panel.markers(&mut f,&points,&MarkerStyle{shape:MarkerShape::Circle,size_pt:4.,color:[0.09;3]})?;f.panels.push(panel);
+    }
+    let filename=format!("calibration_{}.pdf",input["day"].as_str().unwrap());f.save_for_article(dest.join(&filename),&format!("phase_figures/{filename}"))?;Ok(())
+}
 fn main()->Result<()> {
     let args:Vec<String>=std::env::args().collect();
     let input:Value=serde_json::from_str(&fs::read_to_string(&args[1])?)?;
     let dest=Path::new(&args[2]);fs::create_dir_all(dest)?;
+    if input["kind"].as_str()==Some("pointing"){return pointing(&input,dest);}
     let layout=ArticleLayout::new(179.324,11.)?;
     let months=input["months"].as_array().unwrap();
     for (page,rows) in months.chunks(2).enumerate() {
-        let mut f=layout.figure(1.,rows.len() as f64*88.+8.)?;
+        let mut f=layout.figure(1.,rows.len() as f64*88.+16.)?;
         let scale=f.scale(Scale::new([0.00001,0.05],Normalization::Log,ColorMap::sequential())?);
         for (row,month) in rows.iter().enumerate() {
             for (column,label) in ["before","after"].iter().enumerate() {
@@ -27,9 +49,9 @@ fn main()->Result<()> {
                 let mut cross=Line::new(vec![[-0.6,0.],[0.6,0.],[f64::NAN;2],[0.,-0.6],[0.,0.6]],"#333333");
                 cross.width_pt=0.8;p.push(Layer::Line(cross));
                 f.panels.push(p);
-                let day=month["day"].as_str().unwrap();
-                let name=if column==0{"Original"}else{"Recalibrated"};
-                f.labels.push(Label::new(format!(r"$\mathrm{{{}}}\quad\text{{{name}}}$",day),x+30.5,y-4.));
+                let day=month["row_label"].as_str().unwrap_or(month["day"].as_str().unwrap());
+                let name=if column==0{"Original"}else{args.get(3).map(String::as_str).unwrap_or("Recalibrated")};
+                f.labels.push(Label::new(format!(r"$\text{{{}}}\quad\text{{{name}}}$",day),x+30.5,y-4.));
             }
         }
         let bottom=rows.len() as f64*88.-9.;
@@ -77,5 +99,28 @@ fn main()->Result<()> {
         }
         f.save_for_article(dest.join("geminid_diurnal.pdf"),"phase_figures/geminid_diurnal.pdf")?;
     }}
+    if let Some(years)=input["geminid_years"].as_object(){
+        for(year,results)in years {
+            let mut figure=layout.figure(1.,143.)?;
+            let mut valid=true;
+            for(i,axis)in ["longitude","latitude"].iter().enumerate(){
+                let res=&results[*axis];
+                if !res["before"]["bins"].is_array()||!res["after"]["bins"].is_array(){valid=false;break;}
+                let mut limit=0.5f64;
+                for name in ["before","after"]{for row in res[name]["bins"].as_array().unwrap(){limit=limit.max(row[2].as_f64().unwrap().abs()).max(row[3].as_f64().unwrap().abs());}}
+                limit=(limit*1.15).ceil();
+                let mut axes=Axes::new([0.,24.],[-limit,limit],r"$\mathrm{Local\ solar\ time}\;[\mathrm{h}]$",if i==0{r"$\Delta(\lambda-\lambda_\odot)\;[{}^\circ]$"}else{r"$\Delta\beta\;[{}^\circ]$"});
+                axes.xticks=vec![0.,6.,12.,18.,24.];
+                let mut panel=Panel::new(Rect::new(23.,8.+i as f64*69.,147.,48.),axes);
+                for(series,name)in ["before","after"].iter().enumerate(){
+                    let rows=res[*name]["bins"].as_array().unwrap();let points:Vec<_>=rows.iter().map(|r|[r[0].as_f64().unwrap(),r[1].as_f64().unwrap()]).collect();
+                    let bounds:Vec<_>=rows.iter().map(|r|[r[2].as_f64().unwrap(),r[3].as_f64().unwrap()]).collect();let style=LineStyle::for_series(series);
+                    panel.errorbars(&points,None,Some(&bounds),&style.color,1.,3.,1.)?;panel.plot(points,if series==0{"Original"}else{"Recalibrated"});
+                }
+                figure.panels.push(panel);
+            }
+            if valid{let name=format!("geminid_diurnal_{year}.pdf");figure.save_for_article(dest.join(&name),&format!("phase_figures/{name}"))?;}
+        }
+    }
     Ok(())
 }

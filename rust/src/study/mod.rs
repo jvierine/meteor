@@ -1,4 +1,5 @@
 pub mod atmosphere;
+pub mod alias;
 pub mod calibration;
 pub mod fitting;
 pub mod io;
