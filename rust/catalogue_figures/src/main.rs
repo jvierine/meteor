@@ -159,11 +159,130 @@ fn geometry(input: &Path, summary: &Path, dest: &Path) -> Result<Geometry> {
 fn rgb(style: &LineStyle) -> [f64; 3] {
     [1, 3, 5].map(|i| u8::from_str_radix(&style.color[i..i + 2], 16).unwrap() as f64 / 255.)
 }
+fn raw_hourly_summary(input: &mut Value) {
+    let hours: Vec<_> = numbers(&input["december_utc_day"])
+        .iter()
+        .map(|d| (d.fract() * 24. + 16.04139069818655 / 15.).rem_euclid(24.))
+        .collect();
+    for series in input["series"].as_array_mut().unwrap() {
+        for axis in series["axes"].as_array_mut().unwrap() {
+            let raw = numbers(&axis["raw"]);
+            let center = quantile(&raw, 0.5);
+            let centered: Vec<_> = raw.iter().map(|v| v - center).collect();
+            axis["hourly"] = serde_json::json!(hourly(&hours, &centered));
+            axis.as_object_mut()
+                .unwrap()
+                .remove("daily_peak_to_peak_deg");
+            axis.as_object_mut()
+                .unwrap()
+                .remove("daily_peak_to_peak_ci95_deg");
+            axis.as_object_mut().unwrap().remove("solar_slope");
+        }
+    }
+    input["hourly_definition"] = serde_json::json!("Direct hourly medians after subtracting the overall median only; no trend or harmonic model");
+}
+fn speed_hypothesis(input: &Value, dest: &Path) -> Result<()> {
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 153.)?;
+    let variants = &input["variants"].as_array().unwrap()[..2];
+    let names = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"];
+    for axis in 0..2 {
+        let bounds: Vec<_> = variants
+            .iter()
+            .flat_map(|v| v["series"].as_array().unwrap())
+            .flat_map(|s| s["axes"][axis]["hourly"].as_array().unwrap())
+            .flat_map(|b| [b[2].as_f64().unwrap(), b[3].as_f64().unwrap()])
+            .collect();
+        let lo = bounds.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = bounds.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let pad = (hi - lo) * 0.1;
+        for (column, variant) in variants.iter().enumerate() {
+            let mut axes = Axes::new(
+                [0., 24.],
+                [lo - pad, hi + pad],
+                r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm h]$",
+                if axis == 0 {
+                    r"$\Delta(\lambda-\lambda_\odot)\;[{}^\circ]$"
+                } else {
+                    r"$\Delta\beta\;[{}^\circ]$"
+                },
+            );
+            axes.xticks = vec![0., 6., 12., 18., 24.];
+            let mut p = Panel::new(
+                Rect::new(18. + column as f64 * 91., 35. + axis as f64 * 64., 59., 33.),
+                axes,
+            );
+            for (i, s) in variant["series"].as_array().unwrap().iter().enumerate() {
+                let bins = s["axes"][axis]["hourly"].as_array().unwrap();
+                let points: Vec<_> = bins
+                    .iter()
+                    .map(|b| [b[0].as_f64().unwrap(), b[1].as_f64().unwrap()])
+                    .collect();
+                let errors: Vec<_> = bins
+                    .iter()
+                    .map(|b| [b[2].as_f64().unwrap(), b[3].as_f64().unwrap()])
+                    .collect();
+                let style = LineStyle::for_series(i);
+                p.errorbars(&points, None, Some(&errors), &style.color, 0.6, 1.4, 0.7)?;
+                p.push(Layer::Line(style.line(points.clone())));
+                p.markers(
+                    &mut f,
+                    &points,
+                    &MarkerStyle {
+                        shape: if i == 0 {
+                            MarkerShape::Circle
+                        } else {
+                            MarkerShape::Triangle
+                        },
+                        size_pt: 2.4,
+                        color: rgb(&style),
+                    },
+                )?;
+            }
+            if axis == 0 {
+                let mut legend = Legend::new(
+                    (0..2)
+                        .map(|i| LegendEntry::line(names[i], LineStyle::for_series(i).color))
+                        .collect(),
+                );
+                legend.position = LegendPosition::OutsideAboveCenter;
+                p.legend = Some(legend);
+            }
+            f.panels.push(p);
+        }
+    }
+    f.labels
+        .push(Label::new(r"$\mathrm{Measured\ speed}$", 47., 8.));
+    f.labels.push(Label::new(
+        format!(
+            r"$\mathrm{{Fixed}}\ {:.2}\;\mathrm{{km\,s^{{-1}}}}$",
+            input["maximum_ground_speed_mps"].as_f64().unwrap() / 1000.
+        ),
+        138.,
+        8.,
+    ));
+    f.save_for_article(
+        dest.join("geminid_fixed_speed.pdf"),
+        "figures/geminid_fixed_speed.pdf",
+    )?;
+    Ok(())
+}
 fn daily(input: &Value, dest: &Path, geometry: Option<&Geometry>) -> Result<()> {
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 94.)?;
     let labels = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"];
-    let series:Vec<_>=["original_gcrs","calibrated_gcrs"].iter().filter_map(|case|input["series"].as_array().unwrap().iter().find(|s|s["case"].as_str()==Some(case))).collect();
-    anyhow::ensure!(series.len()==2,"original and recalibrated GCRS series required");
+    let series: Vec<_> = ["original_gcrs", "calibrated_gcrs"]
+        .iter()
+        .filter_map(|case| {
+            input["series"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["case"].as_str() == Some(case))
+        })
+        .collect();
+    anyhow::ensure!(
+        series.len() == 2,
+        "original and recalibrated GCRS series required"
+    );
     for axis in 0..2 {
         let mut bounds = Vec::<f64>::new();
         for s in &series {
@@ -278,9 +397,6 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
             .collect()
     };
     let t = take(read("t_detection_unix")?);
-    let kt = take(read("kep_t0")?);
-    let sun = take(read("sun_lon_detection_deg")?);
-    let oldsun = take(read("sun_lon_orbit_epoch_deg")?);
     let day: Vec<_> = t.iter().map(|v| (v - 1669852800.) / 86400. + 1.).collect();
     let first = day.iter().copied().fold(f64::INFINITY, f64::min).floor();
     let last = day.iter().copied().fold(f64::NEG_INFINITY, f64::max).ceil();
@@ -296,7 +412,7 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
         .map(|v| v as f64)
         .collect();
     a.yticks = vec![30., 35., 40., 45.];
-    let mut p = Panel::new(Rect::new(20., 29., 62., 43.), a);
+    let mut p = Panel::new(Rect::new(24., 29., 143., 43.), a);
     let labels = [r"$v_{\rm ground}(t_0)$", r"$V_{g,\rm orbit}$"];
     for (i, k) in ["vels_km_s", "Vg_orbit_epoch_km_s"].iter().enumerate() {
         let style = LineStyle::for_series(i);
@@ -338,29 +454,6 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
     legend.position = LegendPosition::OutsideAboveCenter;
     p.legend = Some(legend);
     f.panels.push(p);
-    let a = Axes::new(
-        [10., 16.],
-        [0.4, 0.7],
-        r"$\mathrm{Orbit\ lookback}\;[\mathrm h]$",
-        r"$\lambda_\odot(t_0)-\lambda_\odot(t_{\rm orbit})\;[{}^\circ]$",
-    );
-    let mut p = Panel::new(Rect::new(105., 29., 62., 43.), a);
-    let points: Vec<_> = t
-        .iter()
-        .zip(kt)
-        .zip(sun.iter().zip(oldsun))
-        .map(|((t, k), (s, o))| [(t - k) / 3600., s - o])
-        .collect();
-    p.markers(
-        &mut f,
-        &points,
-        &MarkerStyle {
-            shape: MarkerShape::Circle,
-            size_pt: 1.5,
-            color: rgb(&LineStyle::for_series(0)),
-        },
-    )?;
-    f.panels.push(p);
     f.save_for_article(
         dest.join("geminid_speed_and_epoch.pdf"),
         "figures/geminid_speed_and_epoch.pdf",
@@ -370,7 +463,7 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
 fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., if compact { 73. } else { 94. })?;
     let top_y = if compact { 8. } else { 29. };
-    let selected=[&g.speed[1],&g.speed[2]];
+    let selected = [&g.speed[1], &g.speed[2]];
     let bins: Vec<_> = selected.iter().map(|v| hourly(&g.hour, v)).collect();
     let lo = bins
         .iter()
@@ -415,11 +508,11 @@ fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
         p.push(Layer::Line(style.line(points)));
     }
     if !compact {
-        let mut entries: Vec<_> = [r"$\mathrm{Original}$",r"$\mathrm{Recalibrated}$"]
-        .iter()
-        .enumerate()
-        .map(|(i, l)| LegendEntry::line(*l, LineStyle::for_series(i).color))
-        .collect();
+        let mut entries: Vec<_> = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"]
+            .iter()
+            .enumerate()
+            .map(|(i, l)| LegendEntry::line(*l, LineStyle::for_series(i).color))
+            .collect();
         entries.push(LegendEntry::line(
             r"$\mathrm{Elevation\ (right)}$",
             "#666666",
@@ -565,7 +658,15 @@ fn main() -> Result<()> {
     let a: Vec<_> = std::env::args().collect();
     let output = Path::new(&a[3]);
     std::fs::create_dir_all(output)?;
-    let summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
+    let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
+    if a[1] == "--speed-hypothesis" {
+        return speed_hypothesis(&summary, output);
+    }
+    raw_hourly_summary(&mut summary);
+    std::fs::write(
+        output.join("raw_plot_spec.json"),
+        serde_json::to_vec(&summary)?,
+    )?;
     let g = if let Some(path) = a.get(4) {
         Some(geometry(Path::new(path), Path::new(&a[2]), output)?)
     } else {
