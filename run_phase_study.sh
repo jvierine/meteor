@@ -2,7 +2,7 @@
 # Standalone Rust MPI pipeline. Python is not used for data I/O or calculations.
 set -euo pipefail
 cd "$(dirname "$0")"
-MPIEXEC=${MPIEXEC:-/usr/bin/mpirun}
+MPIEXEC=${MPIEXEC:-/home/julia/anaconda3/bin/mpiexec}
 BIN=${MAARSY_BINARY:-"$PWD/rust/target/release/maarsy-study"}
 SUMMARY=${MAARSY_SUMMARY_BINARY:-"$PWD/rust/target/release/maarsy-summarize"}
 OUTPUT=${1:?Specify an output directory}
