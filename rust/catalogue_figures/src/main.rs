@@ -161,14 +161,12 @@ fn rgb(style: &LineStyle) -> [f64; 3] {
 }
 fn daily(input: &Value, dest: &Path, geometry: Option<&Geometry>) -> Result<()> {
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 94.)?;
-    let labels = [
-        r"$\mathrm{Original/ENU}$",
-        r"$\mathrm{Original/GCRS}$",
-        r"$\mathrm{Calibrated/GCRS}$",
-    ];
+    let labels = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"];
+    let series:Vec<_>=["original_gcrs","calibrated_gcrs"].iter().filter_map(|case|input["series"].as_array().unwrap().iter().find(|s|s["case"].as_str()==Some(case))).collect();
+    anyhow::ensure!(series.len()==2,"original and recalibrated GCRS series required");
     for axis in 0..2 {
         let mut bounds = Vec::<f64>::new();
-        for s in input["series"].as_array().unwrap() {
+        for s in &series {
             for b in s["axes"][axis]["hourly"].as_array().unwrap() {
                 bounds.extend([b[2].as_f64().unwrap(), b[3].as_f64().unwrap()]);
             }
@@ -206,7 +204,7 @@ fn daily(input: &Value, dest: &Path, geometry: Option<&Geometry>) -> Result<()> 
             line.dash = Some("3 2".into());
             p.push(Layer::Line(line));
         }
-        for (i, s) in input["series"].as_array().unwrap().iter().enumerate() {
+        for (i, s) in series.iter().enumerate() {
             let bins = s["axes"][axis]["hourly"].as_array().unwrap();
             let points: Vec<_> = bins
                 .iter()
@@ -240,7 +238,7 @@ fn daily(input: &Value, dest: &Path, geometry: Option<&Geometry>) -> Result<()> 
             )?;
         }
         if axis == 0 {
-            let mut entries: Vec<_> = (0..3)
+            let mut entries: Vec<_> = (0..2)
                 .map(|i| LegendEntry::line(labels[i], LineStyle::for_series(i).color))
                 .collect();
             if geometry.is_some() {
@@ -372,7 +370,8 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
 fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., if compact { 73. } else { 94. })?;
     let top_y = if compact { 8. } else { 29. };
-    let bins: Vec<_> = g.speed.iter().map(|v| hourly(&g.hour, v)).collect();
+    let selected=[&g.speed[1],&g.speed[2]];
+    let bins: Vec<_> = selected.iter().map(|v| hourly(&g.hour, v)).collect();
     let lo = bins
         .iter()
         .flatten()
@@ -407,7 +406,7 @@ fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
     );
     el.dash = Some("3 2".into());
     p.push(Layer::Line(el));
-    for (i, s) in g.speed.iter().enumerate() {
+    for (i, s) in selected.iter().enumerate() {
         let bins = hourly(&g.hour, s);
         let points: Vec<_> = bins.iter().map(|b| [b[0], b[1]]).collect();
         let limits: Vec<_> = bins.iter().map(|b| [b[2], b[3]]).collect();
@@ -416,11 +415,7 @@ fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
         p.push(Layer::Line(style.line(points)));
     }
     if !compact {
-        let mut entries: Vec<_> = [
-            r"$\mathrm{Original/ENU}$",
-            r"$\mathrm{Original/GCRS}$",
-            r"$\mathrm{Calibrated/GCRS}$",
-        ]
+        let mut entries: Vec<_> = [r"$\mathrm{Original}$",r"$\mathrm{Recalibrated}$"]
         .iter()
         .enumerate()
         .map(|(i, l)| LegendEntry::line(*l, LineStyle::for_series(i).color))

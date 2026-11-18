@@ -89,6 +89,15 @@ successfully. Production processing and HDF5 I/O remain Rust.
 
 ## Memo publication
 
+The planned Zenodo delivery is one updated catalogue file on the existing
+record, not a separate v2 file or public sidecars. Planned column names are
+`speed_ground_km_s`, `speed_geocentric_km_s`, and `kep_t0_unix` (UTC Unix
+seconds). The printed WMPL example takes fitted-state variables directly;
+do not include JSON loading or interchange-file instructions in the memo.
+Displayed calibration comparisons contain only original and recalibrated GCRS
+cases. Calibration figures show the central +/-7.5 degree beam region;
+receiver phase corrections are radians, while beam-center angles remain degrees.
+
 The exact UiT style and seal come from `jvierine/uit-memo-style`, commit
 `06dd4b15d32ddeaf06f6c9df583079b84f494c87`, vendored without edits. Rendered
 provenance is disabled. Figures use ArticleLayout at 179.324 mm manuscript

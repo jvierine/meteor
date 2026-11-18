@@ -121,10 +121,10 @@ fn pointing(input:&Value,dest:&Path)->Result<()>{
         if i==1{let full=input["independent_channel_phases"].as_bool().unwrap_or(false);let c=values(&input[if full{"residual_center_deg"}else{"pointing_correction_deg"}]);let annotation=if full{format!(r"$\text{{Beam center:}}\ E={:+.2}^\circ,\ N={:+.2}^\circ$",c[0],c[1])}else{format!(r"$\Delta E={:+.2}^\circ,\quad\Delta N={:+.2}^\circ$",c[0],c[1])};f.labels.push(Label::new(annotation,x+30.5,11.));}
     }
     let mut cb=Colorbar::new(Rect::new(19.,105.,146.,2.),scale,bar_label,ticks);cb.horizontal=true;f.colorbars.push(cb);
-    let phase=values(&input["phase_deg"]);
+    let phase:Vec<_>=values(&input["phase_deg"]).into_iter().map(f64::to_radians).collect();
     for (column,(channels,labels,title)) in [(vec![1,2,3,4,5,6,7],vec!["A","B","C","D","E","F","M"],"Anemone"),(vec![9,10,15],vec!["B06","C02","B08"],"Hexagon")].iter().enumerate(){
-        let raw=channels.iter().map(|c|phase[*c].abs()).fold(1.,f64::max)*1.2;let step=if raw>10.{5.}else{1.};let limit=(raw/step).ceil()*step;
-        let mut axes=Axes::new([0.5,channels.len() as f64+0.5],[-limit,limit],format!(r"$\mathrm{{{title}\ channel}}$"),r"$\Delta\phi\;[{}^\circ]$");axes.xticks=(1..=channels.len()).map(|i|i as f64).collect();axes.xticklabels=Some(labels.iter().map(|s|s.to_string()).collect());axes.yticks=vec![-limit,0.,limit];
+        let raw=channels.iter().map(|c|phase[*c].abs()).fold(0.01,f64::max)*1.2;let step=if raw>0.15{0.05}else{0.02};let limit=(raw/step).ceil()*step;
+        let mut axes=Axes::new([0.5,channels.len() as f64+0.5],[-limit,limit],format!(r"$\mathrm{{{title}\ channel}}$"),r"$\Delta\phi\;[\mathrm{rad}]$");axes.xticks=(1..=channels.len()).map(|i|i as f64).collect();axes.xticklabels=Some(labels.iter().map(|s|s.to_string()).collect());axes.yticks=vec![-limit,0.,limit];
         let mut panel=Panel::new(Rect::new(19.+85.*column as f64,124.,61.,33.),axes);let mut zero=Line::new(vec![[0.5,0.],[channels.len() as f64+0.5,0.]],"#999999");zero.width_pt=0.5;panel.push(Layer::Line(zero));
         let points:Vec<_>=channels.iter().enumerate().map(|(i,ch)|[i as f64+1.,phase[*ch]]).collect();for p in &points{let mut stem=Line::new(vec![[p[0],0.],*p],"#171717");stem.width_pt=1.;panel.push(Layer::Line(stem));}
         panel.markers(&mut f,&points,&MarkerStyle{shape:MarkerShape::Circle,size_pt:4.,color:[0.09;3]})?;f.panels.push(panel);
@@ -138,13 +138,14 @@ fn geminid_gcrs(input: &Value, dest: &Path, geometry: Option<&Value>) -> Result<
     let first_day=days.iter().copied().fold(f64::INFINITY,f64::min).floor();
     let last_day=days.iter().copied().fold(f64::NEG_INFINITY,f64::max).ceil();
     let day_step=if last_day-first_day>7.{2}else{1};
-    let series = input["series"].as_array().unwrap();
-    let names = [r"$\mathrm{Original/ENU}$", r"$\mathrm{Original/GCRS}$", r"$\mathrm{Calibrated/GCRS}$"];
-    let shapes = [MarkerShape::Circle, MarkerShape::Square, MarkerShape::Triangle];
+    let series:Vec<_>=["original_gcrs","calibrated_gcrs"].iter().filter_map(|case|input["series"].as_array().unwrap().iter().find(|s|s["case"].as_str()==Some(case))).collect();
+    ensure!(series.len()==2,"original and recalibrated GCRS series required");
+    let names = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"];
+    let shapes = [MarkerShape::Circle, MarkerShape::Triangle];
     for axis in 0..2 {
         for row in 0..2 {
             let mut ys = Vec::new();
-            for s in series {
+            for s in &series {
                 if row == 0 { ys.extend(values(&s["axes"][axis]["raw"])); }
                 else { for bin in s["axes"][axis]["hourly"].as_array().unwrap() { ys.push(bin[2].as_f64().unwrap()); ys.push(bin[3].as_f64().unwrap()); } }
             }
@@ -172,7 +173,7 @@ fn geminid_gcrs(input: &Value, dest: &Path, geometry: Option<&Value>) -> Result<
                 p.markers(&mut f,&points,&MarkerStyle {shape:shapes[i],size_pt:if row==0{2.2}else{3.},color})?;
             }
             if row==0 && axis==0 {
-                let mut legend = Legend::new((0..3).map(|i| LegendEntry::marker(names[i],shapes[i],LineStyle::for_series(i).color)).collect());
+                let mut legend = Legend::new((0..2).map(|i| LegendEntry::marker(names[i],shapes[i],LineStyle::for_series(i).color)).collect());
                 legend.position = LegendPosition::OutsideAboveCenter;
                 p.legend = Some(legend);
             }

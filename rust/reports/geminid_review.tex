@@ -21,21 +21,21 @@
 \makeuitmemo
 
 \textbf{The velocity interpretation is confirmed; the diurnal radiant problem remains.}
-The December 2022 comparison contains 1,203 Geminids with converged fits in all
-three cases. Recalibration modestly reduces the longitude variation but does not
+The December 2022 comparison contains 1,203 Geminids with converged original
+and recalibrated fits. Recalibration modestly reduces the longitude variation but does not
 remove the latitude variation. A separate catalogue audit confirms a speed
 difference of about 1.8 km\,s$^{-1}$ and a solar-reference epoch difference of
 about 0.53$^\circ$. It also identifies a larger, independent units error in the
 historical radiant helper.
 
 \textbf{1. What does \texttt{vels} mean?}
-Yes, \texttt{vels} is the fitted ground-relative speed at $t_0$, and the
-geocentric speed corrected for Earth's rotation and gravity will be added as
-\texttt{vg} (km\,s$^{-1}$).
+Yes, \texttt{vels} is ground-relative speed at $t_0$; the updated Zenodo
+catalogue file will label it \texttt{speed\_ground\_km\_s} and add
+\texttt{speed\_geocentric\_km\_s} ($V_g$).
 
 \textbf{2. Which solar epoch is used?}
-Yes, \texttt{slon} uses the orbit-epoch solar reference, and we will add that
-epoch as \texttt{kep\_t0} (Unix UTC seconds) to the 2016--2023 catalogue.
+Yes, \texttt{slon} uses the orbit-epoch solar reference; the same updated
+catalogue file will include \texttt{kep\_t0\_unix} (Unix UTC seconds).
 
 \begin{figure}[h!]
 \centering
@@ -48,29 +48,15 @@ in the solar zero point between the orbit epoch and detection.}
 \clearpage
 \textbf{December phase-calibration review}
 
-The accepted calibration uses 4,276 meteors from December 4, 12, 20 and 28:
-456,401 valid pulses, of which 402,556 lie in the frozen calibration core.
-All active receivers share C as the phase reference. The convention is
-$\arg(z_a z_b^*)$; receiver corrections enter as
-$\phi_{ab}^{\rm corrected}=\phi_{ab}^{\rm raw}+p_b-p_a$.
-The anemone corrections span approximately $-3^\circ$ to $+5^\circ$ and the
-three hexagon corrections are approximately $-11^\circ$.
-
-The frozen-core mean coherence increases from 0.968236 to 0.969880, and the
-phase residual cost decreases from 0.060963 to 0.057516. These are core
-metrics, not a claim of uniform improvement across the entire field of view.
-The phase gradient is constrained by centering the robust beam distribution
-on zenith; its resulting near-zero center is therefore not an independent
-absolute-pointing validation.
+We performed a radar phase calibration using the method of
+\href{https://doi.org/10.1029/2018RS006741}{Chau and Clahsen (2019)} and found
+no large calibration issues.
 
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/phase_figures/calibration_20221204_20221212_20221220_20221228.include.tex}
-\caption{Original and recalibrated pulse-direction distributions, with
-full-array beam contours, and the fitted receiver phase corrections. C fixes
-the common phase gauge. The absolute pointing assumption is beam centering;
-the Geminid test on the following page supplies a separate check of the
-remaining diurnal behaviour.}
+\caption{Original and recalibrated beam distributions (top) and receiver
+phase corrections in radians (bottom).}
 \end{figure}
 
 \clearpage
@@ -80,7 +66,7 @@ No. The independent check excludes December 12 because it contributed to the
 calibration. It uses 640 paired events on December 8--11 and 13--16, selected once from
 the original radiant within $5^\circ$ of RA $113.2^\circ$, declination
 $32.5^\circ$, and $30<V_g<40$ km\,s$^{-1}$. Selection and the original pulse
-masks are held fixed across all three refits. ``Original'' denotes the
+masks are held fixed across both refits, which use GCRS propagation. ``Original'' denotes the
 original receiver phases, with the same re-imaging procedure used in the
 comparison; these are not simply the archived orbit values.
 
@@ -98,9 +84,8 @@ after removing the solar trend. Dashed grey: apparent radiant elevation
 Fit & Longitude peak-to-peak & Latitude peak-to-peak\\
  & $[{}^\circ]$ & $[{}^\circ]$\\
 \midrule
-Original phases, fixed ENU & 0.631 [0.333, 0.979] & 0.518 [0.326, 0.800]\\
-Original phases, GCRS & 0.630 [0.334, 0.979] & 0.527 [0.337, 0.811]\\
-Calibrated phases, GCRS & 0.487 [0.193, 0.840] & 0.609 [0.415, 0.866]\\
+Original & 0.630 [0.334, 0.979] & 0.527 [0.337, 0.811]\\
+Recalibrated & 0.487 [0.193, 0.840] & 0.609 [0.415, 0.866]\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -143,88 +128,43 @@ same events; colours match Figure 3. Grey: radiant elevation (right axis).}
 \clearpage
 \textbf{WMPL reference check}
 
-Unmodified WesternMeteorPyLib (WMPL) was run as a secondary Python reference
-on all 1,203 fitted events in all three cases. Both implementations receive
-the same fitted position, ground-relative velocity and epoch. WMPL applies
-its own Earth-rotation, zenithal-attraction and orbit corrections.
-
-For calibrated/GCRS states, WMPL minus Rust $V_g$ has median
-$+0.0514$ m\,s$^{-1}$ and a central 95\% interval of
-$+0.0449$ to $+0.0596$ m\,s$^{-1}$. The radiant separation has median
-0.303 arcsec and a central 95\% interval of 0.076--0.486 arcsec. There were
-no reference-calculation failures. This validates the conversion of a given
-fitted state, not the accuracy of the radar trajectory itself.
+Using the same MAARSY fitted states for 1,203 meteors, WMPL and our Rust
+geocentric conversion agree to median differences of 0.051 m\,s$^{-1}$ in
+$V_g$ and 0.30 arcsec in radiant direction; this checks the conversion,
+not an independent trajectory fit.
 
 \begin{figure}[h!]
 \centering
 \input{geminid_memo/figures/wmpl_orbit_agreement.include.tex}
-\caption{WMPL versus Rust for identical calibrated/GCRS fitted states.
-The disagreement is much smaller than the observed diurnal radiant change.}
+\caption{WMPL versus Rust for the same recalibrated fitted states.}
 \end{figure}
 
-The stock WMPL trajectory solver requires at least two observing stations;
-MAARSY supplies one radar with range and Doppler measurements. Consequently
-this is an orbit-correction comparison, \emph{not} an independent WMPL
-trajectory fit. No receiver channel has been treated as a fictitious second
-station. The intermediate HDF5 bundle retains 162,072 observed pulses,
-raw complex correlations and their available uncertainties, pulse timing,
-range, Doppler phase, antenna geometry, calibration, original masks,
-original/calibrated lines of sight, and paired fitted states/covariances.
-It supports a later radar-aware or genuinely multistation comparison.
-
 \textbf{A separate legacy-column issue.}
-The historical radiant helper accepts the catalogue semi-major axis in AU
-as though it were metres. Reproducing this literal call and its azimuth
-convention matches the stored December \texttt{slon} with median absolute
-error $0.000033^\circ$. It therefore cannot safely be read as standard
-$\lambda-\lambda_\odot$. The 0.528$^\circ$ epoch shift is real, but is not the
-only issue with that monthly field. New HDF5 columns explicitly distinguish
-physical J2000 ecliptic longitude, the solar zero point, and both epochs;
-legacy values and the original Kepler elements remain unchanged. This finding
-concerns the audited monthly catalogue and helper; a separately prepared
-public export needs its own field mapping checked.
+The historical monthly-catalogue radiant helper also contains an AU/metre
+conversion error; the updated Zenodo catalogue will correct the derived
+radiant columns.
 
-\clearpage
 \textbf{Calling WMPL for the current comparison}
 
-This small Python example uses one calibrated/GCRS fitted event from the
-Rust-exported JSON interchange file. Supply that file as the first command-line
-argument and an existing DE430 ephemeris as the second. Numerical radar
-processing and HDF5 I/O remain in Rust; WMPL itself is unmodified.
-
-The input position is Earth-centered Earth-fixed (ECEF), in metres; velocity
-is ground-relative ECEF, in m\,s$^{-1}$; time is Julian date UTC.
-Julian date specifies a date representation, not a time scale. WMPL's input
-here is UTC; its internal TT conversion adds TAI$-$UTC plus 32.184 s,
-equal to 69.184 s in December 2022. The sidereal
-rotation produces WMPL's equatorial frame of date, but does not add the
-Earth-rotation velocity. The two correction flags below then apply that
-correction once. They are appropriate for these ECEF inputs, not for a
-velocity that already contains the inertial Earth-rotation term.
+The input epoch is Julian date UTC; WMPL converts internally to TT.
 
 % BEGIN TESTED WMPL EXAMPLE
 \begin{verbatim}
-import json
-import sys
 import numpy as np
-from wmpl.Config import config
 from wmpl.Trajectory.Orbit import calcOrbit
 from wmpl.Utils.TrajConversions import jd2LST
 
-config.jpl_ephem_file = sys.argv[2]
-with open(sys.argv[1]) as stream:
-    rows = json.load(stream)["rows"]
-event = next(r for r in rows if r["case"] == "calibrated_gcrs")
-jd = event["jd_utc"]
-theta = np.radians(jd2LST(jd, 0.0)[1])
+# jd_utc, pos_ecef_m and vel_ecef_mps come from the MAARSY fit.
+# Position and ground-relative velocity are in ECEF.
+theta = np.radians(jd2LST(jd_utc, 0.0)[1])
 c, s = np.cos(theta), np.sin(theta)
 R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-position = R @ np.array(event["position_ecef_m"])
-velocity = R @ np.array(event["velocity_ecef_mps"])
+position = R @ pos_ecef_m
+velocity = R @ vel_ecef_mps
 speed = np.linalg.norm(velocity)
 
 orbit = calcOrbit(
-    -velocity/speed, speed, speed, position, jd,
+    -velocity/speed, speed, speed, position, jd_utc,
     stations_fixed=True, reference_init=True,
     rotation_correction=True,
 )
@@ -233,12 +173,7 @@ print("RA, Dec [deg]:", np.degrees([orbit.ra_g, orbit.dec_g]))
 \end{verbatim}
 % END TESTED WMPL EXAMPLE
 
-The speed is supplied in both initial- and average-speed argument positions;
-with \texttt{reference\_init=True}, the initial value controls the correction.
-The returned \texttt{ra\_g} and \texttt{dec\_g} are J2000 geocentric radiant
-angles in radians, and \texttt{v\_g} is in m\,s$^{-1}$. This call checks the
-orbit conversion of the fitted radar state. It does not invoke WMPL's
-multistation trajectory solver or independently estimate the trajectory.
+The flags apply Earth's rotation correction once to the ground-relative input.
 
 \clearpage
 \textbf{Complete paired sample: December 8--16, 2022}
