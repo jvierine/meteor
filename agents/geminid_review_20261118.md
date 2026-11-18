@@ -129,12 +129,16 @@ record, not a separate v2 file or public sidecars. Planned column names are
 `speed_ground_km_s`, `speed_geocentric_km_s`, and `kep_t0_unix` (UTC Unix
 seconds at the orbit epoch, not detection). Peter requested either this orbit
 epoch or slon referred to detection time; the memo now promises detection-time
-referenced slon as well as the explicit orbit epoch. No extra detection-time
+referenced `slon_detection_deg` as well as the explicit orbit epoch. No extra detection-time
 column was requested by that sentence. The printed WMPL example takes fitted-state variables directly;
 do not include JSON loading or interchange-file instructions in the memo.
 Displayed calibration comparisons contain only original and recalibrated GCRS
 cases. Calibration figures show the central +/-7.5 degree beam region;
 receiver phase corrections are radians, while beam-center angles remain degrees.
+The existing Cassiopeia A radio-source calibration is the primary calibration,
+expected to be accurate (Renkwitz et al. 2012; Chau et al. 2014). The Chau and
+Clahsen meteor calibration is a secondary check, conditional on the meteor
+distribution being centered on the radar beam. Keep this assumption explicit.
 
 The exact UiT style and seal come from `jvierine/uit-memo-style`, commit
 `06dd4b15d32ddeaf06f6c9df583079b84f494c87`, vendored without edits. Rendered

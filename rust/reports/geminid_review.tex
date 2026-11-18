@@ -38,7 +38,7 @@ catalogue file will label it \texttt{speed\_ground\_km\_s} and add
 
 \textbf{2. Which solar epoch is used?}
 Yes, the current \texttt{slon} uses the orbit-epoch solar reference; the updated
-catalogue will provide \texttt{slon} referenced to detection time and
+catalogue will provide \texttt{slon\_detection\_deg}, referenced to detection time, and
 \texttt{kep\_t0\_unix} (the orbit epoch, in Unix UTC seconds).
 
 \begin{figure}[h!]
@@ -51,9 +51,13 @@ and Earth-relative speed reconstructed at the orbit epoch.}
 \clearpage
 \textbf{December phase-calibration review}
 
-We performed a radar phase calibration using the method of
-\href{https://doi.org/10.1029/2018RS006741}{Chau and Clahsen (2019)} and found
-no large calibration issues.
+MAARSY's existing Cassiopeia A radio-source phase calibration is expected to
+be accurate (\href{https://doi.org/10.5194/ars-10-245-2012}{Renkwitz et al., 2012};
+\href{https://doi.org/10.1016/j.jastp.2013.04.004}{Chau et al., 2014}).
+As a secondary check, we performed a radar phase calibration using the method
+of \href{https://doi.org/10.1029/2018RS006741}{Chau and Clahsen (2019)}, assuming
+the meteor distribution is centered on the radar beam, and found no large
+calibration issues.
 
 \begin{figure}[h!]
 \centering
