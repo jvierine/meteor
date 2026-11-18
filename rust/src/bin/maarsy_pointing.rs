@@ -31,6 +31,12 @@ struct Args {
     sidecar: Option<PathBuf>,
     #[arg(long)]
     monthly: bool,
+    #[arg(long)]
+    job_manifest: Option<PathBuf>,
+    #[arg(long)]
+    wait_for_input: bool,
+    #[arg(long)]
+    publish_calibration_root: Option<PathBuf>,
 }
 fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::Value> {
     let start = Instant::now();
@@ -145,9 +151,10 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let outline_before=pattern.core_outline(selection_center,-6.);let outline_after=pattern.core_outline([0.,0.],-6.);
     let tmp = dest.join("positions.partial.h5");
     let h = hdf5::File::create(&tmp)?;
-    if !args.days.is_empty() {
-        io::text_data(&h, "sample_dates", &args.days)?;
-        let counts: Vec<_> = args.days.iter().map(|date| events.iter().filter(|e| e.name.starts_with(date)).count() as u64).collect();
+    let sample_dates: Vec<String> = events.iter().map(|e| e.name[..8].to_owned()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    if !sample_dates.is_empty() {
+        io::text_data(&h, "sample_dates", &sample_dates)?;
+        let counts: Vec<_> = sample_dates.iter().map(|date| events.iter().filter(|e| e.name.starts_with(date)).count() as u64).collect();
         io::data(&h, "accepted_events_per_date", &counts, &[counts.len()])?;
     }
     io::text_attr(&h,"method","anemone precision; hexagon branch selection among anemone-compatible directions; peak-SNR pulse anchor; forward/backward temporal continuity")?;
@@ -199,11 +206,7 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     io::text_data(
         &h,
         "observation_days",
-        &if args.days.is_empty() {
-            vec![job.day.clone()]
-        } else {
-            args.days.clone()
-        },
+        &sample_dates,
     )?;
     io::text_attr(
         &h,
@@ -301,17 +304,17 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     h.flush()?;
     drop(h);
     std::fs::rename(tmp, dest.join("positions.h5"))?;
-    let period_label = if args.days.len() > 2 {
-        let d = &args.days[0];
-        format!("{}-{}: {}", &d[..4], &d[4..6], args.days.iter().map(|day| day[6..].to_string()).collect::<Vec<_>>().join(", "))
-    } else if args.days.len() == 2 {
-        let d = &args.days[0];
+    let period_label = if sample_dates.len() > 2 {
+        let d = &sample_dates[0];
+        format!("{}-{}: {}", &d[..4], &d[4..6], sample_dates.iter().map(|day| day[6..].to_string()).collect::<Vec<_>>().join(", "))
+    } else if sample_dates.len() == 2 {
+        let d = &sample_dates[0];
         format!(
             "{}-{}-{}/{}",
             &d[..4],
             &d[4..6],
             &d[6..],
-            &args.days[1][6..]
+            &sample_dates[1][6..]
         )
     } else {
         let d = &job.day;
@@ -333,7 +336,7 @@ fn main() -> Result<()> {
     hdf5::silence_errors(true);
     let args = Args::parse();
     ensure!(
-        args.day.is_some() || !args.days.is_empty() || args.sidecar.is_some() || args.monthly,
+        args.day.is_some() || !args.days.is_empty() || args.sidecar.is_some() || args.monthly || args.job_manifest.is_some(),
         "choose --day or --sidecar; a monthly run requires explicit --monthly"
     );
     ensure!(
@@ -345,7 +348,15 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&args.output)?;
     let mut bytes = Vec::new();
     if world.rank() == 0 {
-        let jobs = if let Some(path) = &args.sidecar {
+        let jobs = if let Some(path) = &args.job_manifest {
+            let h = hdf5::File::open(path)?;
+            let dates = io::strings(&h.dataset("days")?)?;
+            let offsets = h.dataset("day_offset")?.read_raw::<u64>()?;
+            offsets.windows(2).map(|offset| {
+                let selected = &dates[offset[0] as usize..offset[1] as usize];
+                io::Job { mode: "phasecal-selected-days".into(), day: selected.join("_"), folder: args.root.join(&selected[0][..4]).join(&selected[0][4..6]), names: vec![] }
+            }).collect()
+        } else if let Some(path) = &args.sidecar {
             let events = io::calibration_sidecar(path)?;
             ensure!(!events.is_empty(), "empty sidecar");
             let day = events[0].name[..8].to_string();
@@ -431,7 +442,31 @@ fn main() -> Result<()> {
         .skip(world.rank() as usize)
         .step_by(world.size() as usize)
     {
-        match day(&args, job, world.rank(), world.size()) {
+        let result = (|| -> Result<serde_json::Value> {
+            let mut selected = job.clone();
+            if args.job_manifest.is_some() {
+                let ready = args.root.join(format!("{}.ready", &job.day[..6]));
+                let began = Instant::now();
+                while args.wait_for_input && !ready.is_file() {
+                    ensure!(!args.root.join(format!("{}.failed", &job.day[..6])).is_file(), "raw processing failed for this month");
+                    ensure!(began.elapsed().as_secs() < 14 * 86400, "input delivery timed out");
+                    std::thread::sleep(std::time::Duration::from_secs(10));
+                }
+                let dates: Vec<_> = job.day.split('_').map(str::to_owned).collect();
+                selected.names = io::day_jobs(&args.root, &dates, 0)?.into_iter().flat_map(|j| j.names).collect();
+            }
+            let value = day(&args, &selected, world.rank(), world.size())?;
+            if let Some(root) = &args.publish_calibration_root {
+                let month_file = root.join(&job.day[..4]).join(&job.day[4..6]).join("phase_calibration.h5");
+                if !month_file.is_file() {
+                    let executable = std::env::current_exe()?.with_file_name("maarsy_publish_calibration");
+                    let status = std::process::Command::new(executable).arg("--input").arg(args.output.join(&job.day).join("positions.h5")).arg("--root").arg(root).status()?;
+                    ensure!(status.success(), "monthly calibration was not published");
+                }
+            }
+            Ok(value)
+        })();
+        match result {
             Ok(v) => println!("{v}"),
             Err(e) => {
                 failures += 1;
@@ -441,6 +476,11 @@ fn main() -> Result<()> {
                 )?;
                 eprintln!("{}: {e:#}", job.day);
             }
+        }
+    }
+    if args.wait_for_input {
+        while !jobs.iter().all(|j| args.output.join(&j.day).join("complete.json").is_file() || args.output.join(format!("{}.error.txt", j.day)).is_file()) {
+            std::thread::sleep(std::time::Duration::from_secs(10));
         }
     }
     let mut total = 0_i32;
