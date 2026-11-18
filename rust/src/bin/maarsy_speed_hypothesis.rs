@@ -71,18 +71,49 @@ mod analysis {
             .iter()
             .map(|t| (t / 3600. + 16.04139069818655 / 15.).rem_euclid(24.))
             .collect();
+        // Use the upper bulk speed, not a single extreme fit. The reference
+        // is defined from original-phase fits only and applied to both cases.
+        let hourly_speeds: Vec<[f64; 3]> = (0..24)
+            .filter_map(|h| {
+                let v: Vec<_> = (0..n)
+                    .filter(|i| hour[*i] >= h as f64 && hour[*i] < (h + 1) as f64)
+                    .map(|i| states[0][i][3..6].iter().map(|x| x * x).sum::<f64>().sqrt())
+                    .collect();
+                (v.len() >= 10).then(|| [h as f64 + 0.5, quantile(&v, 0.5), v.len() as f64])
+            })
+            .collect();
+        ensure!(!hourly_speeds.is_empty(), "no hour has ten events");
+        let upper_hourly_speed = hourly_speeds
+            .iter()
+            .map(|b| b[1])
+            .fold(f64::NEG_INFINITY, f64::max);
+        println!(
+            "Upper hourly-median speed {:.4} km/s (at least ten events/hour)",
+            upper_hourly_speed / 1000.
+        );
         let out = hdf5::File::create(args.output.join("speed_hypothesis.partial.h5"))?;
         io::text_data(&out, "event_name", &names)?;
         io::data(&out, "epoch_utc_unix", &epochs, &[n])?;
         io::data(&out, "local_mean_solar_hour", &hour, &[n])?;
         io::scalar(&out, "maximum_ground_speed_mps", &max_speed)?;
         io::scalar(&out, "p95_ground_speed_mps", &p95_speed)?;
+        io::scalar(
+            &out,
+            "upper_hourly_median_ground_speed_mps",
+            &upper_hourly_speed,
+        )?;
+        io::data(
+            &out,
+            "original_hourly_speed_mps_count",
+            &hourly_speeds.iter().flatten().copied().collect::<Vec<_>>(),
+            &[hourly_speeds.len(), 3],
+        )?;
         io::text_attr(&out,"experiment","Same paired events and epochs; positions and ground-relative velocity directions fixed. Replace ground-relative speed with a common constant before Earth-rotation and two-body zenithal-attraction correction. No refitting or re-selection.")?;
         io::text_attr(&out,"uncertainty","200 paired event-resampling draws by default, identical indices across variants/cases; conditional on the fixed speeds; excludes calibration/model systematics")?;
         let mut variants = Vec::new();
         for (variant, fixed) in [
             ("measured_speed", None),
-            ("constant_maximum", Some(max_speed)),
+            ("constant_upper_hourly", Some(upper_hourly_speed)),
             ("constant_p95", Some(p95_speed)),
         ] {
             let vg = out.create_group(variant)?;
@@ -175,7 +206,7 @@ mod analysis {
             variants
                 .push(json!({"variant":variant,"fixed_ground_speed_mps":fixed,"series":series}));
         }
-        let spec = json!({"kind":"speed_hypothesis","events":n,"maximum_ground_speed_mps":max_speed,"p95_ground_speed_mps":p95_speed,"variants":variants});
+        let spec = json!({"kind":"speed_hypothesis","events":n,"maximum_ground_speed_mps":max_speed,"upper_hourly_median_ground_speed_mps":upper_hourly_speed,"original_hourly_speed_mps_count":hourly_speeds,"p95_ground_speed_mps":p95_speed,"variants":variants});
         io::text_attr(&out, "summary_json", &serde_json::to_string(&spec)?)?;
         drop(out);
         std::fs::rename(args.output.join("speed_hypothesis.partial.h5"), product)?;

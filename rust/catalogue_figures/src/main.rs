@@ -255,7 +255,7 @@ fn speed_hypothesis(input: &Value, dest: &Path) -> Result<()> {
     f.labels.push(Label::new(
         format!(
             r"$\mathrm{{Fixed}}\ {:.2}\;\mathrm{{km\,s^{{-1}}}}$",
-            input["maximum_ground_speed_mps"].as_f64().unwrap() / 1000.
+            variants[1]["fixed_ground_speed_mps"].as_f64().unwrap() / 1000.
         ),
         138.,
         8.,
