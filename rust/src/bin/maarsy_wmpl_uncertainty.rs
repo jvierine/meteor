@@ -156,10 +156,16 @@ mod app {
                 }
             }
         }
-        let sigma = (0..d).map(|i| {
-            let v = cov[i * d + i];
-            if v.is_finite() { v.max(0.).sqrt() } else { f64::NAN }
-        }).collect();
+        let sigma = (0..d)
+            .map(|i| {
+                let v = cov[i * d + i];
+                if v.is_finite() {
+                    v.max(0.).sqrt()
+                } else {
+                    f64::NAN
+                }
+            })
+            .collect();
         let qs = (0..d)
             .flat_map(|i| {
                 [0.025, 0.5, 0.975].map(|p| quantile(values.iter().map(|r| r[i]).collect(), p))
@@ -341,6 +347,31 @@ mod app {
         io::data(&out, "state_enu", &x, &[7])?;
         io::data(&out, "state_covariance", &state_cov, &[7, 7])?;
         io::data(&out, "state_sigma", &state_sigma, &[7])?;
+        let separations: Vec<f64> = replicas
+            .iter()
+            .filter_map(|r| {
+                if !r[7].is_finite() || !r[8].is_finite() {
+                    return None;
+                }
+                let angle = (nominal[8].to_radians().sin() * r[8].to_radians().sin()
+                    + nominal[8].to_radians().cos()
+                        * r[8].to_radians().cos()
+                        * (r[7] - nominal[7]).to_radians().cos())
+                .clamp(-1., 1.)
+                .acos()
+                .to_degrees();
+                Some(angle)
+            })
+            .collect();
+        io::data(
+            &out,
+            "wmpl_radiant_radius_68_95_deg",
+            &[
+                quantile(separations.clone(), 0.68),
+                quantile(separations, 0.95),
+            ],
+            &[2],
+        )?;
         io::data(&out, "state_quantiles_025_50_975", &state_q, &[7, 3])?;
         let weights: Vec<_> = snr.iter().map(|v| v.min(100.)).collect();
         let snr_stats = [
