@@ -46,6 +46,8 @@ mod app {
         #[arg(long)]
         event_list: Option<PathBuf>,
         #[arg(long)]
+        priority_list: Option<PathBuf>,
+        #[arg(long)]
         save_draws: bool,
     }
     struct Worker {
@@ -436,6 +438,17 @@ mod app {
                 "requested validation event missing from month fits"
             );
         }
+        if let Some(path) = &a.priority_list {
+            let h = hdf5::File::open(path)?;
+            let priority: std::collections::HashSet<_> = io::strings(&h.dataset("event_name")?)?
+                .into_iter()
+                .collect();
+            ensure!(
+                priority.iter().all(|p| names.contains(p)),
+                "priority source missing from month"
+            );
+            names.sort_by_key(|n| !priority.contains(n));
+        }
         if a.maximum > 0 {
             let step = (names.len() / a.maximum).max(1);
             names = names.into_iter().step_by(step).take(a.maximum).collect();
@@ -450,6 +463,13 @@ mod app {
             .step_by(world.size() as usize)
         {
             if a.output.join(name).exists() {
+                let existing = hdf5::File::open(a.output.join(name))?;
+                ensure!(
+                    existing.dataset("draws_requested")?.read_scalar::<u64>()? == a.draws as u64
+                        && (existing.dataset("block_ms")?.read_scalar::<f64>()? - a.block_ms).abs()
+                            < 1e-12,
+                    "refusing to reuse {name} with different bootstrap settings"
+                );
                 continue;
             }
             match process(&a, name, &frames, &mut worker) {

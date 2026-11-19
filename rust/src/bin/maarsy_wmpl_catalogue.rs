@@ -124,6 +124,17 @@ mod app {
                 .flat_map(|i| v[16 * i + lo..16 * i + lo + d].iter().copied())
                 .collect()
         };
+        let event_names: Vec<String> = names
+            .iter()
+            .map(|s| {
+                std::path::Path::new(s)
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        io::text_data(&out, "wmpl_event_name", &event_names)?;
         io::data(&out, "wmpl_kep", &strided(&parameters, 0, 6), &[n, 6])?;
         io::data(&out, "wmpl_kep_sigma", &strided(&sigmas, 0, 6), &[n, 6])?;
         let kep_cov: Vec<_> = (0..n)
