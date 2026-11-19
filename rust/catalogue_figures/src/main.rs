@@ -6,6 +6,7 @@ use rustplotlib::*;
 use serde_json::Value;
 use std::{collections::HashMap, path::Path};
 mod pointing;
+mod pointing_elevation;
 mod refraction;
 mod hex;
 mod selection;
@@ -683,6 +684,9 @@ fn main() -> Result<()> {
             Path::new(&a[4]),
             output,
         );
+    }
+    if a[1] == "--pointing-elevation" {
+        return pointing_elevation::render(&summary, output);
     }
     if a[1] == "--pointing" {
         return pointing::render(

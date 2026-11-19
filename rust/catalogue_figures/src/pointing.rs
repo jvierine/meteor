@@ -19,20 +19,14 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
         .iter()
         .find(|c| c["case"] == "beta_minimum")
         .unwrap();
-    let joint = spec["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["case"] == "joint_minimum")
-        .unwrap();
     let edges: Vec<_> = (0..=n).map(|i| -1. - step / 2. + i as f64 * step).collect();
-    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 121.)?;
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(0.6, 121.)?;
     let scale = f.scale(Scale::new(
         [0.5, 2.],
         Normalization::Log,
         ColorMap::diverging(),
     )?);
-    for axis in 0..2 {
+    for axis in [1] {
         let mut values = vec![f64::NAN; n * n];
         let base = scores[zero][axis].as_f64().unwrap();
         for (g, s) in grid.iter().zip(scores) {
@@ -48,7 +42,7 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
         );
         a.xticks = vec![-1., 0., 1.];
         a.yticks = vec![-1., 0., 1.];
-        let x = 19. + axis as f64 * 85.;
+        let x = 21.;
         let mut p = Panel::new(Rect::new(x, 22., 61., 61.), a);
         p.push(Layer::Pcolormesh(Field::new(
             edges.clone(),
@@ -77,7 +71,7 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
         );
         cross.width_pt = 1.;
         p.push(Layer::Line(cross));
-        for (case, shape) in [(beta, MarkerShape::Circle), (joint, MarkerShape::Triangle)] {
+        for (case, shape) in [(beta, MarkerShape::Circle)] {
             let point = [[
                 case["offset_deg"][0].as_f64().unwrap(),
                 case["offset_deg"][1].as_f64().unwrap(),
@@ -113,7 +107,7 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
         ));
     }
     let mut cb = Colorbar::new(
-        Rect::new(19., 101., 146., 2.5),
+        Rect::new(21., 101., 61., 2.5),
         scale,
         r"$\mathrm{Hourly\ median\ RMS\ relative\ to\ zero\ offset}$",
         vec![0.5, 1., 2.],
