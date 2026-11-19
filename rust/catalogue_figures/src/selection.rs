@@ -1,0 +1,202 @@
+//! Moving-window membership audit, with matched plotted/selection epochs.
+use anyhow::{Result, ensure};
+use rustplotlib::*;
+use serde_json::{Value, json};
+use std::{collections::HashSet, path::Path};
+fn names(h: &hdf5::File) -> Result<Vec<String>> {
+    Ok(h.dataset("event_name")?
+        .read_raw::<hdf5::types::VarLenUnicode>()?
+        .iter()
+        .map(ToString::to_string)
+        .collect())
+}
+fn raw(h: &hdf5::File, key: &str) -> Result<Vec<f64>> {
+    Ok(h.dataset(key)?.read_raw::<f64>()?)
+}
+fn reference(table: &[f64], solar: f64) -> [f64; 2] {
+    let n = table.len() / 5;
+    let j = (0..n)
+        .take_while(|i| table[5 * i] <= solar)
+        .last()
+        .unwrap_or(0)
+        .min(n - 2);
+    let w = ((solar - table[5 * j]) / (table[5 * (j + 1)] - table[5 * j])).clamp(0., 1.);
+    std::array::from_fn(|axis| {
+        table[5 * j + 1 + axis] + w * (table[5 * (j + 1) + 1 + axis] - table[5 * j + 1 + axis])
+    })
+}
+fn lon(v: f64) -> f64 {
+    v - 360. * ((v + 150.) / 360.).round()
+}
+pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> Result<()> {
+    ensure!(
+        spec["selection_state"] == "original_gcrs/radiant",
+        "selection must use the same original-phase refit as plotted"
+    );
+    let core = hdf5::File::open(core_dir.join("radiant_history.h5"))?;
+    let broad = hdf5::File::open(broad_path)?;
+    let selected: HashSet<_> = names(&core)?.into_iter().collect();
+    let run = core_dir.parent().unwrap();
+    let oldroot = run.parent().unwrap();
+    let old = hdf5::File::open(oldroot.join("dec05_16_moving/radiant_history.h5"))?;
+    let old_names: HashSet<_> = names(&old)?.into_iter().collect();
+    let oldfull = hdf5::File::open(oldroot.join("dec05_16_full/radiant_history.h5"))?;
+    let old_full_names: HashSet<_> = names(&oldfull)?.into_iter().collect();
+    let new_count = selected.difference(&old_names).count();
+    let recovered = selected.difference(&old_full_names).count();
+    let table = raw(
+        &hdf5::File::open(run.join("gmn_reference.h5"))?,
+        "solar_longitude_sce_longitude_beta_vg_dispersion",
+    )?;
+    let allnames = names(&broad)?;
+    let epochs = raw(&broad, "epoch_utc_unix")?;
+    let original = raw(&broad, "original_gcrs/radiant")?;
+    let recalibrated = raw(&broad, "calibrated_gcrs/radiant")?;
+    let day: Vec<_> = epochs
+        .iter()
+        .map(|t| (t - 1669852800.) / 86400. + 1.)
+        .collect();
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 184.)?;
+    for row in 0..2 {
+        let radiant = if row == 0 { &original } else { &recalibrated };
+        for axis in 0..2 {
+            let mut a = Axes::new(
+                [5., 17.],
+                if axis == 0 {
+                    [-169., -134.]
+                } else {
+                    [-4., 26.]
+                },
+                if row == 1 {
+                    r"$\mathrm{UTC\ day\ in\ December\ 2022}$"
+                } else {
+                    ""
+                },
+                if axis == 0 {
+                    r"$\lambda-\lambda_\odot\;[{}^\circ]$"
+                } else {
+                    r"$\beta\;[{}^\circ]$"
+                },
+            );
+            a.xticks = vec![5., 8., 11., 14., 17.];
+            let mut p = Panel::new(
+                Rect::new(21. + 88. * axis as f64, 22. + 79. * row as f64, 59., 55.),
+                a,
+            );
+            for group in 0..3 {
+                let points: Vec<_> = allnames
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, name)| {
+                        let member = selected.contains(*name);
+                        let new = member && !old_names.contains(*name);
+                        match group {
+                            0 => !member,
+                            1 => member && !new,
+                            _ => new,
+                        }
+                    })
+                    .map(|(i, _)| {
+                        [
+                            day[i],
+                            if axis == 0 {
+                                lon(radiant[6 * i + 3])
+                            } else {
+                                radiant[6 * i + 4]
+                            },
+                        ]
+                    })
+                    .collect();
+                p.markers(
+                    &mut f,
+                    &points,
+                    &MarkerStyle {
+                        shape: MarkerShape::Circle,
+                        size_pt: if group == 0 { 1.4 } else { 2. },
+                        color: match group {
+                            0 => [0.75; 3],
+                            1 => [0., 0.447, 0.698],
+                            _ => [0.835, 0.369, 0.],
+                        },
+                    },
+                )?;
+            }
+            for boundary in [-1., 0., 1.] {
+                let points: Vec<_> = original
+                    .chunks_exact(6)
+                    .enumerate()
+                    .map(|(i, r)| {
+                        let center = reference(&table, r[5]);
+                        let half = if axis == 0 {
+                            (5_f64.to_radians().sin() / center[1].to_radians().cos())
+                                .asin()
+                                .to_degrees()
+                        } else {
+                            5.
+                        };
+                        [
+                            day[i],
+                            if axis == 0 {
+                                lon(center[0]) + boundary * half
+                            } else {
+                                center[1] + boundary * half
+                            },
+                        ]
+                    })
+                    .collect();
+                let mut l = Line::new(points, if boundary == 0. { "#111111" } else { "#666666" });
+                l.width_pt = if boundary == 0. { 1.1 } else { 0.7 };
+                if boundary != 0. {
+                    l.dash = Some("3 2".into());
+                }
+                p.push(Layer::Line(l));
+            }
+            if axis == 0 {
+                f.labels.push(Label::new(
+                    if row == 0 {
+                        r"$\mathrm{Original}$"
+                    } else {
+                        r"$\mathrm{Recalibrated}$"
+                    },
+                    50.,
+                    12. + 79. * row as f64,
+                ));
+            }
+            f.panels.push(p);
+        }
+    }
+    f.labels.push(Label::new(
+        format!(r"$N={}\;\mathrm{{paired\ Geminids}}$", selected.len()),
+        130.,
+        12.,
+    ));
+    f.save_for_article(
+        dest.join("moving_selection_corrected.pdf"),
+        "figures/moving_selection_corrected.pdf",
+    )?;
+    let mut counts = Vec::new();
+    let core_epoch = raw(&core, "epoch_utc_unix")?;
+    let core_names = names(&core)?;
+    for d in 5..=16 {
+        let mut total = 0;
+        let mut new = 0;
+        let mut recovered = 0;
+        for (name, t) in core_names.iter().zip(&core_epoch) {
+            let day = ((t - 1669852800.) / 86400. + 1.).floor() as i32;
+            if day == d {
+                total += 1;
+                new += (!old_names.contains(name)) as usize;
+                recovered += (!old_full_names.contains(name)) as usize;
+            }
+        }
+        counts.push(json!({"day":d,"selected":total,"newly_selected":new,"not_previously_fitted":recovered}));
+    }
+    let audit = json!({"selected":selected.len(),"newly_selected":new_count,"not_previously_fitted":recovered,"by_day":counts});
+    println!("{}", serde_json::to_string_pretty(&audit)?);
+    // Audit is metadata accompanying native HDF5, never a substitute data table.
+    std::fs::write(
+        dest.join("selection_audit.json"),
+        serde_json::to_vec_pretty(&audit)?,
+    )?;
+    Ok(())
+}

@@ -19,6 +19,9 @@ mod export {
         eop: PathBuf,
         #[arg(long)]
         output: PathBuf,
+        /// Export exactly the selected paired sample, without another shower cut.
+        #[arg(long)]
+        event_list: Option<PathBuf>,
     }
     fn station() -> (Vector3<f64>, Matrix3<f64>) {
         let lat = 69.29836217360676_f64.to_radians();
@@ -86,6 +89,17 @@ mod export {
             .filter(|p| p.to_string_lossy().ends_with("_event.ud3.h5"))
             .collect();
         paths.sort();
+        if let Some(path) = &a.event_list {
+            let h = hdf5::File::open(path)?;
+            let selected: std::collections::HashSet<_> = io::strings(&h.dataset("event_name")?)?
+                .into_iter()
+                .collect();
+            paths.retain(|p| selected.contains(p.file_name().unwrap().to_string_lossy().as_ref()));
+            ensure!(
+                paths.len() == selected.len(),
+                "selected bundle events missing from fits"
+            );
+        }
         let mut transport = Vec::new();
         let mut count = 0;
         let mut pulses = 0;

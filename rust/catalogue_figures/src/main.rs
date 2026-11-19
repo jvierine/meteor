@@ -8,6 +8,7 @@ use std::{collections::HashMap, path::Path};
 mod pointing;
 mod refraction;
 mod hex;
+mod selection;
 fn numbers(v: &Value) -> Vec<f64> {
     v.as_array()
         .unwrap()
@@ -664,6 +665,9 @@ fn main() -> Result<()> {
     let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
     if a[1] == "--hex" {
         return hex::render(&summary, Path::new(&a[2]).parent().unwrap(), output);
+    }
+    if a[1] == "--selection" {
+        return selection::render(&summary, Path::new(&a[2]).parent().unwrap(), Path::new(&a[4]), output);
     }
     if a[1] == "--speed-hypothesis" {
         return speed_hypothesis(&summary, output);
