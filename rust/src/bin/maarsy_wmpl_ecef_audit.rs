@@ -58,6 +58,36 @@ fn main() -> anyhow::Result<()> {
             ensure!(f(key)?.iter().zip(f(alias)?).all(|(&a, b)| same(a, b)));
         }
         let states = f("state_ecef")?;
+        if h.link_exists("position_ecef_m") {
+            let input_cov = f("state_covariance_ecef")?;
+            for (key, offset) in [("position_ecef_m", 0), ("velocity_ecef_m_s", 3)] {
+                let v = f(key)?;
+                ensure!(v.len() == n * 3);
+                for k in 0..n {
+                    ensure!(
+                        (0..3).all(|j| same(v[3 * k + j], states[6 * k + offset + j])),
+                        "ECEF split-state mismatch: {key}"
+                    );
+                }
+            }
+            for (key, r, c) in [
+                ("position_covariance_ecef_m2", 0, 0),
+                ("velocity_covariance_ecef_m2_s2", 3, 3),
+                ("position_velocity_covariance_ecef_m2_s", 0, 3),
+            ] {
+                let v = f(key)?;
+                ensure!(v.len() == n * 9);
+                for k in 0..n {
+                    ensure!(
+                        (0..3).all(|i| (0..3).all(|j| same(
+                            v[9 * k + 3 * i + j],
+                            input_cov[36 * k + 6 * (r + i) + c + j]
+                        ))),
+                        "ECEF covariance block mismatch: {key}"
+                    );
+                }
+            }
+        }
         let flags = h.dataset("wmpl_quality_flags")?.read_raw::<u32>()?;
         let draws = h.dataset("wmpl_valid_orbit_draws")?.read_raw::<u32>()?;
         let requested = h

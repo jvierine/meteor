@@ -1,11 +1,16 @@
 # Peter Brown / Yung Kipreos catalogue requirements
 
-Reviewed 19 November 2026 against the live Outlook correspondence:
+Reviewed 19 November, and reread the full live subject-matched thread across
+Inbox and Sent Items on 20 November 2026 (four matching messages):
 
 - Peter's 4 November message, quoted in Daniel's 12 November reply
   (INBOX UID 246749, subject `MAARSY orbits and data format`).
 - Juha's 18 November reply, quoted in Peter's reply that day.
 - Peter's 18 November reply (INBOX UID 247495), recommending unmodified WMPL.
+- Juha's later 18 November sent reply (Sent Items UID 57429), promising to
+  trace the specific released file and to use WMPL for at least the Geminids.
+  The original 4 November message is available as a quotation in Daniel's
+  reply, not as a separately received message in Juha's thread.
 
 ## Requested products and their definitions
 
@@ -19,6 +24,9 @@ Reviewed 19 November 2026 against the live Outlook correspondence:
    legacy `vels` as `norm(msis_xhat[3:6])/1e3`: fitted ground-relative reference
    speed in km/s, despite the misleading local variable name `vg`. Do not use
    a fixed 1.8 km/s subtraction to obtain geocentric speed.
+   This verifies the current tracked exporters, not the exact source revision
+   of the older Zenodo file used by Peter; do not conflate that historical
+   verification with the unambiguous definitions of this new catalogue.
 2. Remove the ambiguous solar reference. Store detection/fit-reference Unix
    UTC, actual first fitted-pulse receive UTC separately, WMPL orbit epoch,
    solar longitude, and radiant longitude minus solar longitude at that same
@@ -52,7 +60,7 @@ Reviewed 19 November 2026 against the live Outlook correspondence:
 
 ## Current scope and delivery
 
-The detached 48-rank Rust MPI run covers all **417,621** archived accepted
+The completed 48-rank Rust MPI run covers all **417,621** archived accepted
 November/December entries across available years, including the 2016--2023
 Geminids relevant to Peter's request and available 2024 entries. It is not a
 new conversion of the other ten calendar months. No new shower/speed/quality
@@ -63,7 +71,7 @@ Run root on Revontuli:
 Unit: `maarsy-wmpl-ecef-novdec-20261119-v3`.
 Final monthly products: `full/catalogues/maarsy_YYYYMM_wmpl.h5`.
 Only `full/completion.json` confirms the complete population is assembled.
-Do not modify the running numerical code or source ECEF file for packaging.
+Do not modify the numerical results or source ECEF file for packaging.
 
 Before delivery: verify source-row conservation, requested field aliases,
 units/element order, identical state/orbit reference epochs, uncertainty versus
@@ -82,4 +90,6 @@ NaN, ground speed versus the archived ECEF velocity, and marginal standard
 deviations versus covariance diagonals. One pilot event retained a quality
 flag; passing the structural audit does not make a flagged orbit reliable.
 This is not an independent physical validation of WMPL or source covariance
-coverage, and the full catalogue still requires final row-conservation checks.
+coverage. On 20 November the same audit passed all 417,621 rows of all 16
+completed monthly files; assembly preserved every source row, including
+37,135 quality-flagged entries. Runtime was 14,945.8 seconds.
