@@ -56,6 +56,68 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
         .iter()
         .map(|t| (t - 1669852800.) / 86400. + 1.)
         .collect();
+    // Ground-relative incoming velocity projected on the station's geodetic
+    // vertical: apparent radiant elevation, not radar-beam elevation.
+    let states: Value =
+        serde_json::from_slice(&std::fs::read(run.join("bundle.wmpl_input.json"))?)?;
+    for case in ["original_gcrs", "calibrated_gcrs"] {
+        let count = states["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| {
+                r["case"].as_str() == Some(case) && selected.contains(r["event"].as_str().unwrap())
+            })
+            .count();
+        ensure!(
+            count == selected.len(),
+            "incomplete radiant-elevation inputs for {case}: {count}/{}",
+            selected.len()
+        );
+    }
+    let lat = 69.29836217360676_f64.to_radians();
+    let longitude = 16.04139069818655_f64.to_radians();
+    let up = [
+        lat.cos() * longitude.cos(),
+        lat.cos() * longitude.sin(),
+        lat.sin(),
+    ];
+    let elevations: Vec<Vec<[f64; 2]>> = ["original_gcrs", "calibrated_gcrs"]
+        .iter()
+        .map(|case| {
+            let mut bins = std::collections::BTreeMap::<i64, Vec<f64>>::new();
+            for r in states["rows"].as_array().unwrap().iter().filter(|r| {
+                r["case"].as_str() == Some(*case) && selected.contains(r["event"].as_str().unwrap())
+            }) {
+                let v: Vec<_> = r["velocity_ecef_mps"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap())
+                    .collect();
+                let norm = v.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let elevation = (-(0..3).map(|j| v[j] * up[j]).sum::<f64>() / norm)
+                    .clamp(-1., 1.)
+                    .asin()
+                    .to_degrees();
+                let hour =
+                    ((r["epoch_utc_unix"].as_f64().unwrap() - 1669852800.) / 3600.).floor() as i64;
+                bins.entry(hour).or_default().push(elevation);
+            }
+            let mut points = Vec::new();
+            for (hour, mut values) in bins {
+                values.sort_by(f64::total_cmp);
+                let n = values.len();
+                let median = if n % 2 == 0 {
+                    (values[n / 2 - 1] + values[n / 2]) / 2.
+                } else {
+                    values[n / 2]
+                };
+                points.push([1. + (hour as f64 + 0.5) / 24., median]);
+            }
+            points
+        })
+        .collect();
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 184.)?;
     for row in 0..2 {
         let radiant = if row == 0 { &original } else { &recalibrated };
@@ -79,8 +141,18 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
                 },
             );
             a.xticks = vec![5., 8., 11., 14., 17.];
+            let elevation_band = if axis == 0 {
+                [-145., -135.]
+            } else {
+                [18., 22.]
+            };
+            a.secondary_y = Some(SecondaryAxis::new(
+                r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",
+                vec![0., 45., 90.],
+                |e| elevation_band[0] + e / 90. * (elevation_band[1] - elevation_band[0]),
+            )?);
             let mut p = Panel::new(
-                Rect::new(21. + 88. * axis as f64, 22. + 79. * row as f64, 59., 55.),
+                Rect::new(18. + 95. * axis as f64, 22. + 79. * row as f64, 49., 55.),
                 a,
             );
             for group in 0..3 {
@@ -146,10 +218,28 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
                     .collect();
                 let mut l = Line::new(points, if boundary == 0. { "#111111" } else { "#666666" });
                 l.width_pt = if boundary == 0. { 1.1 } else { 0.7 };
-                if boundary != 0. {
-                    l.dash = Some("3 2".into());
-                }
                 p.push(Layer::Line(l));
+            }
+            let points = elevations[row]
+                .iter()
+                .map(|p| {
+                    [
+                        p[0],
+                        elevation_band[0] + p[1] / 90. * (elevation_band[1] - elevation_band[0]),
+                    ]
+                })
+                .collect();
+            let mut elevation = Line::new(points, "#228833");
+            elevation.width_pt = 1.0;
+            p.push(Layer::Line(elevation));
+            if row == 0 && axis == 1 {
+                let mut legend = Legend::new(vec![LegendEntry::line(
+                    r"$\mathrm{Elevation\ (right)}$",
+                    "#228833",
+                )]);
+                legend.position = LegendPosition::OutsideAboveCenter;
+                legend.padding_mm = 0.6;
+                p.legend = Some(legend);
             }
             if axis == 0 {
                 f.labels.push(Label::new(
@@ -158,8 +248,8 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
                     } else {
                         r"$\mathrm{Recalibrated}$"
                     },
-                    50.,
-                    12. + 79. * row as f64,
+                    42.5,
+                    if row == 0 { 5. } else { 91. },
                 ));
             }
             f.panels.push(p);
@@ -168,7 +258,7 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
     f.labels.push(Label::new(
         format!(r"$N={}\;\mathrm{{paired\ Geminids}}$", selected.len()),
         130.,
-        12.,
+        5.,
     ));
     f.save_for_article(
         dest.join("moving_selection_corrected.pdf"),

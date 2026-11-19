@@ -94,3 +94,12 @@ medians without a fitted harmonic or trend model.
 The suspected sidelobe/alias classifier remains a proposed method, not an
 implemented or validated flagger; this selection correction does not change
 that status or validate the discarded illustrative phase-surface plots.
+
+The DATE-versus-radiant panels now require the selected-event fitted-state
+inputs and show solid green apparent-radiant-elevation curves, with a legend
+and right-axis ticks at 0, 45, 90 degrees in all four panels. Each phase case
+uses its own ground-relative incoming velocity projected on station geodetic
+up. Solid lines join available observed hourly medians. Elevation 0–90 degrees
+is mapped into beta 18–22 degrees and SCE longitude -145 to -135 degrees,
+above the selected detections. No dashed line styles are used in this figure.
+Do not confuse this requested overlay with the existing LMST/elevation panels.
