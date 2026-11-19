@@ -28,5 +28,14 @@ finalize)
     "$bin/maarsy_wmpl_catalogue" --source /mnt/data/juha/maarsy/2022/12/kep_collect.h5 --nominal-fits "$run/fits" --fits "$run/bootstrap128" --output "$run/maarsy_202212_wmpl.h5" --wmpl-root /home/j/src/wmpl_orbit_reference
     "$bin/maarsy_wmpl_extract" --catalogue "$run/maarsy_202212_wmpl.h5" --members "$members" --output "$run/geminid_plot_input.h5"
     ;;
+plots)
+    while systemctl --user is-active --quiet maarsy-wmpl-finalize-202212.service; do sleep 20; done
+    test "$(systemctl --user show maarsy-wmpl-finalize-202212.service -p Result --value)" = success
+    while systemctl --user is-active --quiet maarsy-wmpl-validation-202212.service; do sleep 20; done
+    test "$(systemctl --user show maarsy-wmpl-validation-202212.service -p Result --value)" = success
+    "$bin/maarsy_wmpl_validation" --run "$run"
+    cd "$run"
+    /home/j/src/wmpl_plotting/meteor/rust/catalogue_figures/target/release/wmpl_month "$run/geminid_plot_input.h5" "$members" /mnt/data/juha/maarsy_phase_study/geminid_review_dec2022_20261118/unrestricted_selection_20261119/gmn_reference.h5 "$run/figures"
+    ;;
 *) echo 'Unknown stage' >&2; exit 2;;
 esac

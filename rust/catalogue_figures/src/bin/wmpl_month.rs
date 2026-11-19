@@ -278,14 +278,16 @@ fn main() -> Result<()> {
     )?;
     let mut figure = ArticleLayout::new(179.324, 11.)?.figure(1., 76.)?;
     for axis in 0..2 {
-        let upper = quantile(rows.iter().map(|r| r[8 + axis]).collect(), 0.99).max(if axis == 0 {
-            0.1
-        } else {
-            0.05
-        });
+        let positive: Vec<_> = rows
+            .iter()
+            .map(|r| r[8 + axis])
+            .filter(|v| v.is_finite() && *v > 0.)
+            .collect();
+        let lower = 10_f64.powf(quantile(positive.clone(), 0.).log10().floor());
+        let upper = 10_f64.powf(quantile(positive, 1.).log10().ceil());
         let mut a = Axes::new(
             [0., 90.],
-            [0., upper * 1.05],
+            [lower, upper.max(lower * 10.)],
             r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",
             if axis == 0 {
                 r"$\sigma_\beta\;[{}^\circ]$"
@@ -293,6 +295,7 @@ fn main() -> Result<()> {
                 r"$\sigma_{V_g}\;[\mathrm{km\,s^{-1}}]$"
             },
         );
+        a.set_yscale(AxisScale::Log10)?;
         a.xticks = vec![0., 30., 60., 90.];
         let mut p = Panel::new(Rect::new(19. + 90. * axis as f64, 9., 61., 48.), a);
         for k in 0..2 {
