@@ -230,7 +230,15 @@ mod app {
         ];
         let geometry = Geometry::new(frames, epoch, all_t.iter().copied().fold(0., f64::max))?;
         let width = a.block_ms / 1000.;
-        let blocks = ((time[n - 1] - time[0]) / width).floor() as usize + 1;
+        let mut block_weights = std::collections::BTreeMap::<usize, f64>::new();
+        for (t, s) in time.iter().zip(&snr) {
+            *block_weights
+                .entry(((t - time[0]) / width).floor() as usize)
+                .or_default() += s.min(100.);
+        }
+        let blocks = block_weights.len();
+        let effective_blocks = block_weights.values().sum::<f64>().powi(2)
+            / block_weights.values().map(|v| v * v).sum::<f64>();
         let digest = Sha256::digest(format!("{name}|{}|{}", a.block_ms, a.draws).as_bytes());
         let mut rng = StdRng::from_seed(digest.into());
         let mut states = vec![x.clone()];
@@ -297,7 +305,7 @@ mod app {
         if !nominal_converged {
             flags |= 1
         }
-        if blocks < 8 {
+        if effective_blocks < 8. {
             flags |= 2
         }
         if fit_ok * 10 < (a.draws as u64) * 9 {
@@ -309,6 +317,9 @@ mod app {
         if !nominal[6].is_finite() {
             flags |= 16
         }
+        if a.draws == 0 {
+            flags |= 32;
+        }
         let temp = a.output.join(format!("{name}.partial.h5"));
         let dest = a.output.join(name);
         let out = hdf5::File::create(&temp)?;
@@ -319,7 +330,7 @@ mod app {
             "source_commit",
             option_env!("MAARSY_SOURCE_COMMIT").unwrap_or("unrecorded"),
         )?;
-        io::text_attr(&out,"flag_bits","1 nominal fit not converged; 2 fewer than eight time blocks; 4 fewer than 90% converged refits; 8 fewer than 90% valid unbound WMPL draws; 16 nominal has no geocentric asymptote")?;
+        io::text_attr(&out,"flag_bits","1 nominal fit not converged; 2 fewer than eight SNR-weighted effective occupied time blocks; 4 fewer than 90% converged refits; 8 fewer than 90% valid unbound WMPL draws; 16 nominal has no geocentric asymptote; 32 nominal only, uncertainty pending")?;
         io::text_attr(&out,"column_order_units","a AU,e,i deg,argperi deg,node deg,M deg,Vg m/s,lambda_g-lambda_sun deg,beta_g deg,RA_g deg,Dec_g deg,lambda_sun deg,q AU,1/a AU^-1,v_ground m/s,apparent_radiant_elevation deg")?;
         io::text_attr(&out,"angular_statistics","Angles unwrapped around nominal before covariance and quantiles. Undefined elliptic mean anomaly remains NaN for hyperbolic draws; valid counts provided per covariance entry. Sigma is ensemble standard deviation, not standard error of its mean.")?;
         io::text_attr(&out,"epoch_definition","wmpl_detect_t0 is the radar event voltage reference epoch in Unix UTC seconds; WMPL uses the fitted initial state at this same epoch. first_fit_pulse_utc is separate.")?;
@@ -336,6 +347,7 @@ mod app {
         io::scalar(&out, "pulse_count", &(n as u64))?;
         io::scalar(&out, "block_ms", &a.block_ms)?;
         io::scalar(&out, "time_blocks", &(blocks as u64))?;
+        io::scalar(&out, "effective_time_blocks", &effective_blocks)?;
         io::scalar(&out, "draws_requested", &(a.draws as u64))?;
         io::scalar(&out, "refits_converged", &fit_ok)?;
         io::scalar(&out, "refits_failed", &fit_failed)?;
@@ -404,8 +416,8 @@ mod app {
     pub fn run() -> Result<()> {
         let a = Args::parse();
         ensure!(
-            a.draws >= 16 && a.block_ms > 0.,
-            "draws >=16 and positive block width required"
+            (a.draws == 0 || a.draws >= 16) && a.block_ms > 0.,
+            "draws=0 (nominal only) or >=16 and positive block width required"
         );
         let universe = mpi::initialize().context("MPI")?;
         let world = universe.world();

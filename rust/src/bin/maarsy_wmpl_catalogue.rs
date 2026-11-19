@@ -12,6 +12,8 @@ mod app {
         #[arg(long)]
         fits: PathBuf,
         #[arg(long)]
+        nominal_fits: PathBuf,
+        #[arg(long)]
         output: PathBuf,
         #[arg(long)]
         wmpl_root: PathBuf,
@@ -42,6 +44,7 @@ mod app {
         let mut blocks = requested.clone();
         let mut pulse = requested.clone();
         let mut width = vec![f64::NAN; n];
+        let mut effective_blocks = width.clone();
         let mut snr = vec![f64::NAN; n * 3];
         let mut loaded = 0;
         for (i, name) in names.iter().enumerate() {
@@ -80,10 +83,36 @@ mod app {
                 target[i] = h.dataset(key)?.read_scalar::<u64>()?;
             }
             flags[i] = h.dataset("uncertainty_flags")?.read_scalar::<u32>()?;
+            // Recompute quality from occupied blocks, including products made by
+            // the first run, which counted elapsed rather than occupied blocks.
+            // Statistical draws are unchanged; this only fixes the quality flag.
+            let fit = hdf5::File::open(a.nominal_fits.join(basename))?;
+            let time = fit.dataset("pulse_time_s")?.read_raw::<f64>()?;
+            let snr = fit.dataset("snr_linear")?.read_raw::<f64>()?;
+            let keep = fit.dataset("pulse_fit_mask")?.read_raw::<bool>()?;
+            let t0 = time.iter().zip(&keep).find(|(_, k)| **k).unwrap().0;
+            let mut block_weights = std::collections::BTreeMap::<usize, f64>::new();
+            for j in 0..time.len() {
+                if keep[j] {
+                    *block_weights
+                        .entry(((time[j] - t0) / (width[i] / 1000.)).floor() as usize)
+                        .or_default() += snr[j].min(100.);
+                }
+            }
+            blocks[i] = block_weights.len() as u64;
+            effective_blocks[i] = block_weights.values().sum::<f64>().powi(2)
+                / block_weights.values().map(|v| v * v).sum::<f64>();
+            flags[i] &= !2;
+            if effective_blocks[i] < 8. {
+                flags[i] |= 2;
+            }
             loaded += 1;
         }
         ensure!(loaded > 0, "no WMPL results; refusing empty catalogue");
-        ensure!(a.allow_incomplete || loaded == n, "only {loaded}/{n} rows processed; refusing to publish an incomplete catalogue");
+        ensure!(
+            a.allow_incomplete || loaded == n,
+            "only {loaded}/{n} rows processed; refusing to publish an incomplete catalogue"
+        );
         let temp = a.output.with_extension("partial.h5");
         if let Some(parent) = temp.parent() {
             std::fs::create_dir_all(parent)?;
@@ -176,9 +205,46 @@ mod app {
             io::data(&out, key, &value, &[n])?;
         }
         io::data(&out, "wmpl_uncertainty_flags", &flags, &[n])?;
+        io::data(&out, "wmpl_effective_time_blocks", &effective_blocks, &[n])?;
         io::data(&out, "wmpl_parameters", &parameters, &[n, 16])?;
         io::data(&out, "wmpl_parameter_sigma", &sigmas, &[n, 16])?;
         io::data(&out, "wmpl_parameter_cov", &cov, &[n, 16, 16])?;
+        let mut tangent = Vec::with_capacity(4 * n);
+        let mut ellipse = Vec::with_capacity(3 * n);
+        let mut longitude = Vec::with_capacity(n);
+        for i in 0..n {
+            let c = parameters[16 * i + 8].to_radians().cos();
+            let xx = c * c * cov[256 * i + 7 * 16 + 7];
+            let xy = c * cov[256 * i + 7 * 16 + 8];
+            let yy = cov[256 * i + 8 * 16 + 8];
+            tangent.extend([xx, xy, xy, yy]);
+            let disc = ((xx - yy).powi(2) + 4. * xy * xy).sqrt();
+            let major = (xx + yy + disc) / 2.;
+            let minor = (xx + yy - disc) / 2.;
+            ellipse.extend([
+                if major.is_finite() {
+                    major.max(0.).sqrt()
+                } else {
+                    f64::NAN
+                },
+                if minor.is_finite() {
+                    minor.max(0.).sqrt()
+                } else {
+                    f64::NAN
+                },
+                (0.5 * (2. * xy).atan2(xx - yy)).to_degrees(),
+            ]);
+            longitude.push((parameters[16 * i + 7] + parameters[16 * i + 11]).rem_euclid(360.));
+        }
+        io::data(&out, "wmpl_lambda", &longitude, &[n])?;
+        io::data(&out, "wmpl_sigma_lambda", &strided(&sigmas, 7, 1), &[n])?;
+        io::data(&out, "wmpl_radiant_tangent_cov_deg2", &tangent, &[n, 2, 2])?;
+        io::data(
+            &out,
+            "wmpl_radiant_ellipse_major_minor_angle_deg",
+            &ellipse,
+            &[n, 3],
+        )?;
         io::data(
             &out,
             "wmpl_parameter_quantiles_025_50_975",
@@ -193,9 +259,10 @@ mod app {
         let g = out.create_group("wmpl_definition")?;
         io::text_attr(&g,"kep_order_units","a [AU], e, i [deg], argument of perihelion [deg], ascending node [deg], mean anomaly [deg]; heliocentric osculating elements at detection reference epoch; WMPL J2000 conventions. Undefined elliptic mean anomaly stays NaN for hyperbolic orbits.")?;
         io::text_attr(&g,"parameter_order","a,e,i,argperi,node,M,Vg,sun_long,beta,RA,Dec,solar_longitude,q,inv_a,v_ground,radiant_elevation")?;
+        io::text_attr(&g,"radiant_covariance","Tangent axes are cos(beta)*delta(lambda) and delta(beta), in degrees. Ellipse semiaxes are square roots of covariance eigenvalues, not 68% or 95% 2D confidence contours; position angle is measured counterclockwise from the increasing-longitude tangent axis. Radiant_radius_68_95_deg gives empirical angular separations from the nominal radiant. Lambda is absolute J2000 ecliptic radiant longitude; sun_long is lambda minus the Sun longitude.")?;
         io::text_attr(&g,"time","wmpl_detect_t0 is Unix UTC seconds at the radar voltage/fit reference epoch, not an earlier heliocentric orbit lookback epoch. First and last used pulse UTC times are provided separately. JD UTC passed to WMPL =2440587.5+wmpl_detect_t0/86400.")?;
         io::text_attr(&g,"uncertainty","Block-wild four-component residuals, exact nonlinear radar refits, then unmodified WMPL orbit conversion. Ensemble standard deviations and empirical percentiles, conditional on calibration, selected interferometer branch, timestamps and trajectory/atmosphere models. Not validated total uncertainty; coherent aliases can have small formal errors.")?;
-        io::text_attr(&g,"flags","1 fit not converged; 2 fewer than 8 blocks; 4 <90% converged refits; 8 <90% valid unbound draws; 16 nominal Earth-bound; 2147483648 missing processing result. Every source row is retained, with NaNs/flags on failure.")?;
+        io::text_attr(&g,"flags","1 fit not converged; 2 fewer than 8 SNR-weighted effective occupied time blocks; 4 <90% converged refits; 8 <90% valid unbound draws; 16 nominal Earth-bound; 32 nominal only, uncertainty pending; 2147483648 missing processing result. Every source row is retained, with NaNs/flags on failure.")?;
         io::text_attr(
             &g,
             "source_commit",
