@@ -23,6 +23,8 @@ mod app {
         output: PathBuf,
         #[arg(long)]
         export_file_list: Option<PathBuf>,
+        #[arg(long)]
+        audit: bool,
         #[arg(long, default_value_t = 0)]
         maximum_per_inventory: usize,
         #[arg(long)]
@@ -77,6 +79,40 @@ mod app {
     pub fn run() -> Result<()> {
         let a = Args::parse();
         std::fs::create_dir_all(&a.output)?;
+        if a.audit {
+            let mut missing = 0;
+            let mut nonconverged = 0;
+            let mut invalid = 0;
+            let jobs = jobs(&a)?;
+            for j in &jobs {
+                let path = a.output.join(&j.key).join(&j.name);
+                if !path.is_file() {
+                    missing += 1;
+                    continue;
+                }
+                let h = hdf5::File::open(path)?;
+                for case in ["original_gcrs", "calibrated_gcrs"] {
+                    let g = h.group(case)?;
+                    if !g.dataset("converged")?.read_scalar::<bool>()? {
+                        nonconverged += 1;
+                    }
+                    if !g
+                        .dataset("radiant")?
+                        .read_raw::<f64>()?
+                        .iter()
+                        .all(|v| v.is_finite())
+                    {
+                        invalid += 1;
+                    }
+                }
+            }
+            println!("{} expected events: {missing} missing, {nonconverged} nonconverged fits, {invalid} nonfinite radiants",jobs.len());
+            ensure!(
+                missing == 0 && nonconverged == 0 && invalid == 0,
+                "paired-fit audit failed"
+            );
+            return Ok(());
+        }
         if let Some(dest) = &a.export_file_list {
             let jobs = jobs(&a)?;
             let mut files = Vec::new();
