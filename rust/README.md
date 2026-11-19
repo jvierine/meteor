@@ -44,6 +44,25 @@ remain read-only. Model choices and code revision are HDF5 metadata.
 
 ## Retained Observations
 
+### Monthly-Calibrated Interferometry
+
+```sh
+mpiexec -n 48 rust/target/release/maarsy_monthly_interferometry \
+  --root /mnt/data/juha/maarsy --months 202212 \
+  --output /path/to/new/imaging_run
+```
+
+This imaging entry point selects `YYYY/MM/phase_calibration.h5` from the
+event's UTC month. Use `--calibration-root` when the calibrations and event
+measurements are stored separately. Missing, rejected, wrong-month, or
+incompatible channel calibrations cause an error, with no fallback to the
+fixed table or another month. The monthly correction is applied exactly once
+on top of the reference phases during interferometry; matched-filter raw
+cross-correlations remain unchanged. Native MPI outputs retain calibrated
+directions, pulse times, ranges, SNR, and calibration coefficients/path/SHA-256.
+These are imaging products, not new trajectory fits. Comparison/calibration
+study commands retain their explicitly supplied reference/trial phases.
+
 Daily `sidecars/*_cross_phases.h5` files preserve raw complex correlations,
 wrapped phases, per-baseline validity, linear per-pulse SNR, event IDs/epochs,
 source row/pulse indices, old imaging/trajectory masks, antenna geometry,

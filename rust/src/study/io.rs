@@ -1,4 +1,5 @@
 //! Native HDF5 input, atomic sidecars and provenance. No Python runtime.
+pub mod monthly_calibration;
 use anyhow::{bail, ensure, Context, Result};
 use hdf5::{
     types::{FixedAscii, TypeDescriptor, VarLenAscii, VarLenUnicode},
