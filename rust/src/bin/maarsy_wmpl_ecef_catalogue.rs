@@ -5,7 +5,7 @@ mod wmpl_ecef;
 #[cfg(feature = "pipeline")]
 mod app {
     use super::wmpl_ecef::{self, Worker, D};
-    use anyhow::{ensure, Context, Result};
+    use anyhow::{ensure, Result};
     use clap::Parser;
     use maarsy_native::study::io;
     use mpi::traits::*;

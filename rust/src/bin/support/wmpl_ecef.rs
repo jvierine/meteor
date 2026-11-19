@@ -45,8 +45,9 @@ impl Worker {
         ensure!(self.output.read_line(&mut line)? > 0, "WMPL worker exited");
         let v: Value = serde_json::from_str(&line).context("WMPL response")?;
         ensure!(
-            v["epoch_jd_utc"].as_f64() == Some(2440587.5 + epoch / 86400.),
-            "WMPL reference epoch differs from the archived state epoch"
+            v["epoch_jd_utc"].as_f64().is_some_and(|jd|
+                (jd - (2440587.5 + epoch / 86400.)).abs() <= 1e-8),
+            "WMPL reference epoch differs from the archived state epoch: {v}"
         );
         let rows = v["rows"]
             .as_array()
