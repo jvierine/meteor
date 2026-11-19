@@ -108,6 +108,15 @@ mod app {
                 assert!(((p[i] - y[i]) / dt - y[i + 3]).abs() < 0.01);
             }
         }
+        #[test]
+        fn yearly_corrections_can_be_undone_before_pooling() {
+            let x = [3000., -4000., 100000., 6000., 12000., -30000., 0.1];
+            for (e, n) in [(0.5, -0.3), (1.7, -0.9), (-0.7, 0.)] {
+                let shifted = corrected(&x, e, n).unwrap();
+                let recovered = corrected(&shifted, -e, -n).unwrap();
+                assert!(x.iter().zip(recovered).all(|(a, b)| (a - b).abs() < 1e-8));
+            }
+        }
     }
 }
 #[cfg(feature = "pipeline")]

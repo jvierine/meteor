@@ -60,7 +60,11 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
                     spec["year"]
                         .as_u64()
                         .map(|y| format!("{y}\\quad "))
-                        .unwrap_or_default(),
+                        .unwrap_or_else(|| spec["dataset_label"]
+                            .as_str()
+                            .filter(|s| !s.is_empty())
+                            .map(|s| format!(r"\mathrm{{{}}}\quad ", s.replace(' ', r"\ ")))
+                            .unwrap_or_default()),
                     spec["events"].as_u64().unwrap(),
                     offset[0],
                     offset[1]

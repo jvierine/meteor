@@ -45,6 +45,17 @@ mod app {
         search_radius_deg: f64,
         #[arg(long)]
         only_year: Option<u32>,
+        #[arg(long)]
+        pool: bool,
+    }
+    struct Sample {
+        names: Vec<String>,
+        times: Vec<f64>,
+        elevation: Vec<f64>,
+        before: Vec<f64>,
+        original_states: Vec<f64>,
+        quality: Vec<f64>,
+        invalid: usize,
     }
     fn objective(beta: &[f64], groups: &[Vec<usize>]) -> f64 {
         let medians: Vec<_> = groups
@@ -83,8 +94,6 @@ mod app {
         let mut times = Vec::new();
         let mut elevation = Vec::new();
         let mut before = Vec::new();
-        let mut after = Vec::new();
-        let mut states = Vec::new();
         let mut original_states = Vec::new();
         let mut quality = Vec::new();
         let mut invalid = 0;
@@ -125,6 +134,42 @@ mod app {
                 },
             );
         }
+        finish(
+            a,
+            year,
+            &path,
+            &out,
+            Sample {
+                names,
+                times,
+                elevation,
+                before,
+                original_states,
+                quality,
+                invalid,
+            },
+            frames,
+        )
+    }
+    fn finish(
+        a: &Args,
+        year: u32,
+        path: &PathBuf,
+        out: &PathBuf,
+        sample: Sample,
+        frames: &Frames,
+    ) -> Result<serde_json::Value> {
+        let Sample {
+            names,
+            times,
+            elevation,
+            before,
+            original_states,
+            quality,
+            invalid,
+        } = sample;
+        let mut after = Vec::new();
+        let mut states = Vec::new();
         let n = names.len();
         if n == 0 {
             return Ok(
@@ -235,7 +280,7 @@ mod app {
             )?;
         }
         io::text_attr(&f,"method","Existing accepted archived trajectory states; no raw-data processing, re-imaging or trajectory refitting. GMN moving-radiant membership and 30..40 km/s selection fixed before correction. Optional yearly offset search uses only max(reference sigma_longitude,sigma_latitude)<0.5 degrees; equal-weight 10-degree elevation-bin latitude medians, >=5 meteors per bin. Exact corrected-state geocentric radiants at every trial, 0.05-degree grid within the specified cone. Adopted correction and its exact derivative applied to ALL selected Geminids regardless of uncertainty. Transmit beam unchanged.")?;
-        let spec = json!({"kind":"fixed_receiver_correction","year":year,"events":n,"baseline_label":"Archived calibration","sample_definition":"All archived Geminid members; no uncertainty cut in displayed sample","calibration_events":used.iter().filter(|v|**v).count(),"offset_optimized":a.optimize,"predictor":elevation,"cases":[{"case":"zero","offset_deg":[0.,0.],"axes":axes(&elevation,&before)},{"case":"beta_minimum","offset_deg":[east,north],"axes":axes(&elevation,&after)}]});
+        let spec = json!({"kind":"fixed_receiver_correction","year":if year==0{None}else{Some(year)},"dataset_label":if year==0{"All years"}else{""},"events":n,"baseline_label":"Archived calibration","sample_definition":"All archived Geminid members; no uncertainty cut in displayed sample","calibration_events":used.iter().filter(|v|**v).count(),"offset_optimized":a.optimize,"predictor":elevation,"cases":[{"case":"zero","offset_deg":[0.,0.],"axes":axes(&elevation,&before)},{"case":"beta_minimum","offset_deg":[east,north],"axes":axes(&elevation,&after)}]});
         std::fs::write(
             out.join("plot_spec.json"),
             serde_json::to_vec_pretty(&spec)?,
@@ -243,6 +288,82 @@ mod app {
         Ok(
             json!({"year":year,"events":n,"status":"ready","invalid_states":invalid,"offset_deg":[east,north],"calibration_events":used.iter().filter(|v|**v).count(),"calibration_latitude_rms_before_after_deg":[zero_rms,best_rms],"search_radius_deg":a.search_radius_deg,"search_boundary":east.hypot(north)>a.search_radius_deg-0.025}),
         )
+    }
+    fn pooled(a: &Args, frames: &Frames) -> Result<()> {
+        let reports: Vec<serde_json::Value> =
+            serde_json::from_slice(&std::fs::read(a.output.join("years.json"))?)?;
+        let mut sample = Sample {
+            names: Vec::new(),
+            times: Vec::new(),
+            elevation: Vec::new(),
+            before: Vec::new(),
+            original_states: Vec::new(),
+            quality: Vec::new(),
+            invalid: 0,
+        };
+        let mut seen = HashSet::new();
+        let mut max_error = 0_f64;
+        let mut years = Vec::new();
+        for report in reports {
+            if report["status"] != "ready" {
+                continue;
+            }
+            let year = report["year"].as_u64().context("year missing")?;
+            years.push(year);
+            let f = hdf5::File::open(
+                a.output
+                    .join(year.to_string())
+                    .join("receiver_corrected_radiants.h5"),
+            )?;
+            let names = io::strings(&f.dataset("event_name")?)?;
+            let times = f.dataset("epoch_utc_unix")?.read_raw::<f64>()?;
+            let elevation = f
+                .dataset("apparent_radiant_elevation_deg")?
+                .read_raw::<f64>()?;
+            let before = f.dataset("baseline_radiant")?.read_raw::<f64>()?;
+            let states = f.dataset("corrected_enu_state")?.read_raw::<f64>()?;
+            let quality = f.dataset("reference_max_sigma_deg")?.read_raw::<f64>()?;
+            let offset = f
+                .dataset("fixed_east_north_offset_deg")?
+                .read_raw::<f64>()?;
+            ensure!(
+                times.len() == names.len()
+                    && elevation.len() == names.len()
+                    && before.len() == 6 * names.len()
+                    && states.len() == 7 * names.len()
+                    && quality.len() == names.len()
+                    && offset.len() == 2,
+                "year product shape mismatch"
+            );
+            for i in 0..names.len() {
+                ensure!(seen.insert(names[i].clone()), "duplicate pooled meteor");
+                // Undo each yearly transform before estimating one shared correction.
+                let original = corrected(&states[7 * i..7 * i + 7], -offset[0], -offset[1])?;
+                let r = frames.radiant(&original, times[i])?;
+                max_error = max_error.max((r[4] - before[6 * i + 4]).abs());
+                sample.original_states.extend(original);
+            }
+            sample.names.extend(names);
+            sample.times.extend(times);
+            sample.elevation.extend(elevation);
+            sample.before.extend(before);
+            sample.quality.extend(quality);
+        }
+        ensure!(
+            max_error < 1e-6,
+            "inverse receiver correction failed validation: {max_error}"
+        );
+        let out = a.output.join("pooled");
+        std::fs::create_dir_all(&out)?;
+        let mut report = finish(a, 0, &a.output, &out, sample, frames)?;
+        report["years"] = json!(years);
+        report["inverse_transform_maximum_beta_error_deg"] = json!(max_error);
+        std::fs::write(
+            out.join("summary.json"),
+            serde_json::to_vec_pretty(&report)?,
+        )?;
+        println!("{report}");
+        Ok(())
     }
     pub fn run() -> Result<()> {
         let a = Args::parse();
@@ -255,6 +376,13 @@ mod app {
         let world = universe.world();
         std::fs::create_dir_all(&a.output)?;
         let frames = Frames::load(&a.eop)?;
+        if a.pool {
+            if world.rank() == 0 {
+                pooled(&a, &frames)?;
+            }
+            world.barrier();
+            return Ok(());
+        }
         let reference = MovingShower::load(&a.reference)?;
         for y in (a.first_year..=a.last_year)
             .skip(world.rank() as usize)
