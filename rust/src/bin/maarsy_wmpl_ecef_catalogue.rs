@@ -451,15 +451,13 @@ mod app {
         d.errors.push(error);
         Ok(())
     }
-    pub fn run() -> Result<()> {
+    pub fn run(world: &mpi::topology::SimpleCommunicator) -> Result<()> {
         let a = Args::parse();
         ensure!(
             a.draws >= 32 && a.chunk_size > 0,
             "draws >=32 and positive chunk size required"
         );
         let started = Instant::now();
-        let u = mpi::initialize().context("MPI initialization")?;
-        let world = u.world();
         std::fs::create_dir_all(&a.output)?;
         let h = hdf5::File::open(&a.input)?;
         let stamp = fingerprint(&a)?;
@@ -602,7 +600,14 @@ mod app {
 }
 #[cfg(feature = "pipeline")]
 fn main() -> anyhow::Result<()> {
-    app::run()
+    use mpi::traits::*;
+    let universe = mpi::initialize().ok_or_else(|| anyhow::anyhow!("MPI initialization"))?;
+    let world = universe.world();
+    if let Err(error) = app::run(&world) {
+        eprintln!("rank {} fatal error: {error:#}", world.rank());
+        world.abort(1);
+    }
+    Ok(())
 }
 #[cfg(not(feature = "pipeline"))]
 fn main() {
