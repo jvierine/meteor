@@ -15,8 +15,10 @@ Reviewed 19 November 2026 against the live Outlook correspondence:
    in m/s and have `_sigma` and `_quantiles_025_50_975` datasets. The source
    state is the archived near-detection fit-reference state, not an inferred
    above-atmosphere state. The user accepts subsecond reference offsets.
-   Do not assert that the old `vels` column has exactly this meaning without
-   independently checking its original exporter.
+   The tracked `collect_keps.py` and `collect_keps_all.py` exporters calculate
+   legacy `vels` as `norm(msis_xhat[3:6])/1e3`: fitted ground-relative reference
+   speed in km/s, despite the misleading local variable name `vg`. Do not use
+   a fixed 1.8 km/s subtraction to obtain geocentric speed.
 2. Remove the ambiguous solar reference. Store detection/fit-reference Unix
    UTC, actual first fitted-pulse receive UTC separately, WMPL orbit epoch,
    solar longitude, and radiant longitude minus solar longitude at that same
@@ -69,3 +71,15 @@ covariance agreement, and missing-value flags. Include a concise data dictionary
 and the limitations above. These products are new WMPL results, not silently
 relabelled legacy REBOUND elements. Publishing/sending to Peter still needs
 the user's explicit approval; no email has been sent by this audit.
+
+## Completed product checks
+
+The read-only Rust `maarsy_wmpl_ecef_audit` passed all 16 completed pilot
+catalogues (one sampled event per available November/December month). Checks
+covered the parameter-array dimensions, requested scalar fields and spelling
+aliases, state/orbit reference-epoch identity, unknown clock uncertainty as
+NaN, ground speed versus the archived ECEF velocity, and marginal standard
+deviations versus covariance diagonals. One pilot event retained a quality
+flag; passing the structural audit does not make a flagged orbit reliable.
+This is not an independent physical validation of WMPL or source covariance
+coverage, and the full catalogue still requires final row-conservation checks.
