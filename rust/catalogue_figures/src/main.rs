@@ -5,6 +5,7 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use rustplotlib::*;
 use serde_json::Value;
 use std::{collections::HashMap, path::Path};
+mod pointing;
 mod refraction;
 fn numbers(v: &Value) -> Vec<f64> {
     v.as_array()
@@ -668,6 +669,13 @@ fn main() -> Result<()> {
             &summary,
             &Path::new(&a[2]).with_file_name("refraction.h5"),
             Path::new(&a[4]),
+            output,
+        );
+    }
+    if a[1] == "--pointing" {
+        return pointing::render(
+            &summary,
+            &Path::new(&a[2]).with_file_name("verification.h5"),
             output,
         );
     }
