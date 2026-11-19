@@ -38,12 +38,32 @@ mod app {
                     .read_raw::<f64>()?;
                 let valid = h.dataset("wmpl_draws_valid")?.read_scalar::<u64>()?;
                 let requested = h.dataset("draws_requested")?.read_scalar::<u64>()?;
+                let effective = if h.link_exists("effective_time_blocks") {
+                    h.dataset("effective_time_blocks")?.read_scalar::<f64>()?
+                } else {
+                    let fit = hdf5::File::open(a.run.join("fits").join(name))?;
+                    let time = fit.dataset("pulse_time_s")?.read_raw::<f64>()?;
+                    let snr = fit.dataset("snr_linear")?.read_raw::<f64>()?;
+                    let keep = fit.dataset("pulse_fit_mask")?.read_raw::<bool>()?;
+                    let t0 = time.iter().zip(&keep).find(|(_, k)| **k).unwrap().0;
+                    let width = h.dataset("block_ms")?.read_scalar::<f64>()? / 1000.;
+                    let mut weights = std::collections::BTreeMap::<usize, f64>::new();
+                    for i in 0..time.len() {
+                        if keep[i] {
+                            *weights
+                                .entry(((time[i] - t0) / width).floor() as usize)
+                                .or_default() += snr[i].min(100.);
+                        }
+                    }
+                    weights.values().sum::<f64>().powi(2)
+                        / weights.values().map(|v| v * v).sum::<f64>()
+                };
                 values.extend([
                     sigma[7],
                     sigma[8],
                     sigma[6],
                     radius[0],
-                    h.dataset("effective_time_blocks")?.read_scalar::<f64>()?,
+                    effective,
                     valid as f64 / requested as f64,
                 ]);
             }
