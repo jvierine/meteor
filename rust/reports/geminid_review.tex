@@ -32,6 +32,8 @@ Fixing the fitted speed does not remove the diurnal radiant variation.
 The modeled IRI background ionosphere also has too small an effect to explain it.
 A subdegree beam-center offset reduces the latitude variation, but worsens
 the longitude variation.
+A short-baseline check identifies an inconsistent direction estimate for the
+largest latitude outlier; it should not be treated as a reliable Geminid radiant.
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -339,5 +341,64 @@ on the right axes (dashed grey). All paired events, including outliers, remain
 in this overview. One accepted source event
 has an Earth-bound fitted state and no usable geocentric radiant; that
 exclusion is recorded separately.}
+\end{figure}
+\clearpage
+\textbf{Short-baseline check of the high-latitude outliers}
+
+The re-imaging used in this comparison does use the three hexagon baselines
+(10.58 m) to choose among near-equal anemone peaks (28--56 m baselines).
+However, anemone compatibility is imposed first, and subsequent pulses follow
+the strongest-pulse branch. This is not an independent hexagon consistency test.
+We therefore estimated the hexagon directions separately, without an anemone
+guide, for every recorded pulse of all 1,263 paired events.
+
+Of the 47 recalibrated points with $\beta\geq16^\circ$, 46 fall outside a
+moving $5^\circ$ Geminid cone when membership is evaluated using the original
+catalogue state. The reference follows the GMN shower radiant as a function
+of solar longitude (\href{https://doi.org/10.1093/mnras/stab2557}{Moorhead et al., 2021}).
+With the same $30<V_g<40$ km\,s$^{-1}$ bounds, this selects 932 of the existing
+paired events, including 212 on December 12. It does not recover events absent
+from the original broad selection. Some drift in solar-centered longitude
+is intrinsic to the shower; a moving selection does not remove that drift.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/hex_figures/moving_radiant_selection.include.tex}
+\caption{Recalibrated radiants and the moving GMN reference (black).
+Blue: members selected using the original catalogue state; grey: other paired
+events; orange: all $\beta\geq16^\circ$ outliers, retained for inspection.}
+\end{figure}
+
+\clearpage
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/hex_figures/hex_positions_20221214_132215516_event.ud3.include.tex}
+\caption{The largest latitude outlier: independent hexagon and selected
+anemone positions, $E=R u_E$ and $N=R u_N$, using measured slant range.
+All pulses retained by the original trajectory mask are shown; dark points
+mark the strongest SNR quartile and black diamonds the strongest recorded pulse.
+The hexagon alias is chosen nearest zenith at that pulse, then nearest that
+fixed hexagon anchor, without an anemone guide.}
+\end{figure}
+
+\clearpage
+The remaining high-latitude member is December 14, 13:22:15 UTC,
+with $\beta=27.73^\circ$. Its strongest-quartile pulses have a median
+$13.32^\circ$ separation between the selected anemone direction and the
+nearest hexagon-compatible direction; the selected anemone track is about
+$12.42^\circ$ from zenith. The short-baseline phases do not support that
+selected direction. This flags an unreliable, far-off-axis solution; it does
+not establish which branch is the true meteor direction. Sidelobe contamination
+remains plausible. The median strong-pulse disagreement is $1.66^\circ$ across
+the high-latitude cohort, compared with $0.69^\circ$ for $10\leq\beta\leq12^\circ$.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/hex_figures/hex_aliases_20221214_132215516_event.ud3.include.tex}
+\caption{Phase-agreement surfaces at the strongest pulse of the same event.
+Black circle: independently selected hexagon direction; white triangle:
+selected anemone direction. The surfaces show the mean cosine of normalized
+cross-phase residuals, not a probability. Repeated maxima expose the spatial
+ambiguities.}
 \end{figure}
 \end{document}
