@@ -52,6 +52,11 @@ angular cone, and another 22 inside the cone fail the speed bounds. The former
 - `maarsy_wmpl_bundle --event-list .../core/radiant_history.h5` exports exactly
   the comparison sample. The 169 MiB native HDF5 bundle stays on Revontuli;
   only small summaries and plot/state inputs were copied locally.
+- The final `maarsy_geminid_summary --calibration .../phase_calibration.h5`
+  audit checked every produced fit's receiver-phase vector against the input
+  calibration before selecting members. It passed with the identical 980-event
+  core and zero excluded pairs. Reuse now also verifies phase vectors and
+  safely handles an already-present admission-provenance attribute.
 - `rust/catalogue_figures/src/selection.rs` produces the new selection audit,
   original/recalibrated scatter, and actual spherical-cone illustration.
 - Figures retain native 11 pt type at 179.324 mm memo linewidth. Scientific
