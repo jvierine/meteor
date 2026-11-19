@@ -44,6 +44,8 @@ mod app {
         #[arg(long, default_value_t = 0)]
         maximum: usize,
         #[arg(long)]
+        event_list: Option<PathBuf>,
+        #[arg(long)]
         save_draws: bool,
     }
     struct Worker {
@@ -411,6 +413,17 @@ mod app {
         let manifest = hdf5::File::open(a.input.join("manifest.h5"))?;
         let mut names = io::strings(&manifest.dataset("event_name")?)?;
         drop(manifest);
+        if let Some(path) = &a.event_list {
+            let h = hdf5::File::open(path)?;
+            let admitted: std::collections::HashSet<_> = io::strings(&h.dataset("event_name")?)?
+                .into_iter()
+                .collect();
+            names.retain(|n| admitted.contains(n));
+            ensure!(
+                names.len() == admitted.len(),
+                "requested validation event missing from month fits"
+            );
+        }
         if a.maximum > 0 {
             let step = (names.len() / a.maximum).max(1);
             names = names.into_iter().step_by(step).take(a.maximum).collect();
