@@ -705,7 +705,7 @@ fn main() -> Result<()> {
         );
     }
     if a[1] == "--pointing-elevation" {
-        return pointing_elevation::render(&summary, output);
+        return pointing_elevation::render(&summary, output, Path::new(a.get(4).ok_or_else(|| anyhow::anyhow!("provide GMN reference HDF5 as the fourth argument"))?));
     }
     if a[1] == "--pointing" {
         return pointing::render(

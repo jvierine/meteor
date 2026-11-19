@@ -4,7 +4,14 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use rustplotlib::*;
 use serde_json::Value;
 use std::path::Path;
-pub fn render(spec: &Value, dest: &Path) -> Result<()> {
+pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
+    let table = hdf5::File::open(reference)?
+        .dataset("solar_longitude_sce_longitude_beta_vg_dispersion")?
+        .read_raw::<f64>()?;
+    let beta_gmn = table
+        .chunks_exact(5)
+        .find(|r| (r[0] - 262.).abs() < 1e-6)
+        .ok_or_else(|| anyhow::anyhow!("GMN reference has no solar-longitude 262-degree row"))?[2];
     let cases: Vec<_> = ["zero", "beta_minimum"]
         .iter()
         .map(|name| {
@@ -42,7 +49,7 @@ pub fn render(spec: &Value, dest: &Path) -> Result<()> {
     for latitude_only in [false, true] {
         let mut rng = StdRng::seed_from_u64(20261119);
         let mut f = ArticleLayout::new(179.324, 11.)?
-            .figure(if latitude_only { 0.65 } else { 1. }, 100.)?;
+            .figure(if latitude_only { 0.65 } else { 1. }, 110.)?;
         if latitude_only {
             f.labels.push(Label::new(
                 format!(
@@ -82,12 +89,18 @@ pub fn render(spec: &Value, dest: &Path) -> Result<()> {
             a.xticks = vec![0., 20., 40., 60.];
             let mut p = Panel::new(
                 if latitude_only {
-                    Rect::new(20., 29., 86., 48.)
+                    Rect::new(20., 36., 86., 48.)
                 } else {
-                    Rect::new(21. + 86. * axis as f64, 29., 59., 48.)
+                    Rect::new(21. + 86. * axis as f64, 36., 59., 48.)
                 },
                 a,
             );
+            if axis == 1 {
+                let mut reference = Line::new(vec![[0., beta_gmn], [60., beta_gmn]], "#222222");
+                reference.dash = Some("4 3".into());
+                reference.width_pt = 1.;
+                p.push(Layer::Line(reference));
+            }
             for c in 0..2 {
                 let style = LineStyle::for_series(c);
                 let rgb = [1, 3, 5]
@@ -156,6 +169,10 @@ pub fn render(spec: &Value, dest: &Path) -> Result<()> {
                 let mut legend = Legend::new(vec![
                     LegendEntry::line("Monthly calibration", LineStyle::for_series(0).color),
                     LegendEntry::line("Steering adjusted", LineStyle::for_series(1).color),
+                    LegendEntry::line(
+                        format!(r"$\mathrm{{GMN}}:\ \beta={beta_gmn:.2}^\circ$"),
+                        "#222222",
+                    ),
                 ]);
                 legend.position = LegendPosition::OutsideAboveCenter;
                 p.legend = Some(legend);
