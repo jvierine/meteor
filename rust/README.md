@@ -44,6 +44,22 @@ remain read-only. Model choices and code revision are HDF5 metadata.
 
 ## Retained Observations
 
+### Geminid Radiant Elevation
+
+`maarsy_geminid_elevation` joins a paired radiant summary, apparent-radiant
+geometry, and a legacy `std_kep_collect.h5` by event filename. It plots absolute
+Sun-centered longitude and ecliptic latitude against radiant elevation, not
+mean-subtracted angles. Legacy angular standard deviations weight robust
+quadratic fits; paired event bootstrap intervals are conditional on the phase
+calibration and trajectory model. They are not new propagated fit errors.
+
+`rust/phase_figures/make_geminid_elevation_sweep.py` only orchestrates the native
+analyzer and Rustplotlib renderer. Its disjoint uncertainty ranges use
+`max(sigma_longitude, sigma_latitude)` in degrees: below 0.25, 0.25--0.5,
+0.5--1, 1--2, and at least 2. The same 20--50 degree elevation interval is
+used to compare fitted changes. Native HDF5 outputs retain membership masks,
+missing/invalid uncertainty flags, fit coefficients, and confidence intervals.
+
 ### Monthly-Calibrated Interferometry
 
 ```sh

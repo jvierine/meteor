@@ -9,6 +9,7 @@ mod pointing;
 mod refraction;
 mod hex;
 mod selection;
+mod elevation;
 fn numbers(v: &Value) -> Vec<f64> {
     v.as_array()
         .unwrap()
@@ -663,6 +664,9 @@ fn main() -> Result<()> {
     let output = Path::new(&a[3]);
     std::fs::create_dir_all(output)?;
     let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
+    if a[1] == "--elevation" {
+        return elevation::render(&summary, output);
+    }
     if a[1] == "--hex" {
         return hex::render(&summary, Path::new(&a[2]).parent().unwrap(), output);
     }
