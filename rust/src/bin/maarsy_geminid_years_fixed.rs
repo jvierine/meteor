@@ -41,6 +41,10 @@ mod app {
         /// Search existing states only; no measurement processing or trajectory fitting.
         #[arg(long)]
         optimize: bool,
+        #[arg(long, default_value_t = 1.)]
+        search_radius_deg: f64,
+        #[arg(long)]
+        only_year: Option<u32>,
     }
     fn objective(beta: &[f64], groups: &[Vec<usize>]) -> f64 {
         let medians: Vec<_> = groups
@@ -173,12 +177,13 @@ mod app {
                 );
             }
             let mut best = f64::INFINITY;
-            for iy in -20..=20 {
-                for ix in -20..=20 {
+            let steps = (a.search_radius_deg / 0.05).round() as i32;
+            for iy in -steps..=steps {
+                for ix in -steps..=steps {
                     let e = ix as f64 * 0.05;
                     let nn = iy as f64 * 0.05;
                     if e.to_radians().sin().hypot(nn.to_radians().sin())
-                        > 1_f64.to_radians().sin() + 1e-12
+                        > a.search_radius_deg.to_radians().sin() + 1e-12
                     {
                         continue;
                     }
@@ -221,6 +226,7 @@ mod app {
         io::data(&f, "reference_max_sigma_deg", &quality, &[n])?;
         io::data(&f, "used_to_estimate_offset", &used, &[n])?;
         if a.optimize {
+            io::scalar(&f, "search_radius_deg", &a.search_radius_deg)?;
             io::data(
                 &f,
                 "east_north_latitude_bin_rms_grid",
@@ -228,19 +234,23 @@ mod app {
                 &[grid.len() / 3, 3],
             )?;
         }
-        io::text_attr(&f,"method","Existing accepted archived trajectory states; no raw-data processing, re-imaging or trajectory refitting. GMN moving-radiant membership and 30..40 km/s selection fixed before correction. Optional yearly offset search uses only max(reference sigma_longitude,sigma_latitude)<0.5 degrees; equal-weight 10-degree elevation-bin latitude medians, >=5 meteors per bin. Exact corrected-state geocentric radiants at every trial, 0.05-degree grid within 1 degree. Adopted correction and its exact derivative applied to ALL selected Geminids regardless of uncertainty. Transmit beam unchanged.")?;
+        io::text_attr(&f,"method","Existing accepted archived trajectory states; no raw-data processing, re-imaging or trajectory refitting. GMN moving-radiant membership and 30..40 km/s selection fixed before correction. Optional yearly offset search uses only max(reference sigma_longitude,sigma_latitude)<0.5 degrees; equal-weight 10-degree elevation-bin latitude medians, >=5 meteors per bin. Exact corrected-state geocentric radiants at every trial, 0.05-degree grid within the specified cone. Adopted correction and its exact derivative applied to ALL selected Geminids regardless of uncertainty. Transmit beam unchanged.")?;
         let spec = json!({"kind":"fixed_receiver_correction","year":year,"events":n,"baseline_label":"Archived calibration","sample_definition":"All archived Geminid members; no uncertainty cut in displayed sample","calibration_events":used.iter().filter(|v|**v).count(),"offset_optimized":a.optimize,"predictor":elevation,"cases":[{"case":"zero","offset_deg":[0.,0.],"axes":axes(&elevation,&before)},{"case":"beta_minimum","offset_deg":[east,north],"axes":axes(&elevation,&after)}]});
         std::fs::write(
             out.join("plot_spec.json"),
             serde_json::to_vec_pretty(&spec)?,
         )?;
         Ok(
-            json!({"year":year,"events":n,"status":"ready","invalid_states":invalid,"offset_deg":[east,north],"calibration_events":used.iter().filter(|v|**v).count(),"calibration_latitude_rms_before_after_deg":[zero_rms,best_rms],"search_boundary":east.hypot(north)>0.975}),
+            json!({"year":year,"events":n,"status":"ready","invalid_states":invalid,"offset_deg":[east,north],"calibration_events":used.iter().filter(|v|**v).count(),"calibration_latitude_rms_before_after_deg":[zero_rms,best_rms],"search_radius_deg":a.search_radius_deg,"search_boundary":east.hypot(north)>a.search_radius_deg-0.025}),
         )
     }
     pub fn run() -> Result<()> {
         let a = Args::parse();
         ensure!(a.first_year <= a.last_year, "invalid year range");
+        ensure!(
+            a.search_radius_deg >= 0.05 && a.search_radius_deg <= 5.,
+            "invalid search radius"
+        );
         let universe = mpi::initialize().context("MPI init")?;
         let world = universe.world();
         std::fs::create_dir_all(&a.output)?;
@@ -250,6 +260,9 @@ mod app {
             .skip(world.rank() as usize)
             .step_by(world.size() as usize)
         {
+            if a.only_year.is_some_and(|year| year != y) {
+                continue;
+            }
             let report = match year(&a, y, &frames, &reference) {
                 Ok(r) => r,
                 Err(e) => json!({"year":y,"status":"error","error":format!("{e:#}")}),
