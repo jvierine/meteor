@@ -9,7 +9,7 @@ mod app {
     };
     use maarsy_native::study::io;
     use serde::Deserialize;
-    use std::{collections::BTreeSet, path::PathBuf};
+    use std::{collections::BTreeSet, path::PathBuf, str::FromStr};
 
     #[derive(Parser)]
     struct Args {
@@ -67,13 +67,14 @@ mod app {
         shape[0] = n;
         io::data(out, key, &values, &shape)?;
         if first.attr_names()?.iter().any(|s| s == "units_definition") {
-            let unit = first
-                .attr("units_definition")?
-                .read_scalar::<hdf5::types::VarLenUnicode>()?;
-            out.dataset(key)?
-                .new_attr_builder()
-                .with_data(unit.as_str())
-                .create("units_definition")?;
+            let attr = first.attr("units_definition")?;
+            let unit = match attr.dtype()?.to_descriptor()? {
+                TypeDescriptor::Unsigned(IntSize::U1) => String::from_utf8(attr.read_raw::<u8>()?)?,
+                _ => attr
+                    .read_scalar::<hdf5::types::VarLenUnicode>()?
+                    .to_string(),
+            };
+            text_dataset_attr(&out.dataset(key)?, "units_definition", &unit)?;
         }
         Ok(())
     }
@@ -114,10 +115,14 @@ mod app {
         Ok(())
     }
     fn annotate(out: &File, key: &str, value: &str) -> Result<()> {
-        out.dataset(key)?
-            .new_attr_builder()
-            .with_data(value)
-            .create("definition")?;
+        text_dataset_attr(&out.dataset(key)?, "definition", value)?;
+        Ok(())
+    }
+    fn text_dataset_attr(ds: &hdf5::Dataset, key: &str, value: &str) -> Result<()> {
+        ds.new_attr::<hdf5::types::VarLenUnicode>()
+            .shape(())
+            .create(key)?
+            .write_scalar(&hdf5::types::VarLenUnicode::from_str(value)?)?;
         Ok(())
     }
     #[cfg(test)]
@@ -135,12 +140,23 @@ mod app {
             let a = File::create(p.join("a.h5"))?;
             let b = File::create(p.join("b.h5"))?;
             io::data(&a, "x", &[1., f64::NAN], &[1, 2])?;
+            a.dataset("x")?
+                .new_attr_builder()
+                .with_data("m/s")
+                .create("units_definition")?;
             io::data(&b, "x", &[3., 4., 5., 6.], &[2, 2])?;
             let out = File::create(p.join("out.h5"))?;
             concat::<f64>(&[a, b], &out, "x", 3)?;
             ensure!(out.dataset("x")?.shape() == vec![3, 2]);
             let x = out.dataset("x")?.read_raw::<f64>()?;
             ensure!(x[0] == 1. && x[1].is_nan() && x[2..] == [3., 4., 5., 6.]);
+            ensure!(
+                out.dataset("x")?
+                    .attr("units_definition")?
+                    .read_scalar::<hdf5::types::VarLenUnicode>()?
+                    .as_str()
+                    == "m/s"
+            );
             drop(out);
             std::fs::remove_dir_all(p)?;
             Ok(())
