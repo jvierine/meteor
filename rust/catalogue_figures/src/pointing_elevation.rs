@@ -25,28 +25,31 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
         .collect();
     let x = super::numbers(&spec["predictor"]);
     let offset = super::numbers(&cases[1]["offset_deg"]);
-    let scan = hdf5::File::open(dest.parent().unwrap().join("scan.h5"))?;
-    let draws = scan
-        .dataset("bootstrap_best_offset_east_north_deg")?
-        .read_raw::<f64>()?;
-    for axis in 0..2 {
-        let v: Vec<_> = draws.chunks_exact(2).map(|p| p[axis]).collect();
+    let fixed = spec["kind"] == "fixed_receiver_correction";
+    if !fixed {
+        let scan = hdf5::File::open(dest.parent().unwrap().join("scan.h5"))?;
+        let draws = scan
+            .dataset("bootstrap_best_offset_east_north_deg")?
+            .read_raw::<f64>()?;
+        for axis in 0..2 {
+            let v: Vec<_> = draws.chunks_exact(2).map(|p| p[axis]).collect();
+            println!(
+                "Conditional grid-bootstrap axis {axis}: median {}, 95% [{}, {}] deg",
+                super::quantile(&v, 0.5),
+                super::quantile(&v, 0.025),
+                super::quantile(&v, 0.975)
+            );
+        }
         println!(
-            "Conditional grid-bootstrap axis {axis}: median {}, 95% [{}, {}] deg",
-            super::quantile(&v, 0.5),
-            super::quantile(&v, 0.025),
-            super::quantile(&v, 0.975)
+            "Bootstrap boundary draws: {}/{}",
+            draws
+                .chunks_exact(2)
+                .filter(|p| p[0].hypot(p[1]) >= 0.975)
+                .count(),
+            draws.len() / 2
         );
     }
-    println!(
-        "Bootstrap boundary draws: {}/{}",
-        draws
-            .chunks_exact(2)
-            .filter(|p| p[0].hypot(p[1]) >= 0.975)
-            .count(),
-        draws.len() / 2
-    );
-    for latitude_only in [false, true] {
+    for latitude_only in if fixed { vec![true] } else { vec![false, true] } {
         let mut rng = StdRng::seed_from_u64(20261119);
         let mut f = ArticleLayout::new(179.324, 11.)?
             .figure(if latitude_only { 0.65 } else { 1. }, 110.)?;
@@ -168,7 +171,7 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
             if axis == 0 || latitude_only {
                 let mut legend = Legend::new(vec![
                     LegendEntry::line("Monthly calibration", LineStyle::for_series(0).color),
-                    LegendEntry::line("Steering adjusted", LineStyle::for_series(1).color),
+                    LegendEntry::line("Adopted calibration", LineStyle::for_series(1).color),
                     LegendEntry::line(
                         format!(r"$\mathrm{{GMN}}:\ \beta={beta_gmn:.2}^\circ$"),
                         "#222222",
@@ -185,6 +188,9 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
             "pointing_elevation_radiants.pdf"
         };
         f.save_for_article(dest.join(name), &format!("figures/{name}"))?;
+    }
+    if fixed {
+        return Ok(());
     }
     let step = spec["step_deg"].as_f64().unwrap();
     let n = (2. / step).round() as usize + 1;
