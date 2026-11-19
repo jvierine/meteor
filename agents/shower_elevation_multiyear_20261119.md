@@ -30,8 +30,11 @@ membership or contamination-corrected counts.
 
 `maarsy_shower_refit` takes the broad-screen candidates with positive finite
 legacy max(sigma_longitude,sigma_latitude)<0.5 degree: 6649 source events.
-Files were copied read-only with their 35 monthly calibrations, never the
-entire archive. Rust performs HDF5 I/O, peak-anchored hex/anemone alias imaging,
+Source events and their 35 monthly calibrations were initially staged in error;
+the user clarified that Avaruus already sees the shared archive. All subsequent
+reads must use `/nfs/revontuli/data/juha/maarsy` directly, and the staged source
+directories on this Mac and Avaruus are removed. Retain derived products only.
+Rust performs HDF5 I/O, peak-anchored hex/anemone alias imaging,
 paired original/monthly-calibrated GCRS fits, MSIS 2.1, and celestial transforms.
 The original pulse mask is fixed between phase comparisons. Native local
 covariance is stored but must not be advertised as total systematic uncertainty.
@@ -47,7 +50,13 @@ and running; log is `paired_fits.log`. Source transfer was verified with a
 second explicit no-multiplexing rsync dry run: all 6684 files matched, 0 files
 needed transfer, 2156961153 total source bytes. An earlier rsync SSH connection
 lingered after its transfer processes exited; it was closed only after verifying
-the complete manifest independently. Revontuli is busy with a separate 88-rank WMPL run;
+the complete manifest independently. The source archive is NFS-mounted on
+Avaruus at `/nfs/revontuli/data` from `10.228.2.30:/mnt/data`.
+The initial paired run finished with 6647 events completed, 2 missing/failed,
+0 nonconverged saved fits, and 0 nonfinite saved radiants. Existing completed
+fits are preserved. Their `source_event` metadata retains the historical staging
+path; resolve that prefix to the shared archive, not to a new source copy.
+Revontuli is busy with a separate 88-rank WMPL run;
 do not stop it or oversubscribe it with another large fitting campaign.
 
 Run directories:

@@ -10,3 +10,7 @@
   raw cross-phase/SNR sidecars. Never replace these with event-peak sampling.
 - Keep source events read-only; write atomic HDF5 products into a new run folder.
 - Publish code through Git push/pull; rsync is only for data products.
+- On Avaruus, read MAARSY source events and monthly calibrations directly from
+  `/nfs/revontuli/data/juha/maarsy` (NFS export of Revontuli `/mnt/data`).
+  Do not copy or stage raw/source events on this Mac or on Avaruus. Keep only
+  derived analysis products in study result directories.
