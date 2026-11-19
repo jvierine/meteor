@@ -309,6 +309,9 @@ mod app {
                 continue;
             }
             let year = report["year"].as_u64().context("year missing")?;
+            if a.only_year.is_some_and(|y| year != y as u64) {
+                continue;
+            }
             years.push(year);
             let f = hdf5::File::open(
                 a.output
@@ -353,9 +356,13 @@ mod app {
             max_error < 1e-6,
             "inverse receiver correction failed validation: {max_error}"
         );
-        let out = a.output.join("pooled");
+        let out = a.output.join(
+            a.only_year
+                .map(|y| format!("year_{y}_common_offset"))
+                .unwrap_or_else(|| "pooled".into()),
+        );
         std::fs::create_dir_all(&out)?;
-        let mut report = finish(a, 0, &a.output, &out, sample, frames)?;
+        let mut report = finish(a, a.only_year.unwrap_or(0), &a.output, &out, sample, frames)?;
         report["years"] = json!(years);
         report["inverse_transform_maximum_beta_error_deg"] = json!(max_error);
         std::fs::write(
