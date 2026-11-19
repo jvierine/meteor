@@ -51,6 +51,14 @@ mod diagnostic {
             .acos()
             .to_degrees()
     }
+    fn direction_sep(a: [f64; 2], b: [f64; 2]) -> f64 {
+        let za = (1. - a[0] * a[0] - a[1] * a[1]).max(0.).sqrt();
+        let zb = (1. - b[0] * b[0] - b[1] * b[1]).max(0.).sqrt();
+        (a[0] * b[0] + a[1] * b[1] + za * zb)
+            .clamp(-1., 1.)
+            .acos()
+            .to_degrees()
+    }
     fn prepare(input: &Path, output: &Path) -> Result<()> {
         let raw = std::fs::read(input)?;
         let rows: Vec<Vec<f64>> = String::from_utf8_lossy(&raw)
@@ -312,10 +320,10 @@ mod diagnostic {
                 ensure!(!family.is_empty(), "no visible hex branch");
                 let parent = if i == anchor {
                     [0., 0.]
-                } else if i > anchor {
-                    hex[i - 1]
                 } else {
-                    hex[i + 1]
+                    // A fixed independent anchor avoids following a noisy
+                    // pulse into the next hexagon grating lobe.
+                    hex[anchor]
                 };
                 hex[i] = *family
                     .iter()
@@ -338,7 +346,7 @@ mod diagnostic {
                     })
                     .unwrap();
                 near.extend(best);
-                residual.push((best[0] - u[0]).hypot(best[1] - u[1]).asin().to_degrees());
+                residual.push(direction_sep(best, u));
                 coh.extend([
                     coherence(&z[i * nb..(i + 1) * nb], &b, u, 0..3),
                     coherence(&z[i * nb..(i + 1) * nb], &b, hex[i], 0..3),
@@ -372,6 +380,15 @@ mod diagnostic {
             io::data(&out, "snr_linear", &snr, &[n])?;
             io::data(&out, "original_fit_mask", &mask, &[n])?;
             io::data(&out, "range_m", &range, &[n])?;
+            let fitted = ref_file
+                .dataset("calibrated_gcrs/predicted")?
+                .read_raw::<f64>()?;
+            io::data(
+                &out,
+                "trajectory_predicted",
+                &fitted,
+                &[fitted.len() / 4, 4],
+            )?;
             io::data(
                 &out,
                 "hex_only_unit_east_north",
@@ -428,7 +445,7 @@ mod diagnostic {
                 io::data(&out, "map_anemone_coherence", &maps[1], &[side, side])?;
                 io::scalar(&out, "map_direction_cosine_extent", &extent)?;
             }
-            io::text_attr(&out,"hex_convention","Hex only: independent 3-baseline phase-coherence fit; closest-to-zenith alias at strongest pulse, then nearest-previous hex alias in time. No anemone guide. The separate nearest_hex_alias diagnostic picks only the alias family closest to the already published anemone branch and must not be described as independent.")?;
+            io::text_attr(&out,"hex_convention","Hex only: independent 3-baseline phase fit; closest-to-zenith alias at strongest pulse, then closest alias to that fixed hex-only anchor. No anemone guide. Positions outside the central hex cell remain ambiguous. The separate nearest_hex_alias diagnostic picks only the alias family closest to the already published anemone branch and must not be described as independent. All phase agreement values are mean real normalized cross-phase residuals, not probabilities.")?;
             drop(out);
             std::fs::rename(tmp, dest)?;
             if index % 100 == 0 {
@@ -462,6 +479,30 @@ mod diagnostic {
                 .zip(&mask)
                 .filter_map(|(c, m)| m.then_some(c[1] - c[0]))
                 .collect();
+            let los = h
+                .dataset("anemone_selected_unit_east_north")?
+                .read_raw::<f64>()?;
+            let zenith: Vec<_> = los
+                .chunks_exact(2)
+                .zip(&mask)
+                .filter_map(|(u, m)| {
+                    m.then_some(u[0].hypot(u[1]).clamp(0., 1.).asin().to_degrees())
+                })
+                .collect();
+            let snr = h.dataset("snr_linear")?.read_raw::<f64>()?;
+            let snr_cut = quantile(
+                &snr.iter()
+                    .zip(&mask)
+                    .filter_map(|(s, m)| m.then_some(*s))
+                    .collect::<Vec<_>>(),
+                0.75,
+            );
+            let strong: Vec<_> = sep
+                .iter()
+                .zip(&mask)
+                .zip(&snr)
+                .filter_map(|((v, m), s)| (*m && *s >= snr_cut).then_some(*v))
+                .collect();
             let row = [
                 h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?,
                 beta[index],
@@ -477,13 +518,16 @@ mod diagnostic {
                 } else {
                     0.
                 },
+                quantile(&zenith, 0.5),
+                quantile(&strong, 0.5),
+                10. * snr.iter().copied().fold(0., f64::max).log10(),
             ];
             rows.extend(row);
             if examples.contains(&index) {
                 cases.push(json!({"event":name,"high_beta":beta[index]>=high_beta,"beta_deg":beta[index],"median_hex_anemone_separation_deg":row[2],"q95_hex_anemone_separation_deg":row[3],"hex_coherence_deficit":row[4],"time_dependent_separation_deg":row[5],"moving_member":row[6]>0.}));
             }
         }
-        io::data(&out,"epoch_beta_median_hex_sep_p95_hex_sep_coherence_deficit_moving_separation_moving_member",&rows,&[names.len(),7])?;
+        io::data(&out,"epoch_beta_median_hex_sep_p95_hex_sep_phase_deficit_moving_separation_moving_member_zenith_strong_sep_peak_snr",&rows,&[names.len(),10])?;
         io::data(&out, "receiver_xy_m", &xy, &[xy.len() / 2, 2])?;
         io::data(&out, "receiver_pairs", &pairs, &[nb, 2])?;
         io::data(
@@ -493,7 +537,7 @@ mod diagnostic {
             &[2, 2],
         )?;
         io::text_attr(&out,"selection","The broad existing paired sample is retained for diagnosis. High beta means recalibrated beta>=16 deg. Moving membership uses the ORIGINAL catalogue-reference state, a 5-degree cone about interpolated GMN SCE radiant at detection solar longitude, and unchanged 30-40 km/s speed limits. This does not recover events absent from the original broad fit sample.")?;
-        let spec = json!({"kind":"hex_diagnostics","events":names.len(),"high_beta_events":high.len(),"cases":cases,"rows":rows.chunks_exact(7).collect::<Vec<_>>()});
+        let spec = json!({"kind":"hex_diagnostics","events":names.len(),"high_beta_events":high.len(),"cases":cases,"rows":rows.chunks_exact(10).collect::<Vec<_>>()});
         io::text_attr(&out, "summary_json", &serde_json::to_string(&spec)?)?;
         drop(out);
         std::fs::write(
@@ -503,7 +547,7 @@ mod diagnostic {
         println!(
             "{} high-beta events; {} moving-reference members of {} existing paired events",
             high.len(),
-            rows.chunks_exact(7).filter(|r| r[6] > 0.).count(),
+            rows.chunks_exact(10).filter(|r| r[6] > 0.).count(),
             names.len()
         );
         Ok(())
