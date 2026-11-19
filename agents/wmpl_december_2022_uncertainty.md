@@ -95,6 +95,29 @@ the ensemble standard deviation, never divided by sqrt(number of draws).
 The final file is a monthly working catalogue, not a Zenodo publication.
 The eventual Zenodo release remains one updated catalogue file as requested.
 
+## First completed 980-event check (full-month job still running)
+
+The selected sample completed 128 draws per event. Its exact 980-row small
+preview sidecar was extracted and both Rustplotlib figures rendered
+successfully on Revontuli. The diurnal PNG was copied locally and visually
+inspected: solid continuous green elevation lines, readable type, separate
+bands/right scales, retained-count and elevation-coverage panels. The 11 kB
+GMN reference HDF5, previously only local at the expected path, was copied
+to the corresponding remote run path before the successful render.
+
+Counts [all, flags=0, flags=0 and r68<0.5 deg, flags=0 and r68<0.25 deg]:
+980, 685, 196, 74. Median conditional sigma_beta = 0.517312 deg;
+sigma_Vg = 0.405386 km/s. Only **seven** hourly bins have at least five events
+under every cut. On these common bins, longitude/beta spans are
+[1.814458,0.679290], [1.576226,0.463450], [0.974854,0.283951],
+[0.979288,0.302400] degrees. Do not describe the strict-cut seven-hour result
+as removal of a full 24-hour diurnal variation; most events are removed.
+
+Both block-length validation stages completed 8,192 refits and WMPL
+conversions each without failures. Across the 64 validation Geminids,
+median sigma_beta ratios relative to 10 ms are 0.91535 at 5 ms and 0.94678
+at 20 ms. This is a sensitivity result, not demonstrated absolute coverage.
+
 Reproduction stages are in `rust/ops/maarsy_wmpl_dec2022.sh`. Source was committed
 and pushed to GitHub main before deployment; the clean remote checkout is
 `/home/j/src/meteor_geminid_review`. Independent figure build checkout:
