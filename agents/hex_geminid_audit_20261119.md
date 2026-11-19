@@ -68,3 +68,15 @@ with their original 867-event sample and have not been silently replaced.
 Tests: independent synthetic hex direction and exact aliases; moving cone epoch
 dependence and longitude wrap. Both passed. The main memo adds the checks on
 pages 12–14; a separate 15-event PDF contains all selected position comparisons.
+
+User review subsequently rejected Figures 13–14 as uninformative. They are now
+removed from the main memo, including the abstract's claim that a particular
+outlier is identified as unreliable. The measurements remain archived, but are
+not a validated sidelobe/alias classification. The replacement is a proposed
+event-level quality method using SNR, joint short/long-baseline branch support,
+phase consistency and the transmit pattern, with distinct suspected-alias,
+suspected-sidelobe and inconclusive flags. Threshold validation and the new
+classifier are NOT implemented by this prose update. December 12 is present:
+212/867 fixed-cone events, 212/932 moving-cone events, and 285/1263 broad events.
+Timestamp counts and the exact memo assets were checked; daily, speed,
+refraction and pointing plots match their all-date sources.

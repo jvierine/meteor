@@ -32,8 +32,6 @@ Fixing the fitted speed does not remove the diurnal radiant variation.
 The modeled IRI background ionosphere also has too small an effect to explain it.
 A subdegree beam-center offset reduces the latitude variation, but worsens
 the longitude variation.
-A short-baseline check identifies an inconsistent direction estimate for the
-largest latitude outlier; it should not be treated as a reliable Geminid radiant.
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -370,35 +368,35 @@ events; orange: all $\beta\geq16^\circ$ outliers, retained for inspection.}
 \end{figure}
 
 \clearpage
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/hex_figures/hex_positions_20221214_132215516_event.ud3.include.tex}
-\caption{The largest latitude outlier: independent hexagon and selected
-anemone positions, $E=R u_E$ and $N=R u_N$, using measured slant range.
-All pulses retained by the original trajectory mask are shown; dark points
-mark the strongest SNR quartile and black diamonds the strongest recorded pulse.
-The hexagon alias is chosen nearest zenith at that pulse, then nearest that
-fixed hexagon anchor, without an anemone guide.}
-\end{figure}
+\textbf{Flagging suspected sidelobe and interferometer-alias detections}
 
-\clearpage
-The remaining high-latitude member is December 14, 13:22:15 UTC,
-with $\beta=27.73^\circ$. Its strongest-quartile pulses have a median
-$13.32^\circ$ separation between the selected anemone direction and the
-nearest hexagon-compatible direction; the selected anemone track is about
-$12.42^\circ$ from zenith. The short-baseline phases do not support that
-selected direction. This flags an unreliable, far-off-axis solution; it does
-not establish which branch is the true meteor direction. Sidelobe contamination
-remains plausible. The median strong-pulse disagreement is $1.66^\circ$ across
-the high-latitude cohort, compared with $0.69^\circ$ for $10\leq\beta\leq12^\circ$.
+The useful test is whether the recorded cross-phases support a common meteor
+track, with enough signal to distinguish competing interferometer branches.
+A separation between two point estimates alone cannot distinguish an alias
+from a noisy hexagon measurement. High anemone coherence alone also cannot
+resolve a spatial alias.
 
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/hex_figures/hex_aliases_20221214_132215516_event.ud3.include.tex}
-\caption{Phase-agreement surfaces at the strongest pulse of the same event.
-Black circle: independently selected hexagon direction; white triangle:
-selected anemone direction. The surfaces show the mean cosine of normalized
-cross-phase residuals, not a probability. Repeated maxima expose the spatial
-ambiguities.}
-\end{figure}
+The proposed check fits the hexagon and anemone measurements independently
+and retains competing branches across a wider angular field. Per-baseline
+signal strength, background and scatter determine how informative each phase
+measurement is; the same original trajectory pulse mask is retained. A common
+track is then tested against both arrays over the event, rather than deciding
+from one strongest pulse.
+
+\begin{itemize}
+\item \textbf{Suspected alias:} a different anemone branch gives consistently
+better agreement with the hexagon phases over several informative pulses.
+Several comparably supported branches are retained as an ambiguity.
+\item \textbf{Suspected sidelobe:} a direction supported by both arrays lies
+outside the modeled transmit main lobe. Beam gain and phase consistency are
+reported with the flag.
+\item \textbf{Inconclusive:} insufficient SNR, poor phase consistency or
+unstable branch preference prevents a useful direction check.
+\end{itemize}
+
+Thresholds will be calibrated with noise resampling and injected tracks at
+the observed SNRs. Baselines sharing receivers are correlated and must not be
+counted as independent observations. The quality flags will not use distance
+from the expected Geminid radiant, so that the test does not reject the radiant
+variation it is intended to investigate. December 12 remains included.
 \end{document}
