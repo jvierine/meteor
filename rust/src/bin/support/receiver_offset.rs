@@ -16,7 +16,7 @@ pub fn corrected(x: &[f64], east: f64, north: f64) -> Result<[f64; 7]> {
     let vu = (r * rate - e * ve - n * vn) / u;
     Ok([e, n, u, ve, vn, vu, x[6]])
 }
-fn median(v: &[f64]) -> f64 {
+pub fn median(v: &[f64]) -> f64 {
     let mut v = v.to_vec();
     v.sort_by(f64::total_cmp);
     let n = v.len();

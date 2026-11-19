@@ -9,12 +9,15 @@ mod receiver_offset;
 mod app {
     use super::{
         geminid_window::MovingShower,
-        receiver_offset::{axes, corrected},
+        receiver_offset::{axes, corrected, median},
     };
     use anyhow::{ensure, Context, Result};
     use clap::Parser;
-    use maarsy_native::study::{io, radiant::Frames};
+    use maarsy_native::study::{
+        gcrs::Geometry, io, radiant::Frames, sensitivity::radiant_from_gcrs,
+    };
     use mpi::traits::*;
+    use nalgebra::Matrix3;
     use serde_json::json;
     use std::{collections::HashSet, path::PathBuf};
     #[derive(Parser)]
@@ -35,6 +38,17 @@ mod app {
         east_deg: f64,
         #[arg(long,default_value_t=-0.3,allow_hyphen_values=true)]
         north_deg: f64,
+        /// Search existing states only; no measurement processing or trajectory fitting.
+        #[arg(long)]
+        optimize: bool,
+    }
+    fn objective(beta: &[f64], groups: &[Vec<usize>]) -> f64 {
+        let medians: Vec<_> = groups
+            .iter()
+            .map(|g| median(&g.iter().map(|i| beta[*i]).collect::<Vec<_>>()))
+            .collect();
+        let mean = medians.iter().sum::<f64>() / medians.len() as f64;
+        (medians.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / medians.len() as f64).sqrt()
     }
     fn year(
         a: &Args,
@@ -52,8 +66,13 @@ mod app {
         let fnames = io::strings(&h.dataset("fn")?)?;
         let epochs = h.dataset("t0")?.read_raw::<f64>()?;
         let x = h.dataset("msis_xhat")?.read_raw::<f64>()?;
+        let slon = h.dataset("slon_std")?.read_raw::<f64>()?;
+        let slat = h.dataset("slat_std")?.read_raw::<f64>()?;
         ensure!(
-            x.len() == 7 * fnames.len() && epochs.len() == fnames.len(),
+            x.len() == 7 * fnames.len()
+                && epochs.len() == fnames.len()
+                && slon.len() == fnames.len()
+                && slat.len() == fnames.len(),
             "catalogue shape mismatch"
         );
         let mut names = Vec::new();
@@ -62,6 +81,8 @@ mod app {
         let mut before = Vec::new();
         let mut after = Vec::new();
         let mut states = Vec::new();
+        let mut original_states = Vec::new();
+        let mut quality = Vec::new();
         let mut invalid = 0;
         let mut seen = HashSet::new();
         let first = reference.table[0];
@@ -86,21 +107,107 @@ mod app {
             if r[5] < first || r[5] > last || !reference.member(&r, 5., 30000., 40000.)? {
                 continue;
             }
-            let adjusted = corrected(state, a.east_deg, a.north_deg)?;
-            let new = frames.radiant(&adjusted, epochs[i])?;
             let speed = state[3..6].iter().map(|v| v * v).sum::<f64>().sqrt();
             names.push(name);
             times.push(epochs[i]);
             elevation.push((-state[5] / speed).clamp(-1., 1.).asin().to_degrees());
             before.extend(r);
-            after.extend(new);
-            states.extend(adjusted);
+            original_states.extend_from_slice(state);
+            quality.push(
+                if slon[i].is_finite() && slat[i].is_finite() && slon[i] > 0. && slat[i] > 0. {
+                    slon[i].max(slat[i])
+                } else {
+                    f64::NAN
+                },
+            );
         }
         let n = names.len();
         if n == 0 {
             return Ok(
                 json!({"year":year,"events":0,"status":"no_selected_geminids","invalid_states":invalid}),
             );
+        }
+        let mut east = a.east_deg;
+        let mut north = a.north_deg;
+        let mut grid = Vec::new();
+        let mut used = vec![false; n];
+        let mut zero_rms = f64::NAN;
+        let mut best_rms = f64::NAN;
+        if a.optimize {
+            let ids: Vec<_> = (0..n).filter(|i| quality[*i] < 0.5).collect();
+            let groups: Vec<Vec<usize>> = (0..9)
+                .map(|b| {
+                    (0..ids.len())
+                        .filter(|j| {
+                            elevation[ids[*j]] >= b as f64 * 10.
+                                && elevation[ids[*j]] < (b + 1) as f64 * 10.
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .filter(|g| g.len() >= 5)
+                .collect();
+            ensure!(
+                ids.len() >= 20 && groups.len() >= 3,
+                "too few well-constrained Geminids/elevation bins to determine yearly offset"
+            );
+            for g in &groups {
+                for j in g {
+                    used[ids[*j]] = true;
+                }
+            }
+            let geometries: Vec<_> = ids
+                .iter()
+                .map(|i| Geometry::new(frames, times[*i], 0.1))
+                .collect::<Result<_>>()?;
+            let ecl = sofars::coords::ecm06(2451545., 0.);
+            let ecl = Matrix3::from_fn(|i, j| ecl[i][j]);
+            for (i, g) in ids.iter().zip(&geometries) {
+                let r = radiant_from_gcrs(
+                    &g.state(&original_states[7 * i..7 * i + 7]),
+                    &ecl,
+                    before[6 * i + 5],
+                )?;
+                ensure!(
+                    (r[4] - before[6 * i + 4]).abs() < 1e-6,
+                    "independent radiant-conversion check failed"
+                );
+            }
+            let mut best = f64::INFINITY;
+            for iy in -20..=20 {
+                for ix in -20..=20 {
+                    let e = ix as f64 * 0.05;
+                    let nn = iy as f64 * 0.05;
+                    if e.to_radians().sin().hypot(nn.to_radians().sin())
+                        > 1_f64.to_radians().sin() + 1e-12
+                    {
+                        continue;
+                    }
+                    let beta: Vec<_> = ids
+                        .iter()
+                        .zip(&geometries)
+                        .map(|(i, g)| {
+                            let state = corrected(&original_states[7 * i..7 * i + 7], e, nn)?;
+                            Ok(radiant_from_gcrs(&g.state(&state), &ecl, before[6 * i + 5])?[4])
+                        })
+                        .collect::<Result<_>>()?;
+                    let score = objective(&beta, &groups);
+                    grid.extend([e, nn, score]);
+                    if ix == 0 && iy == 0 {
+                        zero_rms = score;
+                    }
+                    if score < best {
+                        best = score;
+                        east = e;
+                        north = nn;
+                    }
+                }
+            }
+            best_rms = best;
+        }
+        for i in 0..n {
+            let adjusted = corrected(&original_states[7 * i..7 * i + 7], east, north)?;
+            after.extend(frames.radiant(&adjusted, times[i])?);
+            states.extend(adjusted);
         }
         let f = hdf5::File::create(out.join("receiver_corrected_radiants.h5"))?;
         io::text_data(&f, "event_name", &names)?;
@@ -109,21 +216,26 @@ mod app {
         io::data(&f, "baseline_radiant", &before, &[n, 6])?;
         io::data(&f, "corrected_radiant", &after, &[n, 6])?;
         io::data(&f, "corrected_enu_state", &states, &[n, 7])?;
-        io::data(
-            &f,
-            "fixed_east_north_offset_deg",
-            &[a.east_deg, a.north_deg],
-            &[2],
-        )?;
+        io::data(&f, "fixed_east_north_offset_deg", &[east, north], &[2])?;
         io::text_attr(&f, "source_catalogue", &path.to_string_lossy())?;
-        io::text_attr(&f,"method","Archived accepted trajectory states, not newly recalibrated/re-imaged GCRS entry fits. Recompute celestial radiants with IERS orientation and Earth incoming asymptote. Fixed pre-correction GMN moving-radiant selection: 5-degree cone and 30..40 km/s. All matching events retained regardless of uncertainty. Apply fixed receiver direction-cosine correction and its exact derivative to each saved ENU state, then recompute radiant. No optimization, re-imaging or trajectory refitting. Transmit beam unchanged.")?;
-        let spec = json!({"kind":"fixed_receiver_correction","year":year,"events":n,"baseline_label":"Archived calibration","sample_definition":"All archived Geminid members; no uncertainty cut","predictor":elevation,"cases":[{"case":"zero","offset_deg":[0.,0.],"axes":axes(&elevation,&before)},{"case":"beta_minimum","offset_deg":[a.east_deg,a.north_deg],"axes":axes(&elevation,&after)}]});
+        io::data(&f, "reference_max_sigma_deg", &quality, &[n])?;
+        io::data(&f, "used_to_estimate_offset", &used, &[n])?;
+        if a.optimize {
+            io::data(
+                &f,
+                "east_north_latitude_bin_rms_grid",
+                &grid,
+                &[grid.len() / 3, 3],
+            )?;
+        }
+        io::text_attr(&f,"method","Existing accepted archived trajectory states; no raw-data processing, re-imaging or trajectory refitting. GMN moving-radiant membership and 30..40 km/s selection fixed before correction. Optional yearly offset search uses only max(reference sigma_longitude,sigma_latitude)<0.5 degrees; equal-weight 10-degree elevation-bin latitude medians, >=5 meteors per bin. Exact corrected-state geocentric radiants at every trial, 0.05-degree grid within 1 degree. Adopted correction and its exact derivative applied to ALL selected Geminids regardless of uncertainty. Transmit beam unchanged.")?;
+        let spec = json!({"kind":"fixed_receiver_correction","year":year,"events":n,"baseline_label":"Archived calibration","sample_definition":"All archived Geminid members; no uncertainty cut in displayed sample","calibration_events":used.iter().filter(|v|**v).count(),"offset_optimized":a.optimize,"predictor":elevation,"cases":[{"case":"zero","offset_deg":[0.,0.],"axes":axes(&elevation,&before)},{"case":"beta_minimum","offset_deg":[east,north],"axes":axes(&elevation,&after)}]});
         std::fs::write(
             out.join("plot_spec.json"),
             serde_json::to_vec_pretty(&spec)?,
         )?;
         Ok(
-            json!({"year":year,"events":n,"status":"ready","invalid_states":invalid,"offset_deg":[a.east_deg,a.north_deg]}),
+            json!({"year":year,"events":n,"status":"ready","invalid_states":invalid,"offset_deg":[east,north],"calibration_events":used.iter().filter(|v|**v).count(),"calibration_latitude_rms_before_after_deg":[zero_rms,best_rms],"search_boundary":east.hypot(north)>0.975}),
         )
     }
     pub fn run() -> Result<()> {
@@ -193,6 +305,25 @@ mod app {
             );
         }
         Ok(())
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn latitude_objective_ignores_absolute_zero_point() {
+            let groups = vec![vec![0, 1], vec![2, 3], vec![4, 5]];
+            assert_eq!(objective(&[11.; 6], &groups), 0.);
+            assert!(
+                (objective(&[10., 10., 11., 11., 12., 12.], &groups) - (2_f64 / 3.).sqrt()).abs()
+                    < 1e-12
+            );
+            assert!(
+                (objective(&[10., 10., 11., 11., 12., 12.], &groups)
+                    - objective(&[20., 20., 21., 21., 22., 22.], &groups))
+                .abs()
+                    < 1e-12
+            );
+        }
     }
 }
 #[cfg(feature = "pipeline")]
