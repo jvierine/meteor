@@ -134,6 +134,11 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
                         color: rgb.map(|v| 0.2 + 0.8 * v),
                     },
                 )?;
+            }
+            for c in 0..2 {
+                let style = LineStyle::for_series(c);
+                let rgb = [1, 3, 5]
+                    .map(|i| u8::from_str_radix(&style.color[i..i + 2], 16).unwrap() as f64 / 255.);
                 let points: Vec<_> = cases[c]["axes"][axis]["bins"]
                     .as_array()
                     .unwrap()
@@ -166,6 +171,24 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
                         ]
                     })
                     .collect();
+                if x.len() > 2000 {
+                    let mut halo = Line::new(points.clone(), "#ffffff");
+                    halo.width_pt = 3.;
+                    p.push(Layer::Line(halo));
+                    p.markers(
+                        &mut f,
+                        &points,
+                        &MarkerStyle {
+                            shape: if c == 0 {
+                                MarkerShape::Circle
+                            } else {
+                                MarkerShape::Triangle
+                            },
+                            size_pt: 6.,
+                            color: [1.; 3],
+                        },
+                    )?;
+                }
                 p.errorbars(&points, None, Some(&bounds), &style.color, 0.8, 2., 1.)?;
                 let mut line = style.line(points.clone());
                 line.width_pt = 1.3;

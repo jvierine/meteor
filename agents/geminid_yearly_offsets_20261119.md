@@ -55,3 +55,19 @@ Native plot specifications and summaries were retrieved to
 orchestrates Rustplotlib, ImageMagick montage and Ghostscript PDF assembly.
 Shared plot limits and the GMN beta reference at solar longitude 262 degrees
 are used throughout. No memo changes or TeX builds were made for these plots.
+
+## All Years Pooled
+
+At the user's request the eight years were also pooled into one sample with
+one common offset. Invoke the same native binary with `--pool --optimize`.
+The yearly state transformations are inverted first, so year-specific offsets
+are NOT stacked into the pooled correction. All 4887 reconstructed baseline
+radiants reproduce the original beta values to a maximum of 4.09e-14 degree.
+One common search using 2065 well-constrained events gives E=+0.60 degree,
+N=-0.25 degree; the calibration-subset latitude-bin RMS decreases from
+0.18582 to 0.10726 degree. Apply that single offset to all 4887 Geminids.
+
+Server products remain in the run's `pooled/` directory. Local plotting inputs
+and final figures are in `results/geminid_yearly_receiver_offsets_20261119/pooled/`.
+Only derived plotting inputs were transferred. Raw measurements and fitted
+catalogues stay on the server/shared disk. No raw processing or refits.
