@@ -4,7 +4,7 @@ set -euo pipefail
 run=/mnt/data/juha/maarsy_phase_study/wmpl_202212_20261119
 repo=/home/j/src/meteor_geminid_review
 bin=/home/j/src/meteor_phase_study/rust/target/release
-members=/mnt/data/juha/maarsy_phase_study/geminid_review_dec2022_20261118/unrestricted_selection_20261119/core/radiant_history.h5
+members="$run/frozen_geminids.h5"
 common=(--input "$run" --eop /home/julia/anaconda3/lib/python3.13/site-packages/astropy_iers_data/data/eopc04.1962-now
     --python /home/julia/anaconda3/bin/python --worker "$repo/rust/reference/wmpl_orbit_worker.py"
     --wmpl-root /home/j/src/wmpl_orbit_reference --ephemeris "$run/de430.bsp")
@@ -35,7 +35,7 @@ plots)
     test "$(systemctl --user show maarsy-wmpl-validation-202212.service -p Result --value)" = success
     "$bin/maarsy_wmpl_validation" --run "$run"
     cd "$run"
-    /home/j/src/wmpl_plotting/meteor/rust/catalogue_figures/target/release/wmpl_month "$run/geminid_plot_input.h5" "$members" /mnt/data/juha/maarsy_phase_study/geminid_review_dec2022_20261118/unrestricted_selection_20261119/gmn_reference.h5 "$run/figures"
+    /home/j/src/wmpl_plotting/meteor/rust/catalogue_figures/target/release/wmpl_month "$run/geminid_plot_input.h5" "$members" "$run/gmn_reference.h5" "$run/figures"
     ;;
 *) echo 'Unknown stage' >&2; exit 2;;
 esac
