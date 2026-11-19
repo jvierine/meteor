@@ -174,6 +174,105 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
         dest.join("moving_selection_corrected.pdf"),
         "figures/moving_selection_corrected.pdf",
     )?;
+    let mut rejected = vec![0_usize; 3]; // early outside cone, speed-only, inside projected longitude but outside cone
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 105.)?;
+    for period in 0..2 {
+        let mut a = Axes::new(
+            [-10., 10.],
+            [-10., 10.],
+            r"$\mathrm{Longitude\ direction}\;[{}^\circ]$",
+            r"$\mathrm{Latitude\ direction}\;[{}^\circ]$",
+        );
+        a.xticks = vec![-10., -5., 0., 5., 10.];
+        a.yticks = vec![-10., -5., 0., 5., 10.];
+        let mut p = Panel::new(Rect::new(21. + 88. * period as f64, 22., 59., 59.), a);
+        let mut groups = [Vec::new(), Vec::new(), Vec::new()];
+        for (i, r) in original.chunks_exact(6).enumerate() {
+            if (day[i] < 12.) != (period == 0) {
+                continue;
+            }
+            let c = reference(&table, r[5]);
+            let lat = r[4].to_radians();
+            let base = c[1].to_radians();
+            let dl = (r[3] - c[0]).to_radians();
+            let east = lat.cos() * dl.sin();
+            let north = base.cos() * lat.sin() - base.sin() * lat.cos() * dl.cos();
+            let angle = (base.sin() * lat.sin() + base.cos() * lat.cos() * dl.cos())
+                .clamp(-1., 1.)
+                .acos();
+            let factor = if angle < 1e-12 {
+                1.
+            } else {
+                angle / angle.sin()
+            };
+            let point = [(east * factor).to_degrees(), (north * factor).to_degrees()];
+            let cone = angle.to_degrees() <= 5. + 1e-9;
+            let speed = r[2] >= 30000. && r[2] <= 40000.;
+            let group = if !cone {
+                0
+            } else if !speed {
+                1
+            } else {
+                2
+            };
+            groups[group].push(point);
+            if period == 0 {
+                if !cone {
+                    rejected[0] += 1;
+                    if (r[3] - c[0])
+                        .to_radians()
+                        .sin()
+                        .atan2((r[3] - c[0]).to_radians().cos())
+                        .to_degrees()
+                        .abs()
+                        < 5.
+                    {
+                        rejected[2] += 1;
+                    }
+                } else if !speed {
+                    rejected[1] += 1;
+                }
+            }
+        }
+        for k in 0..3 {
+            p.markers(
+                &mut f,
+                &groups[k],
+                &MarkerStyle {
+                    shape: MarkerShape::Circle,
+                    size_pt: if k == 0 { 1.7 } else { 2.5 },
+                    color: match k {
+                        0 => [0.7; 3],
+                        1 => [0.835, 0.369, 0.],
+                        _ => [0., 0.447, 0.698],
+                    },
+                },
+            )?;
+        }
+        let circle = (0..=200)
+            .map(|j| {
+                let a = j as f64 / 200. * std::f64::consts::TAU;
+                [5. * a.cos(), 5. * a.sin()]
+            })
+            .collect();
+        let mut l = Line::new(circle, "#222222");
+        l.width_pt = 0.9;
+        p.push(Layer::Line(l));
+        f.labels.push(Label::new(
+            if period == 0 {
+                r"$\mathrm{December\ 5\! -\!11}$"
+            } else {
+                r"$\mathrm{December\ 12\! -\!16}$"
+            },
+            50. + 88. * period as f64,
+            10.,
+        ));
+        f.panels.push(p);
+    }
+    f.save_for_article(
+        dest.join("moving_selection_cone.pdf"),
+        "figures/moving_selection_cone.pdf",
+    )?;
     let mut counts = Vec::new();
     let core_epoch = raw(&core, "epoch_utc_unix")?;
     let core_names = names(&core)?;
@@ -191,7 +290,7 @@ pub fn render(spec: &Value, core_dir: &Path, broad_path: &Path, dest: &Path) -> 
         }
         counts.push(json!({"day":d,"selected":total,"newly_selected":new,"not_previously_fitted":recovered}));
     }
-    let audit = json!({"selected":selected.len(),"newly_selected":new_count,"not_previously_fitted":recovered,"by_day":counts});
+    let audit = json!({"selected":selected.len(),"newly_selected":new_count,"not_previously_fitted":recovered,"by_day":counts,"dec05_11_rejections_outside_cone_speed_only_inside_longitude_but_outside_cone":rejected});
     println!("{}", serde_json::to_string_pretty(&audit)?);
     // Audit is metadata accompanying native HDF5, never a substitute data table.
     std::fs::write(
