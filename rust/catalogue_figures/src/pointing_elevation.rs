@@ -56,7 +56,11 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
         if latitude_only {
             f.labels.push(Label::new(
                 format!(
-                    r"$N={}\quad E={:+.2}^\circ,\ N={:+.2}^\circ$",
+                    r"${}N={}\quad E={:+.2}^\circ,\ N={:+.2}^\circ$",
+                    spec["year"]
+                        .as_u64()
+                        .map(|y| format!("{y}\\quad "))
+                        .unwrap_or_default(),
                     spec["events"].as_u64().unwrap(),
                     offset[0],
                     offset[1]
@@ -79,9 +83,17 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
             let pad = (high - low) * 0.08;
+            let ylim = if axis == 1 {
+                spec["latitude_ylim_deg"]
+                    .as_array()
+                    .map(|v| [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()])
+                    .unwrap_or([low - pad, high + pad])
+            } else {
+                [low - pad, high + pad]
+            };
             let mut a = Axes::new(
                 [0., 60.],
-                [low - pad, high + pad],
+                ylim,
                 r"$\mathrm{Radiant\ elevation\ angle}\;[{}^\circ]$",
                 if axis == 0 {
                     r"$\lambda-\lambda_\odot\;[{}^\circ]$"
@@ -170,7 +182,12 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
             }
             if axis == 0 || latitude_only {
                 let mut legend = Legend::new(vec![
-                    LegendEntry::line("Monthly calibration", LineStyle::for_series(0).color),
+                    LegendEntry::line(
+                        spec["baseline_label"]
+                            .as_str()
+                            .unwrap_or("Monthly calibration"),
+                        LineStyle::for_series(0).color,
+                    ),
                     LegendEntry::line("Adopted calibration", LineStyle::for_series(1).color),
                     LegendEntry::line(
                         format!(r"$\mathrm{{GMN}}:\ \beta={beta_gmn:.2}^\circ$"),
