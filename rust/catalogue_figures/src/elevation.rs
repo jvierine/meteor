@@ -1,7 +1,128 @@
 use anyhow::Result;
+use rand::{rngs::StdRng, Rng, SeedableRng};
 use rustplotlib::*;
 use serde_json::Value;
 use std::path::Path;
+
+pub fn render_latitude(input: &Value, elevation: &[f64], dest: &Path) -> Result<()> {
+    let mut rng = StdRng::seed_from_u64(20261119);
+    let mut rows = Vec::new();
+    for case in ["original_gcrs", "calibrated_gcrs"] {
+        let series = input["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["case"] == case)
+            .unwrap();
+        let raw = values(&series["axes"][1]["raw"]);
+        anyhow::ensure!(
+            raw.len() == elevation.len(),
+            "radiant/elevation shape mismatch"
+        );
+        let bins: Vec<_> = (0..9)
+            .filter_map(|b| {
+                let ids: Vec<_> = (0..raw.len())
+                    .filter(|i| {
+                        elevation[*i] >= b as f64 * 10. && elevation[*i] < (b + 1) as f64 * 10.
+                    })
+                    .collect();
+                if ids.len() < 5 {
+                    return None;
+                }
+                let y: Vec<_> = ids.iter().map(|i| raw[*i]).collect();
+                let draws: Vec<_> = (0..1000)
+                    .map(|_| {
+                        super::quantile(
+                            &(0..y.len())
+                                .map(|_| y[rng.gen_range(0..y.len())])
+                                .collect::<Vec<_>>(),
+                            0.5,
+                        )
+                    })
+                    .collect();
+                Some([
+                    super::quantile(&ids.iter().map(|i| elevation[*i]).collect::<Vec<_>>(), 0.5),
+                    super::quantile(&y, 0.5),
+                    super::quantile(&draws, 0.025),
+                    super::quantile(&draws, 0.975),
+                    ids.len() as f64,
+                ])
+            })
+            .collect();
+        rows.push((raw, bins));
+    }
+    let low = rows
+        .iter()
+        .flat_map(|r| r.0.iter())
+        .copied()
+        .fold(f64::INFINITY, f64::min);
+    let high = rows
+        .iter()
+        .flat_map(|r| r.0.iter())
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let pad = (high - low) * 0.06;
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(0.65, 104.)?;
+    let mut a = Axes::new(
+        [0., 60.],
+        [low - pad, high + pad],
+        r"$\mathrm{Radiant\ elevation\ angle}\;[{}^\circ]$",
+        r"$\beta\;[{}^\circ]$",
+    );
+    a.xticks = vec![0., 20., 40., 60.];
+    let mut p = Panel::new(Rect::new(19., 27., 87., 54.), a);
+    for (i, (raw, bins)) in rows.iter().enumerate() {
+        let style = LineStyle::for_series(i);
+        p.markers(
+            &mut f,
+            &elevation
+                .iter()
+                .zip(raw)
+                .map(|(x, y)| [*x, *y])
+                .collect::<Vec<_>>(),
+            &MarkerStyle {
+                shape: MarkerShape::Circle,
+                size_pt: 1.2,
+                color: rgb(&style).map(|v| 0.2 + 0.8 * v),
+            },
+        )?;
+        let points: Vec<_> = bins.iter().map(|b| [b[0], b[1]]).collect();
+        let bounds: Vec<_> = bins.iter().map(|b| [b[2], b[3]]).collect();
+        p.errorbars(&points, None, Some(&bounds), &style.color, 0.9, 2., 1.)?;
+        p.push(Layer::Line(style.line(points.clone())));
+        p.markers(
+            &mut f,
+            &points,
+            &MarkerStyle {
+                shape: if i == 0 {
+                    MarkerShape::Circle
+                } else {
+                    MarkerShape::Triangle
+                },
+                size_pt: 3.5,
+                color: rgb(&style),
+            },
+        )?;
+    }
+    let mut legend = Legend::new(vec![
+        LegendEntry::line("Original", LineStyle::for_series(0).color),
+        LegendEntry::line("Recalibrated", LineStyle::for_series(1).color),
+    ]);
+    legend.position = LegendPosition::OutsideAboveCenter;
+    p.legend = Some(legend);
+    f.panels.push(p);
+    f.save_for_article(
+        dest.join("geminid_latitude_vs_radiant_elevation.pdf"),
+        "figures/geminid_latitude_vs_radiant_elevation.pdf",
+    )?;
+    std::fs::write(
+        dest.join("latitude_elevation_spec.json"),
+        serde_json::to_vec_pretty(
+            &serde_json::json!({"events":elevation.len(),"elevation_deg":elevation,"cases":["original_gcrs","calibrated_gcrs"],"latitude_and_bins":rows,"definition":"Absolute ecliptic latitude versus fixed original GCRS apparent radiant elevation. Ten-degree bins, >=5 events, 1000 event-bootstrap medians for 95% intervals; no centering."}),
+        )?,
+    )?;
+    Ok(())
+}
 
 fn values(v: &Value) -> Vec<f64> {
     v.as_array()

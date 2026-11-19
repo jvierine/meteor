@@ -273,6 +273,9 @@ fn speed_hypothesis(input: &Value, dest: &Path) -> Result<()> {
     Ok(())
 }
 fn daily(input: &Value, dest: &Path, geometry: Option<&Geometry>) -> Result<()> {
+    if let Some(g) = geometry {
+        return elevation::render_latitude(input, &g.elevation, dest);
+    }
     let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 94.)?;
     let labels = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"];
     let series: Vec<_> = ["original_gcrs", "calibrated_gcrs"]
@@ -667,6 +670,15 @@ fn main() -> Result<()> {
     let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
     if a[1] == "--elevation" {
         return elevation::render(&summary, output);
+    }
+    if a[1] == "--latitude-elevation" {
+        let h = hdf5::File::open(&a[4])?;
+        let source = hdf5::File::open(Path::new(&a[2]).with_file_name("radiant_history.h5"))?;
+        let ids = |f: &hdf5::File| -> Result<Vec<String>> {
+            Ok(f.dataset("event_name")?.read_raw::<hdf5::types::VarLenUnicode>()?.iter().map(ToString::to_string).collect())
+        };
+        anyhow::ensure!(ids(&h)? == ids(&source)?, "radiant/elevation event IDs differ");
+        return elevation::render_latitude(&summary, &h.dataset("apparent_radiant_elevation_deg")?.read_raw::<f64>()?, output);
     }
     if a[1] == "--hex" {
         return hex::render(&summary, Path::new(&a[2]).parent().unwrap(), output);
