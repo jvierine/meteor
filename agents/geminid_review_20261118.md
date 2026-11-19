@@ -4,6 +4,45 @@
 
 ### Ionospheric sensitivity test completed November 19 local time
 
+### Beam-center offset scan, November 19
+
+Completed `pointing_scan_20261119`: 1,249 offsets at 0.05 deg spacing inside
+the exact total-tilt <=1 deg cone, 867 fixed events including all 212 selected
+December 12 meteors. Never remove December 12 or change shower selection in
+this comparison. Positive E/N offsets add sin(delta) to the physical receive
+direction cosines and recompute positive up; range and Doppler stay fixed.
+This is the beam-centering phase-gradient ambiguity, not a rotation applied
+directly to the celestial radiants or a simulation of changing TX selection.
+
+Grid uses the native full-trajectory Jacobian, with cached exact geocentric
+conversion checked against Frames::radiant within 1e-6 deg for every event.
+Objective: equal-hour RMS of direct hourly medians about their mean, bins
+with >=5 events, no harmonic/trend fit. Beta optimum E=+0.05,N=-0.40 deg;
+joint RMS optimum E=+0.10,N=-0.20 deg. Both, and zero, were verified with
+full native nonlinear fits to the actual measured LOS/range/Doppler, original
+pulse masks, capped SNR and range-gate SNR penalty, saved neutral profiles,
+and the original height coefficients. All 2,601 fits converged.
+
+Zero: RMS longitude/beta 0.48956/0.33714 deg, spans 1.72377/1.27880.
+Beta optimum: RMS 0.55024/0.19473, spans 2.09813/0.76322.
+Joint optimum: RMS 0.51001/0.23213, spans 1.91534/0.99368.
+About 42% beta RMS reduction trades against worse longitude; best combined
+RMS improves about 6%. This is a sensitivity diagnostic, not a determination
+of true beam pointing. Zenith refits reproduce the original medians closely.
+
+Read-only height reference is
+`/mnt/data/juha/maarsy_phase_study/20261118_rust_mpi/geminids_20221216.h5`,
+dataset `height_coefficients`; these coefficients are retained in scan.h5.
+Only scan.h5, verification.h5 and plot inputs were transferred locally;
+per-event grid and full-fit sidecars remain on Revontuli. The 16-rank native
+user service `maarsy-geminid-pointing-scan-20261119` completed in 59.585 s
+wall, 853.711 s CPU and 744.5 MB peak memory. No cron or tunnel was created.
+Shared native sensitivity utilities are in study/sensitivity.rs; only its
+own module declaration was staged, preserving the other chat's uncommitted
+consensus module change. Scientific plots are ArticleLayout 11 pt.
+
+### Ionospheric test details
+
 Native executable `maarsy_refraction_test` generates hourly IRI profiles and
 traces finite-target spherical cold-plasma rays. Final output is
 `refraction_nonlinear_20261118` on Revontuli and locally (same result root).

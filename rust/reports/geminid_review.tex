@@ -30,6 +30,8 @@ One updated catalogue file will be provided on the existing Zenodo record
 with the requested parameter changes.
 Fixing the fitted speed does not remove the diurnal radiant variation.
 The modeled IRI background ionosphere also has too small an effect to explain it.
+A subdegree beam-center offset reduces the latitude variation, but worsens
+the longitude variation.
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -206,6 +208,68 @@ profiles, each centered on its overall median. Error bars show 95\%
 event-bootstrap intervals for the measured medians. The daily pattern remains;
 time-varying auroral structures require contemporaneous electron-density
 measurements to test.}
+\end{figure}
+
+\clearpage
+\textbf{Beam-center steering-offset scan}
+
+We scanned 1,249 beam-center offsets within $1^\circ$ of zenith, on a
+$0.05^\circ$ east--north grid, using the same 867 meteors, including all 212
+December 12 events in this sample.
+An offset adds $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
+north receive direction cosines and recomputes the upward component.
+This represents an offset in the beam center assumed during phase calibration;
+range, Doppler, pulse masks and event selection remain fixed.
+
+The grid uses local trajectory sensitivities and direct hourly medians.
+We minimize the RMS of those medians about their mean, giving equal weight
+to hours with at least five events, without fitting a daily harmonic.
+The zero offset, latitude minimum and joint longitude--latitude minimum
+were then checked with full nonlinear trajectory refits to the measured data;
+all fits converged.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_scan.include.tex}
+\caption{Hourly-median RMS relative to zero offset; blue indicates a reduction.
+The circle bounds the $1^\circ$ search cone. Cross: zero offset; open circle:
+latitude minimum; triangle: joint minimum. Grid values use local trajectory
+sensitivities; the marked solutions are checked by nonlinear refitting.}
+\end{figure}
+
+\clearpage
+\textbf{Effect of a small steering offset}
+
+The latitude-minimizing offset is $0.05^\circ$ east and $0.40^\circ$ south.
+It reduces the hourly latitude RMS by about 42\%, but increases the longitude
+variation. The joint minimum, $0.10^\circ$ east and $0.20^\circ$ south,
+reduces the combined RMS by only about 6\%.
+Thus a small pointing offset can explain part of the latitude variation,
+but does not remove the variation in both coordinates.
+This sensitivity test does not establish the true beam pointing.
+
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Offset $[{}^\circ]$}
+ & \multicolumn{2}{c}{Hourly RMS $[{}^\circ]$}
+ & \multicolumn{2}{c}{Hourly span $[{}^\circ]$}\\
+ & East & North & Longitude & Latitude & Longitude & Latitude\\
+\midrule
+Zenith & 0.00 & 0.00 & 0.490 & 0.337 & 1.72 & 1.28\\
+Latitude minimum & 0.05 & $-0.40$ & 0.550 & 0.195 & 2.10 & 0.76\\
+Joint minimum & 0.10 & $-0.20$ & 0.510 & 0.232 & 1.92 & 0.99\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_radiants.include.tex}
+\caption{Full nonlinear refits at the three marked steering offsets, with the
+same 867 meteors and original pulse masks, including December 12.
+Curves are direct hourly medians centered on their overall medians;
+error bars give 95\% event-bootstrap intervals for the zero-offset case.}
 \end{figure}
 
 \clearpage
