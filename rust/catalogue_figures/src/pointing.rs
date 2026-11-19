@@ -1,5 +1,5 @@
 //! Physical-size pointing sensitivity maps and fully refitted hourly radiants.
-use super::{hourly, numbers, quantile};
+use super::{hourly, numbers};
 use anyhow::Result;
 use rustplotlib::*;
 use serde_json::Value;
@@ -149,8 +149,7 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
             .iter()
             .map(|c| {
                 let raw = numbers(&c["axes"][axis]["raw"]);
-                let center = quantile(&raw, 0.5);
-                hourly(&hour, &raw.iter().map(|v| v - center).collect::<Vec<_>>())
+                hourly(&hour, &raw)
             })
             .collect();
         let lo = bins
@@ -169,9 +168,9 @@ pub fn render(spec: &Value, data: &Path, dest: &Path) -> Result<()> {
             [lo - pad, hi + pad],
             r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm h]$",
             if axis == 0 {
-                r"$\Delta(\lambda-\lambda_\odot)\;[{}^\circ]$"
+                r"$\lambda-\lambda_\odot\;[{}^\circ]$"
             } else {
-                r"$\Delta\beta\;[{}^\circ]$"
+                r"$\beta\;[{}^\circ]$"
             },
         );
         a.xticks = vec![0., 6., 12., 18., 24.];
