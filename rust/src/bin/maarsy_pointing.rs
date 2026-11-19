@@ -152,6 +152,11 @@ fn day(args: &Args, job: &io::Job, rank: i32, size: i32) -> Result<serde_json::V
     let outline_before=pattern.core_outline(selection_center,-6.);let outline_after=pattern.core_outline([0.,0.],-6.);
     let tmp = dest.join("positions.partial.h5");
     let h = hdf5::File::create(&tmp)?;
+    let catalogue_path = chosen.folder.join("kep_collect.h5");
+    if catalogue_path.is_file() {
+        let catalogue = hdf5::File::open(catalogue_path)?;
+        io::calibration_exclusions(&catalogue, &h)?;
+    }
     let sample_dates: Vec<String> = events.iter().map(|e| e.name[..8].to_owned()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     if !sample_dates.is_empty() {
         io::text_data(&h, "sample_dates", &sample_dates)?;

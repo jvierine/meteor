@@ -496,6 +496,18 @@ pub fn text_data(g: &Group, name: &str, values: &[String]) -> Result<()> {
         .collect::<std::result::Result<_, _>>()?;
     data(g, name, &a, &[a.len()])
 }
+
+/// Preserve explicitly audited experiment-mode exclusions in downstream products.
+pub fn calibration_exclusions(source: &Group, destination: &Group) -> Result<()> {
+    if !source.link_exists("excluded_event_name") { return Ok(()); }
+    for key in ["excluded_event_name", "excluded_experiment_tag", "excluded_experiment_comment", "excluded_reason", "requested_observation_days"] {
+        text_data(destination, key, &strings(&source.dataset(key)?)?)?;
+    }
+    for key in ["accepted_source_events", "excluded_events"] {
+        scalar(destination, key, &source.dataset(key)?.read_scalar::<u64>()?)?;
+    }
+    Ok(())
+}
 pub fn geometry(events: &[Event]) -> Result<()> {
     if let Some(first) = events.first() {
         ensure!(

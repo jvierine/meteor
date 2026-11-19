@@ -49,6 +49,7 @@ mod pipeline {
         io::text_attr(&h, "phase_convention", "raw cross phase = arg(z_a*conj(z_b)); corrected phase = raw phase + updated_phase_b - updated_phase_a")?;
         io::text_attr(&h, "unfitted_channels", "only fitted_channel_indices have new independent estimates; C is fixed to zero correction; all other channels retain the original reference table")?;
         io::scalar(&h, "calibration_accepted", &true)?;
+        io::calibration_exclusions(&source, &h)?;
         io::scalar(&h, "phase_reference_channel", &reference)?;
         io::text_data(&h, "observation_days", &days)?;
         io::data(&h, "channel_index", &(0_i32..16).collect::<Vec<_>>(), &[16])?;
