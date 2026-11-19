@@ -469,11 +469,21 @@ fn audit(input: &Path, dest: &Path) -> Result<()> {
     )?;
     Ok(())
 }
+fn elevation_bins(elevation: &[f64], values: &[f64]) -> Vec<[f64;5]> {
+    let mut rng=StdRng::seed_from_u64(20261119);
+    (0..9).filter_map(|b|{
+        let ids:Vec<_>=(0..elevation.len()).filter(|i|elevation[*i]>=b as f64*10. && elevation[*i]<(b+1) as f64*10.).collect();
+        if ids.len()<5{return None;}
+        let y:Vec<_>=ids.iter().map(|i|values[*i]).collect();
+        let draws:Vec<_>=(0..1000).map(|_|quantile(&(0..y.len()).map(|_|y[rng.gen_range(0..y.len())]).collect::<Vec<_>>(),0.5)).collect();
+        Some([quantile(&ids.iter().map(|i|elevation[*i]).collect::<Vec<_>>(),0.5),quantile(&y,0.5),quantile(&draws,0.025),quantile(&draws,0.975),ids.len() as f64])
+    }).collect()
+}
 fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
-    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., if compact { 73. } else { 94. })?;
-    let top_y = if compact { 8. } else { 29. };
+    let mut f = ArticleLayout::new(179.324, 11.)?.figure(if compact {0.65} else {1.}, 104.)?;
+    let top_y = 29.;
     let selected = [&g.speed[1], &g.speed[2]];
-    let bins: Vec<_> = selected.iter().map(|v| hourly(&g.hour, v)).collect();
+    let bins: Vec<_> = selected.iter().map(|v| elevation_bins(&g.elevation, v)).collect();
     let lo = bins
         .iter()
         .flatten()
@@ -487,60 +497,45 @@ fn speeds(g: &Geometry, dest: &Path, compact: bool) -> Result<()> {
     let pad = (hi - lo) * 0.12;
     let ylim = [lo - pad, hi + pad];
     let mut axes = Axes::new(
-        [0., 24.],
+        [0., 60.],
         ylim,
-        r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm h]$",
+        r"$\mathrm{Radiant\ elevation\ angle}\;[{}^\circ]$",
         r"$v_{\rm ground}(t_0)\;[\mathrm{km\,s^{-1}}]$",
     );
-    axes.xticks = vec![0., 6., 12., 18., 24.];
-    axes.secondary_y = Some(SecondaryAxis::new(
-        r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",
-        vec![0., 30., 60., 90.],
-        |e| ylim[0] + e / 90. * (ylim[1] - ylim[0]),
-    )?);
-    let mut p = Panel::new(Rect::new(18., top_y, 49., 43.), axes);
-    let mut el = Line::new(
-        hourly(&g.hour, &g.elevation)
-            .iter()
-            .map(|b| [b[0], ylim[0] + b[1] / 90. * (ylim[1] - ylim[0])])
-            .collect(),
-        "#666666",
-    );
-    el.dash = Some("3 2".into());
-    p.push(Layer::Line(el));
-    for (i, s) in selected.iter().enumerate() {
-        let bins = hourly(&g.hour, s);
+    axes.xticks = vec![0., 20., 40., 60.];
+    let mut p = Panel::new(Rect::new(21., top_y, if compact {85.} else {59.}, 48.), axes);
+    for (i, bins) in bins.iter().enumerate() {
         let points: Vec<_> = bins.iter().map(|b| [b[0], b[1]]).collect();
         let limits: Vec<_> = bins.iter().map(|b| [b[2], b[3]]).collect();
         let style = LineStyle::for_series(i);
         p.errorbars(&points, None, Some(&limits), &style.color, 0.7, 1.5, 0.7)?;
         p.push(Layer::Line(style.line(points)));
     }
-    if !compact {
-        let mut entries: Vec<_> = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"]
+    {
+        let entries: Vec<_> = [r"$\mathrm{Original}$", r"$\mathrm{Recalibrated}$"]
             .iter()
             .enumerate()
             .map(|(i, l)| LegendEntry::line(*l, LineStyle::for_series(i).color))
             .collect();
-        entries.push(LegendEntry::line(
-            r"$\mathrm{Elevation\ (right)}$",
-            "#666666",
-        ));
         let mut legend = Legend::new(entries);
         legend.position = LegendPosition::OutsideAboveCenter;
         p.legend = Some(legend);
     }
     f.panels.push(p);
+    if compact {
+        f.save_for_article(dest.join("geminid_ground_speed_vs_radiant_elevation.pdf"), "figures/geminid_ground_speed_vs_radiant_elevation.pdf")?;
+        return Ok(());
+    }
     let top = (quantile(&g.sensitivity, 0.995) * 1.1).max(0.2);
     let mut axes = Axes::new(
-        [0., 24.],
+        [0., 60.],
         [0., top],
-        r"$\mathrm{Local\ mean\ solar\ time}\;[\mathrm h]$",
+        r"$\mathrm{Radiant\ elevation\ angle}\;[{}^\circ]$",
         r"$\mathrm{Radiant\ sensitivity}\;[{}^\circ/(\mathrm{km\,s^{-1}})]$",
     );
-    axes.xticks = vec![0., 6., 12., 18., 24.];
-    let mut p = Panel::new(Rect::new(113., top_y, 49., 43.), axes);
-    let points = hourly(&g.hour, &g.sensitivity)
+    axes.xticks = vec![0., 20., 40., 60.];
+    let mut p = Panel::new(Rect::new(111., top_y, 55., 48.), axes);
+    let points = elevation_bins(&g.elevation, &g.sensitivity)
         .iter()
         .map(|b| [b[0], b[1]])
         .collect();
@@ -670,6 +665,18 @@ fn main() -> Result<()> {
     let mut summary: Value = serde_json::from_str(&std::fs::read_to_string(&a[2])?)?;
     if a[1] == "--elevation" {
         return elevation::render(&summary, output);
+    }
+    if a[1] == "--speed-elevation" {
+        let h=hdf5::File::open(&a[4])?;
+        let read=|name:&str| -> Result<Vec<f64>> {Ok(h.dataset(name)?.read_raw::<f64>()?)};
+        let g=Geometry {
+            hour:read("local_mean_solar_hour")?,
+            elevation:read("apparent_radiant_elevation_deg")?,
+            speed:["original_enu_ground_speed_km_s","original_gcrs_ground_speed_km_s","calibrated_gcrs_ground_speed_km_s"].iter().map(|n|read(n)).collect::<Result<_>>()?,
+            sensitivity:read("radiant_sensitivity_deg_per_km_s")?,
+        };
+        anyhow::ensure!(g.speed.iter().all(|v|v.len()==g.elevation.len()),"speed/elevation shape mismatch");
+        return speeds(&g,output,true);
     }
     if a[1] == "--latitude-elevation" {
         let h = hdf5::File::open(&a[4])?;
