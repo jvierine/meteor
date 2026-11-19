@@ -52,6 +52,12 @@ pub fn render(spec: &Value, results: &Path, profiles: &Path, dest: &Path) -> Res
     );
     a.set_xscale(AxisScale::Log10)?;
     a.xticks = vec![1e6, 1e8, 1e10, 1e12];
+    a.xticklabels = Some(vec![
+        r"$10^6$".into(),
+        r"$10^8$".into(),
+        r"$10^{10}$".into(),
+        r"$10^{12}$".into(),
+    ]);
     a.yticks = vec![70., 90., 110., 130.];
     let mut p = Panel::new(Rect::new(19., 35., 61., 44.), a);
     for (i, (peak, center)) in [(0., 110000.), (1e12, 110000.), (1e12, 95000.)]
@@ -61,7 +67,7 @@ pub fn render(spec: &Value, results: &Path, profiles: &Path, dest: &Path) -> Res
         let points = altitude
             .iter()
             .zip(&median)
-            .filter(|(h, _)| **h >= 65000. && **h <= 140000.)
+            .filter(|(h, _)| **h >= if i == 0 { 80000. } else { 65000. } && **h <= 140000.)
             .map(|(h, n)| {
                 [
                     (n + peak * (-0.5 * ((h - center) / 8000.).powi(2)).exp()).max(1e6),
@@ -156,6 +162,12 @@ pub fn render(spec: &Value, results: &Path, profiles: &Path, dest: &Path) -> Res
         a.xticks = vec![0., 6., 12., 18., 24.];
         let mut p = Panel::new(Rect::new(18. + axis as f64 * 91., 41., 59., 41.), a);
         for (i, b) in bins.iter().enumerate() {
+            let span = b.iter().map(|b| b[1]).fold(f64::NEG_INFINITY, f64::max)
+                - b.iter().map(|b| b[1]).fold(f64::INFINITY, f64::min);
+            println!(
+                "axis {axis}, {} hourly-median span {span:.6} deg",
+                if i == 0 { "measured" } else { MODELS[i - 1] }
+            );
             let color = if i == 0 {
                 "#222222".to_string()
             } else {
@@ -191,5 +203,19 @@ pub fn render(spec: &Value, results: &Path, profiles: &Path, dest: &Path) -> Res
         dest.join("refraction_radiants.pdf"),
         "figures/refraction_radiants.pdf",
     )?;
+    for s in &selected {
+        let v: Vec<_> = s["hourly_beta_bias"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b[1].as_f64().unwrap())
+            .collect();
+        println!(
+            "{} beta-bias hourly span {:.6} deg",
+            s["model"].as_str().unwrap(),
+            v.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+                - v.iter().copied().fold(f64::INFINITY, f64::min)
+        );
+    }
     Ok(())
 }

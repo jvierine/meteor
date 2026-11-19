@@ -773,6 +773,25 @@ mod experiment {
             assert!((a.point - b.point).norm() < 0.05);
             assert!((a.phase_excess - b.phase_excess).abs() < 0.05);
         }
+        #[test]
+        fn weak_vertical_column_matches_analytic_plasma_delay() {
+            let p = Vector3::new(0., 0., 130000.);
+            let profile = Profile {
+                dz: 500.,
+                density: vec![0.; 401],
+                peak: 1e9,
+                center: 90000.,
+            };
+            let r = ray(p, &profile, 125.).unwrap();
+            let expected =
+                0.5 * FP2 / (FREQ * FREQ) * 1e9 * 8000. * (2. * std::f64::consts::PI).sqrt();
+            assert!(
+                (r.group_excess - expected).abs() < 0.0001,
+                "{} vs {expected}",
+                r.group_excess
+            );
+            assert!((r.phase_excess + expected).abs() < 0.0001);
+        }
     }
 }
 #[cfg(feature = "pipeline")]

@@ -29,6 +29,7 @@ is referenced to the solar longitude at the orbit epoch, typically about
 One updated catalogue file will be provided on the existing Zenodo record
 with the requested parameter changes.
 Fixing the fitted speed does not remove the diurnal radiant variation.
+The modeled IRI background ionosphere also has too small an effect to explain it.
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -140,6 +141,71 @@ $1.28^\circ$ to $1.25^\circ$ in latitude.
 common fixed ground speed (right); each curve is centered on its overall
 median. The same events, fitted positions and velocity directions are used
 throughout. Intervals are 95\% event-bootstrap intervals.}
+\end{figure}
+
+\clearpage
+\textbf{Ionospheric propagation test}
+
+We traced 53.5 MHz rays between the radar and each meteor through the
+\href{https://doi.org/10.1002/2016SW001593}{IRI-2016} background ionosphere
+for December 5--16, retaining all 867 events and their original pulse masks.
+Only plasma below the meteor contributes to this path.
+The spherical, horizontally stratified model uses
+$n^2=1-80.616N_e/f^2$, with $N_e$ in m$^{-3}$ and $f$ in Hz;
+group delay determines range, while the phase path determines Doppler.
+We simulated the resulting observations and fitted them with the vacuum
+trajectory model, including the geocentric radiant conversion.
+
+Additional Gaussian layers have width $\sigma_h=8$ km and peak densities
+$10^{11}$ or $10^{12}$ m$^{-3}$ at 110 km; a lower layer with peak
+$10^{12}$ m$^{-3}$ at 95 km tests hard precipitation.
+Auroral E-region peaks near $10^{12}$ m$^{-3}$ are documented by
+\href{https://doi.org/10.1029/2004RS003042}{Semeter and Kamalabadi (2005)}.
+These are prescribed sensitivity cases, not measurements of the December
+2022 ionosphere. Magnetic splitting, horizontal gradients and changes during
+individual meteors are omitted.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/refraction_profiles.include.tex}
+\caption{Left: median IRI background and the two additional $10^{12}$ m$^{-3}$
+layers. Right: simulated hourly median bias in $\beta$, centered on its
+overall median. The IRI contribution is nearly zero at this scale.}
+\end{figure}
+
+\clearpage
+\textbf{Does ionospheric propagation explain the daily pattern?}
+
+The IRI background produces a modeled daily $\beta$-bias span of only
+$0.004^\circ$. Dense auroral layers can bias individual radiants by several
+tenths of a degree, mainly through range and Doppler: in the 95 km case,
+angular bending alone gives $0.01$--$0.06^\circ$ in $\beta$ for the central
+95\% of events. The persistent layers tested here do not remove the daily
+pattern. The table gives direct hourly-median spans; the plotted corrections
+subtract the simulated trajectory-parameter bias and are approximate.
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Assumed ionosphere & Modeled $\beta$-bias span & Corrected $\beta$ span\\
+ & $[{}^\circ]$ & $[{}^\circ]$\\
+\midrule
+None & --- & 1.28\\
+IRI & 0.004 & 1.28\\
+IRI + aurora, 110 km & 0.073 & 1.23\\
+IRI + aurora, 95 km & 0.253 & 1.49\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/refraction_radiants.include.tex}
+\caption{Measured hourly medians and estimated corrections under the assumed
+profiles, each centered on its overall median. Error bars show 95\%
+event-bootstrap intervals for the measured medians. The daily pattern remains;
+time-varying auroral structures require contemporaneous electron-density
+measurements to test.}
 \end{figure}
 
 \clearpage

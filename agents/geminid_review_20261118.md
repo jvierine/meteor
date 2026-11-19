@@ -2,6 +2,51 @@
 
 ## Latest memo update, November 18 evening
 
+### Ionospheric sensitivity test completed November 19 local time
+
+Native executable `maarsy_refraction_test` generates hourly IRI profiles and
+traces finite-target spherical cold-plasma rays. Final output is
+`refraction_nonlinear_20261118` on Revontuli and locally (same result root).
+The 288 native IRI-2016 profiles are in `refraction_20261118/iri_profiles.h5`.
+The installed iri2016 indices ended in 2020 and were rejected; current indices
+and the native Fortran driver were used from the prior IRI reference build.
+The exact command inputs and the unsupported lower-altitude mask are retained
+in the profile HDF5. No Python ran in this experiment.
+
+All 867 events, including December 12, and every original fitted pulse are
+retained. Read-only sources: `wmpl_bundle_dec05_16.h5` and `fits/`. Scalar
+collisionless unmagnetized n^2=1-80.616384 Ne/f^2, f=53.5 MHz; spherical
+Snell-invariant boundary solve from station to target only. Group range and
+phase Doppler are distinct. Same native GCRS/MSIS drag-gravity propagation
+and smooth capped-SNR position/phase objective; gate-SNR roughness term omitted
+for these synthetic data. Geodetic height is approximated with a local
+second-order Earth-curvature polynomial shared by both forward cases.
+Jacobian start followed by bounded nonlinear refinement; all cases completed
+without reaching the iteration limit. Approximate inverse parameter-bias
+corrections are diagnostics, not new catalogue solutions.
+
+Gaussian additions: sigma=8 km, peak 1e11 and 1e12 m^-3 at 110 km, and peak
+1e12 at 95 km. Also retain artificial angle-only and group/phase-only
+components for the latter; do not present them as physical ionospheres.
+IRI beta-bias q2.5/50/97.5: -0.00502/-0.000936/+0.000167 deg.
+Strong 110 km: -0.360/-0.0562/+0.0228 deg; strong 95 km:
+-0.742/-0.252/+0.0567 deg. Angle-only 95 km beta bias is
++0.0091/+0.0305/+0.0570 deg, so most larger bias is dispersive range/Doppler.
+Hourly beta-bias spans: IRI 0.003824, 110 km strong 0.073253, 95 km strong
+0.252519 deg. Measured beta span 1.279692; estimated corrected spans
+1.279667,1.228880,1.494467 deg, respectively. These stationary scenarios do
+not remove the cycle. No inference of actual aurora or its temporal variation
+is supported. Horizontal gradients, magnetoionic splitting, scintillation,
+and Cas A calibration-ray effects are not modeled. The Doppler path
+perturbation uses native one-way-delayed positions (approximately 0.3 ms
+timing approximation), documented in HDF5.
+
+Eight Rust MPI ranks under the user service
+`maarsy-geminid-refraction-nonlinear-20261118` completed in 45.45 s wall,
+244.08 s CPU, 1.3 GB peak memory. Only summary HDF5 and plot inputs were
+copied back; the 210 MB source bundle stayed on Revontuli. Rustplotlib figures
+`refraction_profiles` and `refraction_radiants` are article-sized at 11 pt.
+
 The user explicitly requires INCLUDING December 12 even though it contributed
 to phase calibration. Do not reintroduce an independent-date exclusion.
 The current narrower reference selection is `dec05_16_strict_all`: 867 paired
