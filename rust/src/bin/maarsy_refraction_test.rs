@@ -4,9 +4,14 @@
 mod experiment {
     use anyhow::{ensure, Context, Result};
     use clap::{Parser, Subcommand};
-    use maarsy_native::study::{gcrs::Geometry, io, radiant::Frames};
+    use maarsy_native::study::{
+        gcrs::Geometry,
+        io,
+        radiant::Frames,
+        sensitivity::{jacobian, parameters, physical, refine, wrap},
+    };
     use mpi::traits::*;
-    use nalgebra::{DMatrix, DVector, Matrix3, Vector3};
+    use nalgebra::{DVector, Matrix3, Vector3};
     use serde_json::json;
     use std::{
         path::{Path, PathBuf},
@@ -267,119 +272,6 @@ mod experiment {
             group_excess: group - range,
             angle_deg,
         })
-    }
-    fn wrap(a: f64) -> f64 {
-        a.sin().atan2(a.cos())
-    }
-    fn physical(q: &[f64]) -> [f64; 7] {
-        [
-            q[0] * 1000.,
-            q[1] * 1000.,
-            q[2] * 1000.,
-            q[3] * 1000.,
-            q[4] * 1000.,
-            q[5] * 1000.,
-            10_f64.powf(q[6]),
-        ]
-    }
-    fn parameters(x: &[f64]) -> Vec<f64> {
-        let mut q = x[..6].iter().map(|v| v / 1000.).collect::<Vec<_>>();
-        q.push(x[6].log10());
-        q
-    }
-    fn jacobian(
-        q: &[f64],
-        forward: &impl Fn(&[f64]) -> Result<Vec<f64>>,
-        weight: &[f64],
-    ) -> Result<DMatrix<f64>> {
-        let mut j = DMatrix::zeros(weight.len(), 7);
-        for k in 0..7 {
-            let mut a = q.to_vec();
-            let mut b = q.to_vec();
-            a[k] += 0.001;
-            b[k] -= 0.001;
-            let a = forward(&physical(&a))?;
-            let b = forward(&physical(&b))?;
-            for r in 0..weight.len() {
-                j[(r, k)] = weight[r]
-                    * if r % 4 == 3 {
-                        wrap(a[r] - b[r]) / 0.002
-                    } else {
-                        (a[r] - b[r]) / 0.002
-                    };
-            }
-        }
-        Ok(j)
-    }
-    fn refine(
-        mut q: Vec<f64>,
-        target: &[f64],
-        forward: &impl Fn(&[f64]) -> Result<Vec<f64>>,
-        weight: &[f64],
-    ) -> Result<(Vec<f64>, usize, bool)> {
-        let bound = |q: &mut Vec<f64>| {
-            for (k, (lo, hi)) in [
-                (-30., 30.),
-                (-30., 30.),
-                (50., 150.),
-                (-700., 700.),
-                (-700., 700.),
-                (-1000., 1000.),
-                (-4., 0.),
-            ]
-            .iter()
-            .enumerate()
-            {
-                q[k] = q[k].clamp(*lo, *hi);
-            }
-        };
-        bound(&mut q);
-        let residual = |q: &[f64]| -> Result<DVector<f64>> {
-            let y = forward(&physical(q))?;
-            Ok(DVector::from_iterator(
-                weight.len(),
-                (0..weight.len()).map(|i| {
-                    weight[i]
-                        * if i % 4 == 3 {
-                            wrap(target[i] - y[i])
-                        } else {
-                            target[i] - y[i]
-                        }
-                }),
-            ))
-        };
-        for iteration in 0..12 {
-            let r = residual(&q)?;
-            let cost = r.norm_squared();
-            let svd = jacobian(&q, forward, weight)?.svd(true, true);
-            let tol = svd.singular_values[0] * 1e-10;
-            let step = svd.solve(&r, tol).map_err(|e| anyhow::anyhow!(e))?;
-            if step.rows(0, 6).norm() < 1e-7 && step[6].abs() < 1e-5 {
-                return Ok((q, iteration, true));
-            }
-            let mut improved = false;
-            for alpha in [1., 0.5, 0.25, 0.125, 0.0625, 0.03125] {
-                let mut candidate: Vec<_> = q
-                    .iter()
-                    .zip(step.iter())
-                    .map(|(a, d)| a + alpha * d)
-                    .collect();
-                bound(&mut candidate);
-                let next = residual(&candidate)?.norm_squared();
-                if next < cost {
-                    q = candidate;
-                    improved = true;
-                    if cost - next < 1e-8 * cost.max(1.) {
-                        return Ok((q, iteration + 1, true));
-                    }
-                    break;
-                }
-            }
-            if !improved {
-                return Ok((q, iteration + 1, true));
-            }
-        }
-        Ok((q, 12, false))
     }
     fn hourly(hour: &[f64], v: &[f64]) -> Vec<[f64; 3]> {
         (0..24)

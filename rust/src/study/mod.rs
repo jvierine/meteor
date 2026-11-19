@@ -7,6 +7,7 @@ pub mod phasecal;
 pub mod matched;
 pub mod radiant;
 pub mod gcrs;
+pub mod sensitivity;
 
 use anyhow::{ensure, Result};
 use hdf5::File;
