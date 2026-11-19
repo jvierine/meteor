@@ -226,7 +226,9 @@ pub fn render(spec: &Value, dest: &Path, reference: &Path) -> Result<()> {
             }
             f.panels.push(p);
         }
-        let name = if latitude_only {
+        let name = if latitude_only && spec["dataset_label"] == "All years" {
+            "geminid_pooled_receiver_correction.pdf"
+        } else if latitude_only {
             "pointing_elevation_latitude.pdf"
         } else {
             "pointing_elevation_radiants.pdf"

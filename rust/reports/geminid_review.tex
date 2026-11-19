@@ -18,7 +18,7 @@
 \captionsetup{font=normalsize}
 \begin{document}
 \uitmemo{2}{19 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
-{December 2022 Geminids: velocity, radiant and phase calibration}
+{MAARSY Geminids: velocity, radiants and receiver calibration}
 \makeuitmemo
 
 \textbf{Abstract.} This memo clarifies the MAARSY catalogue parameters, compares WMPL orbit
@@ -36,9 +36,46 @@ A latitude-only steering scan of 442 well-constrained Geminids finds an
 offset of $0.50^\circ$ east and $0.30^\circ$ south. Full nonlinear refits
 reduce the RMS variation of elevation-bin latitude medians from
 $0.201^\circ$ to $0.023^\circ$.
+Pooling 4,887 archived Geminids from eight years gives a common receiver
+correction of $0.60^\circ$ east and $0.25^\circ$ south.
 
 \clearpage
-\textbf{Main result: flattening the radiant-elevation dependence}
+\textbf{All available years combined}
+
+Figure~\ref{fig:pooled-geminid-receiver-correction} combines 4,887 Geminids
+from 2016--2020 and 2022--2024. We determine one common receiver-coordinate
+offset from the 2,065 meteors with longitude and latitude standard deviations
+below $0.5^\circ$, minimizing the variation of ecliptic latitude with
+apparent radiant elevation angle. The best offset is $0.60^\circ$ east and
+$0.25^\circ$ south. For this well-constrained subset, the RMS variation of
+the elevation-bin latitude medians decreases from $0.186^\circ$ to
+$0.107^\circ$.
+
+We adopt this receiver correction and apply it to all 4,887 meteors,
+including those outside the uncertainty cut. The calculation uses the
+existing archived fitted states: the correction is applied to each fitted
+position and its velocity before recalculating Earth rotation and the
+geocentric radiant. No raw-data processing or trajectory refitting is needed.
+One shared offset is applied to the original states, not added to the
+separate yearly corrections. The physical transmit beam is unchanged.
+
+% Pooled products: results/geminid_yearly_receiver_offsets_20261119/pooled/.
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/geminid_pooled_receiver_correction.include.tex}
+\caption{All available years combined. Actual ecliptic latitude $\beta$
+against apparent radiant elevation angle for 4,887 archived Geminids.
+Blue: archived calibration; orange: the common adopted receiver correction
+of $0.60^\circ$ east and $0.25^\circ$ south. All selected meteors are
+shown, regardless of uncertainty. Connected markers show medians in
+$10^\circ$ elevation bins with 95\% event-bootstrap intervals. The dashed
+black line marks the GMN reference $\beta=10.497^\circ$ at
+$\lambda_\odot=262^\circ$.}
+\label{fig:pooled-geminid-receiver-correction}
+\end{figure}
+
+\clearpage
+\textbf{December 2022: flattening the radiant-elevation dependence}
 
 An additional steering offset nearly removes the dependence of Geminid
 ecliptic latitude on radiant elevation angle
@@ -109,9 +146,10 @@ Resampling events within the fixed elevation bins 200 times gives conditional
 95\% intervals of $-0.05^\circ$ to $+0.90^\circ$ east and
 $-0.40^\circ$ to $-0.20^\circ$ north for the grid optimum. These intervals
 are conditional on the local trajectory response and the uncertainty-selected
-sample. The same events determine and evaluate the offset, so the flattening
-is a steering-sensitivity result rather than an independent measurement of
-absolute beam pointing. The monthly phase-calibration files are unchanged.
+sample. We adopt the latitude-minimizing receiver calibration as the working
+calibration for this analysis. Meteor positions in this corrected coordinate
+system can then be used to infer the transmit-beam pointing. The physical
+transmit beam and the monthly phase-calibration files are unchanged.
 
 \clearpage
 
