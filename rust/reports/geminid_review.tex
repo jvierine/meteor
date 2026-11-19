@@ -16,7 +16,7 @@
 \graphicspath{{geminid_memo/}}
 \captionsetup{font=normalsize}
 \begin{document}
-\uitmemo{2}{18 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
+\uitmemo{2}{19 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
 {December 2022 Geminids: velocity, radiant and phase calibration}
 \makeuitmemo
 
@@ -26,6 +26,7 @@ propagator, and investigates the diurnal variation of Geminid radiants.
 We confirm that \texttt{vels} is ground-relative speed and that \texttt{slon}
 is referenced to the solar longitude at the orbit epoch, typically about
 12 hours before detection.
+The comparison plots recompute the solar reference at detection time.
 One updated catalogue file will be provided on the existing Zenodo record
 with the requested parameter changes.
 Fixing the fitted speed does not remove the diurnal radiant variation.
@@ -72,10 +73,11 @@ phase corrections in radians (bottom).}
 \clearpage
 \textbf{3. Does recalibration remove the daily radiant variation?}
 
-No. The comparison uses 867 paired events from December 5--16, including
-December 12, selected once from
-the original radiant within $5^\circ$ of RA $113.2^\circ$, declination
-$32.5^\circ$, and $30<V_g<40$ km\,s$^{-1}$. Selection and the original pulse
+No. The comparison uses 980 paired events from December 5--16, including
+224 on December 12. Membership is selected once from the original-phase refit,
+within $5^\circ$ of the time-dependent GMN radiant and
+$30<V_g<40$ km\,s$^{-1}$. Every catalogue-accepted detection on these dates is
+considered before applying a shower window. Selection and the original pulse
 masks are held fixed across both refits, which use GCRS propagation. ``Original'' denotes the
 original receiver phases, with the same re-imaging procedure used in the
 comparison; these are not simply the archived orbit values.
@@ -110,8 +112,8 @@ zenithal attraction. Our MAARSY analysis obtains the same correction from
 the incoming hyperbolic trajectory.
 For this sample, a symmetric $\pm0.5$ km\,s$^{-1}$ speed perturbation
 at fixed measured direction gives median angular sensitivity
-0.099$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
-0.053--0.169$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
+0.098$^\circ$ per km\,s$^{-1}$, with 2.5th--97.5th percentiles
+0.053--0.167$^\circ$ per km\,s$^{-1}$. Thus speed errors can contribute, but a
 1 km\,s$^{-1}$ error does not by itself produce a degree-scale radiant shift
 for these geometries. Some daily ground-speed variation is physically
 expected from Earth rotation and detection-height/deceleration differences;
@@ -127,14 +129,14 @@ same events; colours match Figure 3. Grey: radiant elevation (right axis).}
 \clearpage
 \textbf{Does fixing the speed reduce the daily variation?}
 
-For the same 867 events, we retain each fitted position and velocity direction
-and replace the ground-relative speed by 35.74 km\,s$^{-1}$, the highest
+For the same 980 events, we retain each fitted position and velocity direction
+and replace the ground-relative speed by 35.83 km\,s$^{-1}$, the highest
 original-phase hourly median among bins with at least ten meteors, before
 recomputing the rotation and zenithal-attraction corrections.
 There is no refitting or change in event selection.
 The daily variation is essentially unchanged: the recalibrated hourly-median
-span changes from $1.72^\circ$ to $1.77^\circ$ in longitude and from
-$1.28^\circ$ to $1.25^\circ$ in latitude.
+span changes from $1.82^\circ$ to $1.85^\circ$ in longitude and from
+$1.39^\circ$ to $1.32^\circ$ in latitude.
 
 \begin{figure}[h!]
 \centering
@@ -150,7 +152,7 @@ throughout. Intervals are 95\% event-bootstrap intervals.}
 
 We traced 53.5 MHz rays between the radar and each meteor through the
 \href{https://doi.org/10.1002/2016SW001593}{IRI-2016} background ionosphere
-for December 5--16, retaining all 867 events and their original pulse masks.
+for December 5--16, retaining all 980 events and their original pulse masks.
 Only plasma below the meteor contributes to this path.
 The spherical, horizontally stratified model uses
 $n^2=1-80.616N_e/f^2$, with $N_e$ in m$^{-3}$ and $f$ in Hz;
@@ -192,10 +194,10 @@ subtract the simulated trajectory-parameter bias and are approximate.
 Assumed ionosphere & Modeled $\beta$-bias span & Corrected $\beta$ span\\
  & $[{}^\circ]$ & $[{}^\circ]$\\
 \midrule
-None & --- & 1.28\\
-IRI & 0.004 & 1.28\\
-IRI + aurora, 110 km & 0.073 & 1.23\\
-IRI + aurora, 95 km & 0.253 & 1.49\\
+None & --- & 1.39\\
+IRI & 0.004 & 1.39\\
+IRI + aurora, 110 km & 0.073 & 1.44\\
+IRI + aurora, 95 km & 0.253 & 1.62\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -214,7 +216,7 @@ measurements to test.}
 \textbf{Beam-center steering-offset scan}
 
 We scanned 1,249 beam-center offsets within $1^\circ$ of zenith, on a
-$0.05^\circ$ east--north grid, using the same 867 meteors, including all 212
+$0.05^\circ$ east--north grid, using the same 980 meteors, including all 224
 December 12 events in this sample.
 An offset adds $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
 north receive direction cosines and recomputes the upward component.
@@ -233,17 +235,18 @@ all fits converged.
 \input{geminid_memo/figures/pointing_scan.include.tex}
 \caption{Hourly-median RMS relative to zero offset; blue indicates a reduction.
 The circle bounds the $1^\circ$ search cone. Cross: zero offset; open circle:
-latitude minimum; triangle: joint minimum. Grid values use local trajectory
-sensitivities; the marked solutions are checked by nonlinear refitting.}
+latitude minimum; triangle: joint minimum. Longitude uses the solar reference
+at detection time. Grid values use local trajectory sensitivities; the marked
+solutions are checked by nonlinear refitting.}
 \end{figure}
 
 \clearpage
 \textbf{Effect of a small steering offset}
 
-The latitude-minimizing offset is $0.05^\circ$ east and $0.40^\circ$ south.
-It reduces the hourly latitude RMS by about 42\%, but increases the longitude
+The latitude-minimizing offset is $0.10^\circ$ east and $0.35^\circ$ south.
+It reduces the hourly latitude RMS by about 34\%, but increases the longitude
 variation. The joint minimum, $0.10^\circ$ east and $0.20^\circ$ south,
-reduces the combined RMS by only about 6\%.
+reduces the combined RMS by only about 5\%.
 Thus a small pointing offset can explain part of the latitude variation,
 but does not remove the variation in both coordinates.
 This sensitivity test does not establish the true beam pointing.
@@ -256,9 +259,9 @@ This sensitivity test does not establish the true beam pointing.
  & \multicolumn{2}{c}{Hourly span $[{}^\circ]$}\\
  & East & North & Longitude & Latitude & Longitude & Latitude\\
 \midrule
-Zenith & 0.00 & 0.00 & 0.490 & 0.337 & 1.72 & 1.28\\
-Latitude minimum & 0.05 & $-0.40$ & 0.550 & 0.195 & 2.10 & 0.76\\
-Joint minimum & 0.10 & $-0.20$ & 0.510 & 0.232 & 1.92 & 0.99\\
+Zenith & 0.00 & 0.00 & 0.471 & 0.352 & 1.82 & 1.39\\
+Latitude minimum & 0.10 & $-0.35$ & 0.529 & 0.231 & 2.17 & 0.94\\
+Joint minimum & 0.10 & $-0.20$ & 0.497 & 0.259 & 2.01 & 1.08\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -267,7 +270,7 @@ Joint minimum & 0.10 & $-0.20$ & 0.510 & 0.232 & 1.92 & 0.99\\
 \centering
 \input{geminid_memo/figures/pointing_radiants.include.tex}
 \caption{Full nonlinear refits at the three marked steering offsets, with the
-same 867 meteors and original pulse masks, including December 12.
+same 980 meteors and original pulse masks, including December 12.
 Curves show the absolute radiant coordinates as direct hourly medians;
 error bars give 95\% event-bootstrap intervals for the zero-offset case.}
 \end{figure}
@@ -278,7 +281,7 @@ error bars give 95\% event-bootstrap intervals for the zero-offset case.}
 MAARSY uses REBOUND numerical orbit propagation, whereas WMPL uses analytic
 corrections; no substantial difference is expected, and the geocentric
 comparison shows close agreement.
-Using the same fitted states for 1,263 meteors, WMPL and our MAARSY
+Using the same fitted states for 980 meteors, WMPL and our MAARSY
 geocentric conversion agree to median differences of 0.051 m\,s$^{-1}$ in
 $V_g$ and 0.30 arcsec in radiant direction; this checks the conversion,
 not an independent trajectory fit.
@@ -321,54 +324,49 @@ print("RA, Dec [deg]:", np.degrees([orbit.ra_g, orbit.dec_g]))
 The flags apply Earth's rotation correction once to the ground-relative input.
 
 \clearpage
-\textbf{Complete paired sample: December 5--16, 2022}
+\textbf{Moving Geminid selection: December 5--16, 2022}
 
-The broad sample contains 1,263 paired events. The lower panels show direct
-hourly medians relative to each sample's overall median, without fitting a
-daily variation model.
+All 14,609 catalogue-accepted detections were considered without an upfront
+radiant or speed cut. One Earth-bound fitted state has no geocentric asymptote.
+The original-phase fits give 1,515 paired events in the broad shower context
+and 980 in the $5^\circ$, $30<V_g<40$ km\,s$^{-1}$ selection used above.
+The shower reference follows GMN as a function of detection solar longitude
+(\href{https://doi.org/10.1093/mnras/stab2557}{Moorhead et al., 2021}).
 
 \begin{figure}[h!]
 \centering
-\input{geminid_memo/phase_figures/geminid_gcrs_radiant_history.include.tex}
-\caption{All 1,263 paired events from the broad reference selection
-($10^\circ$ radiant radius and $28<V_g<42$ km\,s$^{-1}$).
-Top: individual geocentric radiants using the detection-time solar zero point;
-longitude is unwrapped around the reference median. Bottom: median-centered
-hourly medians, 95\% event-bootstrap intervals, and apparent radiant elevation
-on the right axes (dashed grey). All paired events, including outliers, remain
-in this overview. One accepted source event
-has an Earth-bound fitted state and no usable geocentric radiant; that
-exclusion is recorded separately.}
+\input{geminid_memo/figures/moving_selection_corrected.include.tex}
+\caption{Original and recalibrated radiants, using the detection-time solar
+reference throughout. Black: GMN reference; dashed: coordinate projections of
+the $5^\circ$ spherical cone. Blue and orange: selected events; orange marks
+newly selected events. Grey: other paired events in the moving $15^\circ$,
+$28<V_g<42$ km\,s$^{-1}$ context. The same membership is held across both fits.}
 \end{figure}
 \clearpage
-\textbf{Short-baseline check of the high-latitude outliers}
+\textbf{The selection is a spherical cone, not a longitude interval}
 
-The re-imaging used in this comparison does use the three hexagon baselines
-(10.58 m) to choose among near-equal anemone peaks (28--56 m baselines).
-However, anemone compatibility is imposed first, and subsequent pulses follow
-the strongest-pulse branch. This is not an independent hexagon consistency test.
-We therefore estimated the hexagon directions separately, without an anemone
-guide, for every recorded pulse of all 1,263 paired events.
-
-Of the 47 recalibrated points with $\beta\geq16^\circ$, 46 fall outside a
-moving $5^\circ$ Geminid cone when membership is evaluated using the original
-catalogue state. The reference follows the GMN shower radiant as a function
-of solar longitude (\href{https://doi.org/10.1093/mnras/stab2557}{Moorhead et al., 2021}).
-With the same $30<V_g<40$ km\,s$^{-1}$ bounds, this selects 932 of the existing
-paired events, including 212 on December 12. It does not recover events absent
-from the original broad selection. Some drift in solar-centered longitude
-is intrinsic to the shower; a moving selection does not remove that drift.
+A point inside the projected longitude interval can still lie outside the
+cone in latitude. Among the December 5--11 comparison events, 55 rejected
+points lie within $5^\circ$ in longitude but outside the full radiant cone;
+22 other events inside the cone fail the speed condition.
+All dates use the same moving cone and speed condition, with 224 selected
+events on December 12.
 
 \begin{figure}[h!]
 \centering
-\input{geminid_memo/hex_figures/moving_radiant_selection.include.tex}
-\caption{Recalibrated radiants and the moving GMN reference (black).
-Blue: members selected using the original catalogue state; grey: other paired
-events; orange: all $\beta\geq16^\circ$ outliers, retained for inspection.}
+\input{geminid_memo/figures/moving_selection_cone.include.tex}
+\caption{Original-phase radiant offsets from the moving shower reference in
+an equidistant angular projection. The circle is the actual $5^\circ$ cone.
+Blue: selected; orange: inside the cone but outside $30<V_g<40$ km\,s$^{-1}$;
+grey: outside the cone. Both angular coordinates enter the selection.}
 \end{figure}
 
 \clearpage
 \textbf{Flagging suspected sidelobe and interferometer-alias detections}
+
+The current re-imaging uses the three hexagon baselines (10.58 m) to choose
+among near-equal anemone peaks (28--56 m baselines), followed by continuity
+tracking from the strongest pulse. This is not an independent hexagon veto.
 
 The useful test is whether the recorded cross-phases support a common meteor
 track, with enough signal to distinguish competing interferometer branches.

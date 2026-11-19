@@ -71,4 +71,19 @@ mod tests {
             .member(&[90., -80., 34000., 0., 10., 251.], 0.1, 30000., 40000.)
             .unwrap());
     }
+    #[test]
+    fn projected_longitude_interval_is_not_the_spherical_cone() {
+        let s = MovingShower {
+            table: vec![250., 209., 11., 34., 1.5, 252., 209., 11., 34., 1.5],
+        };
+        assert!(s
+            .member(&[0., 0., 34000., 213., 11., 251.], 5., 30000., 40000.)
+            .unwrap());
+        assert!(!s
+            .member(&[0., 0., 34000., 213., 15., 251.], 5., 30000., 40000.)
+            .unwrap());
+        assert!(!s
+            .member(&[0., 0., 29999., 209., 11., 251.], 5., 30000., 40000.)
+            .unwrap());
+    }
 }

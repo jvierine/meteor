@@ -319,42 +319,6 @@ mod pipeline {
         )?;
         Ok(())
     }
-    fn moving_member(r: &[f64; 6], table: &[f64], radius: f64, lo: f64, hi: f64) -> Result<bool> {
-        let n = table.len() / 5;
-        ensure!(
-            n >= 2 && table.len() == 5 * n,
-            "invalid moving shower table"
-        );
-        ensure!(
-            r[5] >= table[0] - 1. && r[5] <= table[5 * (n - 1)] + 1.,
-            "outside shower table dates"
-        );
-        let j = (0..n)
-            .take_while(|i| table[5 * i] <= r[5])
-            .last()
-            .unwrap_or(0)
-            .min(n - 2);
-        let w = ((r[5] - table[5 * j]) / (table[5 * (j + 1)] - table[5 * j])).clamp(0., 1.);
-        let lon = table[5 * j + 1] + w * (table[5 * (j + 1) + 1] - table[5 * j + 1]);
-        let lat = table[5 * j + 2] + w * (table[5 * (j + 1) + 2] - table[5 * j + 2]);
-        let cos_sep = r[4].to_radians().sin() * lat.to_radians().sin()
-            + r[4].to_radians().cos() * lat.to_radians().cos() * (r[3] - lon).to_radians().cos();
-        Ok(r[2] >= lo && r[2] <= hi && cos_sep >= radius.to_radians().cos())
-    }
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-        #[test]
-        fn moving_cone_wraps_longitude_and_uses_epoch() {
-            let t = [250., 359., 10., 34., 1.5, 252., 361., 10., 34., 1.5];
-            assert!(
-                moving_member(&[0., 0., 34000., 0., 10., 251.], &t, 0.1, 30000., 40000.).unwrap()
-            );
-            assert!(
-                !moving_member(&[0., 0., 34000., 0., 10., 250.], &t, 0.1, 30000., 40000.).unwrap()
-            );
-        }
-    }
 }
 #[cfg(feature = "pipeline")]
 fn main() -> anyhow::Result<()> {
