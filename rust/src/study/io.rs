@@ -500,8 +500,11 @@ pub fn text_data(g: &Group, name: &str, values: &[String]) -> Result<()> {
 /// Preserve explicitly audited experiment-mode exclusions in downstream products.
 pub fn calibration_exclusions(source: &Group, destination: &Group) -> Result<()> {
     if !source.link_exists("excluded_event_name") { return Ok(()); }
+    let count = source.dataset("excluded_events")?.read_scalar::<u64>()? as usize;
     for key in ["excluded_event_name", "excluded_experiment_tag", "excluded_experiment_comment", "excluded_reason", "requested_observation_days"] {
-        text_data(destination, key, &strings(&source.dataset(key)?)?)?;
+        let values = strings(&source.dataset(key)?)?;
+        ensure!(key == "requested_observation_days" || values.len() == count, "inconsistent exclusion audit: {key}");
+        text_data(destination, key, &values)?;
     }
     for key in ["accepted_source_events", "excluded_events"] {
         scalar(destination, key, &source.dataset(key)?.read_scalar::<u64>()?)?;
@@ -768,6 +771,25 @@ pub fn sidecar(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn experiment_exclusion_audit_survives_publication_copy() {
+        let root = std::env::temp_dir().join(format!("maarsy-exclusions-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        {
+            let source = hdf5::File::create(root.join("source.h5")).unwrap();
+            let output = hdf5::File::create(root.join("output.h5")).unwrap();
+            for (key, value) in [("excluded_event_name", "20160610_event.ud3.h5"), ("excluded_experiment_tag", "meso017ann"), ("excluded_experiment_comment", "one anemone TX"), ("excluded_reason", "different transmit mode"), ("requested_observation_days", "20160610")] {
+                super::text_data(&source, key, &[value.into()]).unwrap();
+            }
+            super::scalar(&source, "excluded_events", &1_u64).unwrap();
+            super::scalar(&source, "accepted_source_events", &21_u64).unwrap();
+            super::calibration_exclusions(&source, &output).unwrap();
+            assert_eq!(super::strings(&output.dataset("excluded_experiment_tag").unwrap()).unwrap(), ["meso017ann"]);
+            assert_eq!(output.dataset("excluded_events").unwrap().read_scalar::<u64>().unwrap(), 1);
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn four_spaced_dates_preserve_all_entries_and_reject_duplicates() {
         let root = std::env::temp_dir().join(format!("maarsy-four-days-{}", std::process::id()));
