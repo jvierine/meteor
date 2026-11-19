@@ -41,8 +41,13 @@ Pilot: 20 evenly spaced broad candidates each from GEM 2018 and ETA 2018,
 independent native audit found 0 missing, 0 nonconverged fits, and 0 nonfinite
 radiants. This validates pipeline operation, not an absolute pointing solution.
 
-Full run: `rust/ops/maarsy_shower_elevation.sh`, 128 native MPI ranks on Avaruus,
-after source transfer. Revontuli is busy with a separate 88-rank WMPL run;
+Full run: `rust/ops/maarsy_shower_elevation.sh`, 128 native MPI ranks on Avaruus.
+Started as `maarsy-shower-elevation-multiyear-20261119.service`, verified active
+and running; log is `paired_fits.log`. Source transfer was verified with a
+second explicit no-multiplexing rsync dry run: all 6684 files matched, 0 files
+needed transfer, 2156961153 total source bytes. An earlier rsync SSH connection
+lingered after its transfer processes exited; it was closed only after verifying
+the complete manifest independently. Revontuli is busy with a separate 88-rank WMPL run;
 do not stop it or oversubscribe it with another large fitting campaign.
 
 Run directories:
