@@ -2,7 +2,7 @@
 % Full accepted-source original-phase run: cf15d3d, 14609 sources; identical
 % existing full fits reused explicitly. Final selection is on original_gcrs.
 % Phase arrays in all resulting fits were checked against the input calibration.
-% All sensitivity figures and the secondary WMPL check use the 980-event core.
+% The steering analysis uses the 442-event <0.5-degree subset of the 980-event core.
 % Calibration: /mnt/data/juha/maarsy/2022/12/phase_calibration.h5.
 % WMPL is unmodified upstream 2d51ef30a6efc34c1af873efc900252732dc2fd5;
 % secondary Python wrapper: rust/reference/wmpl_orbit_check.py.
@@ -32,8 +32,84 @@ One updated catalogue file will be provided on the existing Zenodo record
 with the requested parameter changes.
 Fixing the fitted speed does not remove the diurnal radiant variation.
 The modeled IRI background ionosphere also has too small an effect to explain it.
-A subdegree beam-center offset reduces the latitude variation, but worsens
-the longitude variation.
+A latitude-only steering scan of 442 well-constrained Geminids finds an
+offset of $0.50^\circ$ east and $0.30^\circ$ south. Full nonlinear refits
+reduce the RMS variation of elevation-bin latitude medians from
+$0.201^\circ$ to $0.023^\circ$.
+
+\clearpage
+\textbf{Main result: flattening the radiant-elevation dependence}
+
+An additional steering offset nearly removes the dependence of Geminid
+ecliptic latitude on radiant elevation angle
+(Figure~\ref{fig:steering-elevation-latitude}). Starting from the December
+meteor phase calibration, the best grid offset is $0.50^\circ$ east and
+$0.30^\circ$ south. The full nonlinear trajectory refits reduce the RMS
+variation of the latitude-bin medians by 88\%, from $0.201^\circ$ to
+$0.023^\circ$; their maximum--minimum span falls from $0.531^\circ$ to
+$0.069^\circ$. These statistics describe variation between elevation bins,
+not the scatter or uncertainty of individual meteors.
+
+We use only the 442 members of the fixed 980-event Geminid sample whose
+reference longitude and latitude standard deviations are both below
+$0.5^\circ$. These are the uncertainties stored in the legacy catalogue,
+not estimates of the total calibration error. The predictor is the apparent
+radiant elevation from the original-phase GCRS fit and is held fixed while
+steering changes. Both phase comparisons retain the same events and pulse
+masks.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_elevation_latitude.include.tex}
+\caption{The key steering comparison: actual ecliptic latitude $\beta$
+against apparent radiant elevation angle for the 442 selected Geminids.
+Blue: monthly meteor phase calibration. Orange: the additional
+$0.50^\circ$ east, $0.30^\circ$ south steering offset. Dots show individual
+events; connected markers show medians in fixed $10^\circ$ elevation bins,
+with 95\% event-bootstrap intervals. The adjusted medians are nearly flat.
+All 884 nonlinear fits at zero and the preferred offset converged.}
+\label{fig:steering-elevation-latitude}
+\end{figure}
+
+\clearpage
+\textbf{Latitude-only steering scan and uncertainty}
+
+We scanned 1,249 east--north offsets on a $0.05^\circ$ grid within
+$1^\circ$ of zenith (Figure~\ref{fig:steering-elevation-scan}). For each
+offset, we minimize the RMS of the elevation-bin latitude medians about
+their mean, giving each populated bin equal weight. Longitude is not part
+of the objective. The five bins from $10^\circ$ to $60^\circ$ contain
+123, 94, 79, 82 and 63 events. One selected event below $10^\circ$ remains
+in the scatter plot but does not contribute a bin median: a bin must
+contain at least five events.
+
+Offsets add $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
+north receive direction cosines, with the upward component recomputed to
+retain unit length. Measured range, Doppler and pulse masks are unchanged.
+The grid uses local trajectory sensitivities; the zero offset and latitude
+minimum are then evaluated with full nonlinear GCRS trajectory refits.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_elevation_objective.include.tex}
+\caption{Latitude-only steering objective for the $<0.5^\circ$ uncertainty
+subset. Colour shows the elevation-bin latitude RMS relative to the
+zero-offset value, using local trajectory sensitivities. White circle:
+current monthly calibration. White triangle: the grid minimum at
+$0.50^\circ$ east and $0.30^\circ$ south. The broad east--west valley
+indicates that the eastward component is less tightly constrained.}
+\label{fig:steering-elevation-scan}
+\end{figure}
+
+Resampling events within the fixed elevation bins 200 times gives conditional
+95\% intervals of $-0.05^\circ$ to $+0.90^\circ$ east and
+$-0.40^\circ$ to $-0.20^\circ$ north for the grid optimum. These intervals
+are conditional on the local trajectory response and the uncertainty-selected
+sample. The same events determine and evaluate the offset, so the flattening
+is a steering-sensitivity result rather than an independent measurement of
+absolute beam pointing. The monthly phase-calibration files are unchanged.
+
+\clearpage
 
 \textbf{1. What does \texttt{vels} mean?}
 Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
@@ -85,14 +161,16 @@ comparison; these are not simply the archived orbit values.
 
 \begin{figure}[h!]
 \centering
-\input{geminid_memo/figures/geminid_daily_radiants.include.tex}
-\caption{Hourly medians and 95\% event-bootstrap intervals,
-relative to each sample's overall median. Dashed grey: apparent radiant elevation
-(right axes), not the echo's viewing elevation.}
+\input{geminid_memo/figures/geminid_latitude_vs_radiant_elevation.include.tex}
+\caption{Actual ecliptic latitude against apparent radiant elevation angle
+for all 980 paired Geminids, before and after the monthly phase recalibration.
+Markers show medians in $10^\circ$ elevation bins with 95\% event-bootstrap
+intervals. This comparison does not include the additional steering offset
+in Figure~\ref{fig:steering-elevation-latitude}.}
 \end{figure}
 
-The curves are direct hourly medians; no daily harmonic or solar-trend model
-is fitted. The intervals describe event resampling and exclude systematic
+The curves are direct elevation-bin medians. The intervals describe event
+resampling and exclude systematic
 calibration and trajectory-model uncertainty.
 
 \clearpage
@@ -122,9 +200,11 @@ variation in this plot alone does not establish a speed bias.
 
 \begin{figure}[h!]
 \centering
-\input{geminid_memo/figures/geminid_ground_speed_and_sensitivity_compact.include.tex}
-\caption{Hourly fitted ground speed and speed-only radiant sensitivity for the
-same events; colours match Figure 3. Grey: radiant elevation (right axis).}
+\input{geminid_memo/figures/geminid_ground_speed_vs_radiant_elevation.include.tex}
+\caption{Fitted ground speed against apparent radiant elevation angle for
+the same 980 events, using the original and monthly-recalibrated phases.
+Curves show medians in $10^\circ$ elevation bins with 95\% event-bootstrap
+intervals.}
 \end{figure}
 
 \clearpage
@@ -211,69 +291,6 @@ profiles, each centered on its overall median. Error bars show 95\%
 event-bootstrap intervals for the measured medians. The daily pattern remains;
 time-varying auroral structures require contemporaneous electron-density
 measurements to test.}
-\end{figure}
-
-\clearpage
-\textbf{Beam-center steering-offset scan}
-
-We scanned 1,249 beam-center offsets within $1^\circ$ of zenith, on a
-$0.05^\circ$ east--north grid, using the same 980 meteors, including all 224
-December 12 events in this sample.
-An offset adds $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
-north receive direction cosines and recomputes the upward component.
-This represents an offset in the beam center assumed during phase calibration;
-range, Doppler, pulse masks and event selection remain fixed.
-
-The grid uses local trajectory sensitivities and direct hourly medians.
-We minimize the RMS of those medians about their mean, giving equal weight
-to hours with at least five events, without fitting a daily harmonic.
-The zero offset, latitude minimum and joint longitude--latitude minimum
-were then checked with full nonlinear trajectory refits to the measured data;
-all fits converged.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/pointing_scan.include.tex}
-\caption{Hourly-median RMS relative to zero offset; blue indicates a reduction.
-The circle bounds the $1^\circ$ search cone. Cross: zero offset; open circle:
-latitude minimum; triangle: joint minimum. Longitude uses the solar reference
-at detection time. Grid values use local trajectory sensitivities; the marked
-solutions are checked by nonlinear refitting.}
-\end{figure}
-
-\clearpage
-\textbf{Effect of a small steering offset}
-
-The latitude-minimizing offset is $0.10^\circ$ east and $0.35^\circ$ south.
-It reduces the hourly latitude RMS by about 34\%, but increases the longitude
-variation. The joint minimum, $0.10^\circ$ east and $0.20^\circ$ south,
-reduces the combined RMS by only about 5\%.
-Thus a small pointing offset can explain part of the latitude variation,
-but does not remove the variation in both coordinates.
-This sensitivity test does not establish the true beam pointing.
-
-\begin{center}
-\begin{tabular}{lrrrrrr}
-\toprule
- & \multicolumn{2}{c}{Offset $[{}^\circ]$}
- & \multicolumn{2}{c}{Hourly RMS $[{}^\circ]$}
- & \multicolumn{2}{c}{Hourly span $[{}^\circ]$}\\
- & East & North & Longitude & Latitude & Longitude & Latitude\\
-\midrule
-Zenith & 0.00 & 0.00 & 0.471 & 0.352 & 1.82 & 1.39\\
-Latitude minimum & 0.10 & $-0.35$ & 0.529 & 0.231 & 2.17 & 0.94\\
-Joint minimum & 0.10 & $-0.20$ & 0.497 & 0.259 & 2.01 & 1.08\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/pointing_radiants.include.tex}
-\caption{Full nonlinear refits at the three marked steering offsets, with the
-same 980 meteors and original pulse masks, including December 12.
-Curves show the absolute radiant coordinates as direct hourly medians;
-error bars give 95\% event-bootstrap intervals for the zero-offset case.}
 \end{figure}
 
 \clearpage

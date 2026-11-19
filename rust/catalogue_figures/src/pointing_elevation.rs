@@ -39,111 +39,136 @@ pub fn render(spec: &Value, dest: &Path) -> Result<()> {
             .count(),
         draws.len() / 2
     );
-    let mut rng = StdRng::seed_from_u64(20261119);
-    let mut f = ArticleLayout::new(179.324, 11.)?.figure(1., 100.)?;
-    f.labels.push(Label::new(format!(r"$N={}\quad E={:+.2}^\circ,\ N={:+.2}^\circ\quad\max(\sigma_\lambda,\sigma_\beta)<0.5^\circ$", spec["events"].as_u64().unwrap(),offset[0],offset[1]),89.,6.));
-    for axis in 0..2 {
-        let raw: Vec<_> = cases
-            .iter()
-            .map(|c| super::numbers(&c["axes"][axis]["raw"]))
-            .collect();
-        let low = raw.iter().flatten().copied().fold(f64::INFINITY, f64::min);
-        let high = raw
-            .iter()
-            .flatten()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
-        let pad = (high - low) * 0.08;
-        let mut a = Axes::new(
-            [0., 60.],
-            [low - pad, high + pad],
-            r"$\mathrm{Radiant\ elevation}\;[{}^\circ]$",
-            if axis == 0 {
-                r"$\lambda-\lambda_\odot\;[{}^\circ]$"
-            } else {
-                r"$\beta\;[{}^\circ]$"
-            },
-        );
-        a.xticks = vec![0., 20., 40., 60.];
-        let mut p = Panel::new(Rect::new(21. + 86. * axis as f64, 29., 59., 48.), a);
-        for c in 0..2 {
-            let style = LineStyle::for_series(c);
-            let rgb = [1, 3, 5]
-                .map(|i| u8::from_str_radix(&style.color[i..i + 2], 16).unwrap() as f64 / 255.);
-            let dots: Vec<_> = x.iter().zip(&raw[c]).map(|(x, y)| [*x, *y]).collect();
-            p.markers(
-                &mut f,
-                &dots,
-                &MarkerStyle {
-                    shape: MarkerShape::Circle,
-                    size_pt: 1.2,
-                    color: rgb.map(|v| 0.2 + 0.8 * v),
+    for latitude_only in [false, true] {
+        let mut rng = StdRng::seed_from_u64(20261119);
+        let mut f = ArticleLayout::new(179.324, 11.)?
+            .figure(if latitude_only { 0.65 } else { 1. }, 100.)?;
+        if latitude_only {
+            f.labels.push(Label::new(
+                format!(
+                    r"$N={}\quad E={:+.2}^\circ,\ N={:+.2}^\circ$",
+                    spec["events"].as_u64().unwrap(),
+                    offset[0],
+                    offset[1]
+                ),
+                58.,
+                6.,
+            ));
+        } else {
+            f.labels.push(Label::new(format!(r"$N={}\quad E={:+.2}^\circ,\ N={:+.2}^\circ\quad\max(\sigma_\lambda,\sigma_\beta)<0.5^\circ$", spec["events"].as_u64().unwrap(),offset[0],offset[1]),89.,6.));
+        }
+        for axis in if latitude_only { vec![1] } else { vec![0, 1] } {
+            let raw: Vec<_> = cases
+                .iter()
+                .map(|c| super::numbers(&c["axes"][axis]["raw"]))
+                .collect();
+            let low = raw.iter().flatten().copied().fold(f64::INFINITY, f64::min);
+            let high = raw
+                .iter()
+                .flatten()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let pad = (high - low) * 0.08;
+            let mut a = Axes::new(
+                [0., 60.],
+                [low - pad, high + pad],
+                r"$\mathrm{Radiant\ elevation\ angle}\;[{}^\circ]$",
+                if axis == 0 {
+                    r"$\lambda-\lambda_\odot\;[{}^\circ]$"
+                } else {
+                    r"$\beta\;[{}^\circ]$"
                 },
-            )?;
-            let points: Vec<_> = cases[c]["axes"][axis]["bins"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|b| [b[0].as_f64().unwrap(), b[1].as_f64().unwrap()])
-                .collect();
-            let bounds: Vec<_> = points
-                .iter()
-                .map(|p| {
-                    let lo = (p[0] / 10.).floor() * 10.;
-                    let y: Vec<_> = x
-                        .iter()
-                        .zip(&raw[c])
-                        .filter(|(e, _)| **e >= lo && **e < lo + 10.)
-                        .map(|(_, y)| *y)
-                        .collect();
-                    let medians: Vec<_> = (0..1000)
-                        .map(|_| {
-                            super::quantile(
-                                &(0..y.len())
-                                    .map(|_| y[rng.gen_range(0..y.len())])
-                                    .collect::<Vec<_>>(),
-                                0.5,
-                            )
-                        })
-                        .collect();
-                    [
-                        super::quantile(&medians, 0.025),
-                        super::quantile(&medians, 0.975),
-                    ]
-                })
-                .collect();
-            p.errorbars(&points, None, Some(&bounds), &style.color, 0.8, 2., 1.)?;
-            let mut line = style.line(points.clone());
-            line.width_pt = 1.3;
-            p.push(Layer::Line(line));
-            p.markers(
-                &mut f,
-                &points,
-                &MarkerStyle {
-                    shape: if c == 0 {
-                        MarkerShape::Circle
-                    } else {
-                        MarkerShape::Triangle
+            );
+            a.xticks = vec![0., 20., 40., 60.];
+            let mut p = Panel::new(
+                if latitude_only {
+                    Rect::new(20., 29., 86., 48.)
+                } else {
+                    Rect::new(21. + 86. * axis as f64, 29., 59., 48.)
+                },
+                a,
+            );
+            for c in 0..2 {
+                let style = LineStyle::for_series(c);
+                let rgb = [1, 3, 5]
+                    .map(|i| u8::from_str_radix(&style.color[i..i + 2], 16).unwrap() as f64 / 255.);
+                let dots: Vec<_> = x.iter().zip(&raw[c]).map(|(x, y)| [*x, *y]).collect();
+                p.markers(
+                    &mut f,
+                    &dots,
+                    &MarkerStyle {
+                        shape: MarkerShape::Circle,
+                        size_pt: 1.2,
+                        color: rgb.map(|v| 0.2 + 0.8 * v),
                     },
-                    size_pt: 4.,
-                    color: rgb,
-                },
-            )?;
+                )?;
+                let points: Vec<_> = cases[c]["axes"][axis]["bins"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|b| [b[0].as_f64().unwrap(), b[1].as_f64().unwrap()])
+                    .collect();
+                let bounds: Vec<_> = points
+                    .iter()
+                    .map(|p| {
+                        let lo = (p[0] / 10.).floor() * 10.;
+                        let y: Vec<_> = x
+                            .iter()
+                            .zip(&raw[c])
+                            .filter(|(e, _)| **e >= lo && **e < lo + 10.)
+                            .map(|(_, y)| *y)
+                            .collect();
+                        let medians: Vec<_> = (0..1000)
+                            .map(|_| {
+                                super::quantile(
+                                    &(0..y.len())
+                                        .map(|_| y[rng.gen_range(0..y.len())])
+                                        .collect::<Vec<_>>(),
+                                    0.5,
+                                )
+                            })
+                            .collect();
+                        [
+                            super::quantile(&medians, 0.025),
+                            super::quantile(&medians, 0.975),
+                        ]
+                    })
+                    .collect();
+                p.errorbars(&points, None, Some(&bounds), &style.color, 0.8, 2., 1.)?;
+                let mut line = style.line(points.clone());
+                line.width_pt = 1.3;
+                p.push(Layer::Line(line));
+                p.markers(
+                    &mut f,
+                    &points,
+                    &MarkerStyle {
+                        shape: if c == 0 {
+                            MarkerShape::Circle
+                        } else {
+                            MarkerShape::Triangle
+                        },
+                        size_pt: 4.,
+                        color: rgb,
+                    },
+                )?;
+            }
+            if axis == 0 || latitude_only {
+                let mut legend = Legend::new(vec![
+                    LegendEntry::line("Monthly calibration", LineStyle::for_series(0).color),
+                    LegendEntry::line("Steering adjusted", LineStyle::for_series(1).color),
+                ]);
+                legend.position = LegendPosition::OutsideAboveCenter;
+                p.legend = Some(legend);
+            }
+            f.panels.push(p);
         }
-        if axis == 0 {
-            let mut legend = Legend::new(vec![
-                LegendEntry::line("Monthly calibration", LineStyle::for_series(0).color),
-                LegendEntry::line("Steering adjusted", LineStyle::for_series(1).color),
-            ]);
-            legend.position = LegendPosition::OutsideAboveCenter;
-            p.legend = Some(legend);
-        }
-        f.panels.push(p);
+        let name = if latitude_only {
+            "pointing_elevation_latitude.pdf"
+        } else {
+            "pointing_elevation_radiants.pdf"
+        };
+        f.save_for_article(dest.join(name), &format!("figures/{name}"))?;
     }
-    f.save_for_article(
-        dest.join("pointing_elevation_radiants.pdf"),
-        "figures/pointing_elevation_radiants.pdf",
-    )?;
     let step = spec["step_deg"].as_f64().unwrap();
     let n = (2. / step).round() as usize + 1;
     let grid = spec["offset_grid_deg"].as_array().unwrap();
