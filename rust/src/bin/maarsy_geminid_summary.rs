@@ -17,6 +17,9 @@ mod pipeline {
         /// Restrict reads to event names in an existing broader paired sample.
         #[arg(long)]
         event_list: Option<PathBuf>,
+        /// GMN moving SCE radiant reference; membership uses the original state.
+        #[arg(long)]
+        moving_reference: Option<PathBuf>,
         /// Exclude calibration dates without changing shower membership or pulse masks.
         #[arg(long)]
         minimum_epoch_utc: Option<f64>,
@@ -39,6 +42,15 @@ mod pipeline {
     pub fn run() -> Result<()> {
         let args = Args::parse();
         std::fs::create_dir_all(&args.output)?;
+        let moving = args
+            .moving_reference
+            .as_ref()
+            .map(|path| -> Result<Vec<f64>> {
+                Ok(hdf5::File::open(path)?
+                    .dataset("solar_longitude_sce_longitude_beta_vg_dispersion")?
+                    .read_raw::<f64>()?)
+            })
+            .transpose()?;
         let excluded_days: Vec<f64> = args
             .exclude_utc_date
             .iter()
@@ -89,12 +101,23 @@ mod pipeline {
                 .read_raw::<f64>()?
                 .try_into()
                 .map_err(|_| anyhow::anyhow!("reference radiant dimensions"))?;
-            if !geminid_with_limits(
-                &reference,
-                args.radiant_radius_deg,
-                args.geocentric_speed_min,
-                args.geocentric_speed_max,
-            ) {
+            let member = if let Some(table) = &moving {
+                moving_member(
+                    &reference,
+                    table,
+                    args.radiant_radius_deg,
+                    args.geocentric_speed_min,
+                    args.geocentric_speed_max,
+                )?
+            } else {
+                geminid_with_limits(
+                    &reference,
+                    args.radiant_radius_deg,
+                    args.geocentric_speed_min,
+                    args.geocentric_speed_max,
+                )
+            };
+            if !member {
                 continue;
             }
             members += 1;
@@ -154,6 +177,15 @@ mod pipeline {
         io::text_data(&output, "event_name", &names)?;
         io::text_data(&output, "excluded_events", &excluded)?;
         io::scalar(&output, "reference_selected_geminids", &(members as u64))?;
+        io::text_attr(
+            &output,
+            "radiant_selection_reference",
+            if moving.is_some() {
+                "Original reference state within a spherical cone about the interpolated GMN shower radiant at detection solar longitude; fixed across refits"
+            } else {
+                "Original reference state within fixed equatorial Geminid cone; fixed across refits"
+            },
+        )?;
         io::scalar(
             &output,
             "radiant_selection_radius_deg",
@@ -273,10 +305,46 @@ mod pipeline {
         std::fs::write(
             args.output.join("plot_spec.json"),
             serde_json::to_vec(
-                &json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"minimum_epoch_utc":args.minimum_epoch_utc,"radiant_radius_deg":args.radiant_radius_deg,"geocentric_speed_bounds_mps":[args.geocentric_speed_min,args.geocentric_speed_max],"december_utc_day":day,"series":series}),
+                &json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"minimum_epoch_utc":args.minimum_epoch_utc,"moving_reference":moving.is_some(),"radiant_radius_deg":args.radiant_radius_deg,"geocentric_speed_bounds_mps":[args.geocentric_speed_min,args.geocentric_speed_max],"december_utc_day":day,"series":series}),
             )?,
         )?;
         Ok(())
+    }
+    fn moving_member(r: &[f64; 6], table: &[f64], radius: f64, lo: f64, hi: f64) -> Result<bool> {
+        let n = table.len() / 5;
+        ensure!(
+            n >= 2 && table.len() == 5 * n,
+            "invalid moving shower table"
+        );
+        ensure!(
+            r[5] >= table[0] - 1. && r[5] <= table[5 * (n - 1)] + 1.,
+            "outside shower table dates"
+        );
+        let j = (0..n)
+            .take_while(|i| table[5 * i] <= r[5])
+            .last()
+            .unwrap_or(0)
+            .min(n - 2);
+        let w = ((r[5] - table[5 * j]) / (table[5 * (j + 1)] - table[5 * j])).clamp(0., 1.);
+        let lon = table[5 * j + 1] + w * (table[5 * (j + 1) + 1] - table[5 * j + 1]);
+        let lat = table[5 * j + 2] + w * (table[5 * (j + 1) + 2] - table[5 * j + 2]);
+        let cos_sep = r[4].to_radians().sin() * lat.to_radians().sin()
+            + r[4].to_radians().cos() * lat.to_radians().cos() * (r[3] - lon).to_radians().cos();
+        Ok(r[2] >= lo && r[2] <= hi && cos_sep >= radius.to_radians().cos())
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn moving_cone_wraps_longitude_and_uses_epoch() {
+            let t = [250., 359., 10., 34., 1.5, 252., 361., 10., 34., 1.5];
+            assert!(
+                moving_member(&[0., 0., 34000., 0., 10., 251.], &t, 0.1, 30000., 40000.).unwrap()
+            );
+            assert!(
+                !moving_member(&[0., 0., 34000., 0., 10., 250.], &t, 0.1, 30000., 40000.).unwrap()
+            );
+        }
     }
 }
 #[cfg(feature = "pipeline")]
