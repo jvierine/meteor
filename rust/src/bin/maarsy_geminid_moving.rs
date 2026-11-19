@@ -114,6 +114,18 @@ mod pipeline {
                         continue;
                     }
                     let cached = hdf5::File::open(&source)?;
+                    let cached_phase = cached
+                        .dataset("phase_correction_rad")
+                        .and_then(|d| d.read_raw::<f64>())
+                        .unwrap_or_default();
+                    if cached_phase.len() != 16
+                        || cached_phase
+                            .iter()
+                            .zip(&phase)
+                            .any(|(x, y)| !x.is_finite() || (x - y).abs() > 1e-12)
+                    {
+                        continue;
+                    }
                     let reusable = ["original_enu", "original_gcrs", "calibrated_gcrs"]
                         .iter()
                         .all(|case| {
@@ -135,7 +147,13 @@ mod pipeline {
                     std::fs::copy(source, &tmp)?;
                     let h = hdf5::File::open_rw(&tmp)?;
                     h.dataset("geminid_member")?.write_scalar(&member)?;
-                    io::text_attr(&h, "unrestricted_admission", ADMISSION)?;
+                    if !h
+                        .attr_names()?
+                        .iter()
+                        .any(|n| n == "unrestricted_admission")
+                    {
+                        io::text_attr(&h, "unrestricted_admission", ADMISSION)?;
+                    }
                     h.flush()?;
                     drop(h);
                     std::fs::rename(&tmp, &dest)?;

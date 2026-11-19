@@ -27,6 +27,9 @@ mod pipeline {
         /// Fix membership on this original-phase state across both phase fits.
         #[arg(long,default_value="reference_radiant",value_parser=["reference_radiant","original_gcrs/radiant"])]
         selection_state: String,
+        /// Verify that each fit used the specified receiver phase correction.
+        #[arg(long)]
+        calibration: Option<PathBuf>,
         /// Exclude calibration dates without changing shower membership or pulse masks.
         #[arg(long)]
         minimum_epoch_utc: Option<f64>,
@@ -49,6 +52,15 @@ mod pipeline {
     pub fn run() -> Result<()> {
         let args = Args::parse();
         std::fs::create_dir_all(&args.output)?;
+        let phase_check = args
+            .calibration
+            .as_ref()
+            .map(|p| -> Result<Vec<f64>> {
+                Ok(hdf5::File::open(p)?
+                    .dataset("phase_correction_rad")?
+                    .read_raw::<f64>()?)
+            })
+            .transpose()?;
         let moving = args
             .moving_reference
             .as_ref()
@@ -86,6 +98,19 @@ mod pipeline {
         let mut members = 0;
         for path in paths {
             let h = hdf5::File::open(&path)?;
+            if let Some(expected) = &phase_check {
+                let actual = h.dataset("phase_correction_rad")?.read_raw::<f64>()?;
+                ensure!(
+                    actual.len() == 16
+                        && expected.len() == 16
+                        && actual
+                            .iter()
+                            .zip(expected)
+                            .all(|(a, b)| a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-12),
+                    "phase calibration mismatch in {}",
+                    path.display()
+                );
+            }
             let epoch = h.dataset("epoch_utc_unix")?.read_scalar::<f64>()?;
             if args.minimum_epoch_utc.is_some_and(|t| epoch < t) {
                 continue;
