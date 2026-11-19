@@ -1,6 +1,10 @@
 //! Paired radiant histories and direct hourly medians, native HDF5.
 #[cfg(feature = "pipeline")]
+#[path = "support/geminid_window.rs"]
+mod geminid_window;
+#[cfg(feature = "pipeline")]
 mod pipeline {
+    use super::geminid_window::MovingShower;
     use anyhow::{ensure, Result};
     use clap::Parser;
     use maarsy_native::study::{io, radiant::geminid_with_limits};
@@ -20,6 +24,9 @@ mod pipeline {
         /// GMN moving SCE radiant reference; membership uses the original state.
         #[arg(long)]
         moving_reference: Option<PathBuf>,
+        /// Fix membership on this original-phase state across both phase fits.
+        #[arg(long,default_value="reference_radiant",value_parser=["reference_radiant","original_gcrs/radiant"])]
+        selection_state: String,
         /// Exclude calibration dates without changing shower membership or pulse masks.
         #[arg(long)]
         minimum_epoch_utc: Option<f64>,
@@ -45,11 +52,7 @@ mod pipeline {
         let moving = args
             .moving_reference
             .as_ref()
-            .map(|path| -> Result<Vec<f64>> {
-                Ok(hdf5::File::open(path)?
-                    .dataset("solar_longitude_sce_longitude_beta_vg_dispersion")?
-                    .read_raw::<f64>()?)
-            })
+            .map(|p| MovingShower::load(p))
             .transpose()?;
         let excluded_days: Vec<f64> = args
             .exclude_utc_date
@@ -96,15 +99,20 @@ mod pipeline {
             if !h.dataset("geminid_member")?.read_scalar::<bool>()? {
                 continue;
             }
-            let reference: [f64; 6] = h
-                .dataset("reference_radiant")?
+            let reference_dataset = match h.dataset(&args.selection_state) {
+                Ok(d) => d,
+                Err(_) => {
+                    excluded.push(path.file_name().unwrap().to_string_lossy().into_owned());
+                    continue;
+                }
+            };
+            let reference: [f64; 6] = reference_dataset
                 .read_raw::<f64>()?
                 .try_into()
                 .map_err(|_| anyhow::anyhow!("reference radiant dimensions"))?;
             let member = if let Some(table) = &moving {
-                moving_member(
+                table.member(
                     &reference,
-                    table,
                     args.radiant_radius_deg,
                     args.geocentric_speed_min,
                     args.geocentric_speed_max,
@@ -177,6 +185,7 @@ mod pipeline {
         io::text_data(&output, "event_name", &names)?;
         io::text_data(&output, "excluded_events", &excluded)?;
         io::scalar(&output, "reference_selected_geminids", &(members as u64))?;
+        io::text_attr(&output, "membership_state", &args.selection_state)?;
         io::text_attr(
             &output,
             "radiant_selection_reference",
@@ -305,7 +314,7 @@ mod pipeline {
         std::fs::write(
             args.output.join("plot_spec.json"),
             serde_json::to_vec(
-                &json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"minimum_epoch_utc":args.minimum_epoch_utc,"moving_reference":moving.is_some(),"radiant_radius_deg":args.radiant_radius_deg,"geocentric_speed_bounds_mps":[args.geocentric_speed_min,args.geocentric_speed_max],"december_utc_day":day,"series":series}),
+                &json!({"kind":"geminid_gcrs","events":n,"reference_selected":members,"excluded":excluded.len(),"minimum_epoch_utc":args.minimum_epoch_utc,"moving_reference":moving.is_some(),"selection_state":args.selection_state,"radiant_radius_deg":args.radiant_radius_deg,"geocentric_speed_bounds_mps":[args.geocentric_speed_min,args.geocentric_speed_max],"december_utc_day":day,"series":series}),
             )?,
         )?;
         Ok(())
