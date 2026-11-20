@@ -17,152 +17,33 @@
 \graphicspath{{geminid_memo/}}
 \captionsetup{font=normalsize}
 \begin{document}
-\uitmemo{2}{19 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
+\uitmemo{2}{20 November 2026}{MAARSY meteor collaboration}{Juha Vierinen}
 {MAARSY Geminids: velocity, radiants and receiver calibration}
 \makeuitmemo
 
-\textbf{Abstract.} This memo clarifies the MAARSY catalogue parameters, compares WMPL orbit
-calculations with the orbital elements obtained using our REBOUND numerical orbit
-propagator, and investigates the diurnal variation of Geminid radiants.
-We confirm that \texttt{vels} is ground-relative speed and that \texttt{slon}
-is referenced to the solar longitude at the orbit epoch, typically about
-12 hours before detection.
-The comparison plots recompute the solar reference at detection time.
-One updated catalogue file will be provided on the existing Zenodo record
-with the requested parameter changes.
-Fixing the fitted speed does not remove the diurnal radiant variation.
-The modeled IRI background ionosphere also has too small an effect to explain it.
-A latitude-only steering scan of 442 well-constrained Geminids finds an
-offset of $0.50^\circ$ east and $0.30^\circ$ south. Full nonlinear refits
-reduce the RMS variation of elevation-bin latitude medians from
-$0.201^\circ$ to $0.023^\circ$.
-Pooling 4,887 archived Geminids from eight years gives a common receiver
-correction of $0.60^\circ$ east and $0.25^\circ$ south.
-
-\clearpage
-\textbf{All available years combined}
-
-Figure~\ref{fig:pooled-geminid-receiver-correction} combines 4,887 Geminids
-from 2016--2020 and 2022--2024. We determine one common receiver-coordinate
-offset from the 2,065 meteors with longitude and latitude standard deviations
-below $0.5^\circ$, minimizing the variation of ecliptic latitude with
-apparent radiant elevation angle. The best offset is $0.60^\circ$ east and
-$0.25^\circ$ south. For this well-constrained subset, the RMS variation of
-the elevation-bin latitude medians decreases from $0.186^\circ$ to
-$0.107^\circ$.
-
-We adopt this receiver correction and apply it to all 4,887 meteors,
-including those outside the uncertainty cut. The calculation uses the
-existing archived fitted states: the correction is applied to each fitted
-position and its velocity before recalculating Earth rotation and the
-geocentric radiant. No raw-data processing or trajectory refitting is needed.
-One shared offset is applied to the original states, not added to the
-separate yearly corrections. The physical transmit beam is unchanged.
-
-% Pooled products: results/geminid_yearly_receiver_offsets_20261119/pooled/.
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/geminid_pooled_receiver_correction.include.tex}
-\caption{All available years combined. Actual ecliptic latitude $\beta$
-against apparent radiant elevation angle for 4,887 archived Geminids.
-Blue: archived calibration; orange: the common adopted receiver correction
-of $0.60^\circ$ east and $0.25^\circ$ south. All selected meteors are
-shown, regardless of uncertainty. Connected markers show medians in
-$10^\circ$ elevation bins with 95\% event-bootstrap intervals. The dashed
-black line marks the GMN reference $\beta=10.497^\circ$ at
-$\lambda_\odot=262^\circ$.}
-\label{fig:pooled-geminid-receiver-correction}
-\end{figure}
-
-\clearpage
-\textbf{December 2022: flattening the radiant-elevation dependence}
-
-An additional steering offset nearly removes the dependence of Geminid
-ecliptic latitude on radiant elevation angle
-(Figure~\ref{fig:steering-elevation-latitude}). Starting from the December
-meteor phase calibration, the best grid offset is $0.50^\circ$ east and
-$0.30^\circ$ south. The full nonlinear trajectory refits reduce the RMS
-variation of the latitude-bin medians by 88\%, from $0.201^\circ$ to
-$0.023^\circ$; their maximum--minimum span falls from $0.531^\circ$ to
-$0.069^\circ$. These statistics describe variation between elevation bins,
-not the scatter or uncertainty of individual meteors.
-
-We use only the 442 members of the fixed 980-event Geminid sample whose
-reference longitude and latitude standard deviations are both below
-$0.5^\circ$. These are the uncertainties stored in the legacy catalogue,
-not estimates of the total calibration error. The predictor is the apparent
-radiant elevation from the original-phase GCRS fit and is held fixed while
-steering changes. Both phase comparisons retain the same events and pulse
-masks.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/pointing_elevation_latitude.include.tex}
-\caption{The key steering comparison: actual ecliptic latitude $\beta$
-against apparent radiant elevation angle for the 442 selected Geminids.
-Blue: monthly meteor phase calibration. Orange: the additional
-$0.50^\circ$ east, $0.30^\circ$ south steering offset. Dots show individual
-events; connected markers show medians in fixed $10^\circ$ elevation bins,
-with 95\% event-bootstrap intervals. The adjusted medians are nearly flat.
-All 884 nonlinear fits at zero and the preferred offset converged.
-The dashed black line is the GMN reference $\beta=10.497^\circ$ at solar
-longitude $\lambda_\odot=262^\circ$. This is a fixed-epoch reference, not
-an elevation-dependent prediction: the GMN latitude drifts by approximately
-$-0.054^\circ$ per degree of solar longitude.}
-\label{fig:steering-elevation-latitude}
-\end{figure}
-
-\clearpage
-\textbf{Latitude-only steering scan and uncertainty}
-
-We scanned 1,249 east--north offsets on a $0.05^\circ$ grid within
-$1^\circ$ of zenith (Figure~\ref{fig:steering-elevation-scan}). For each
-offset, we minimize the RMS of the elevation-bin latitude medians about
-their mean, giving each populated bin equal weight. Longitude is not part
-of the objective. The five bins from $10^\circ$ to $60^\circ$ contain
-123, 94, 79, 82 and 63 events. One selected event below $10^\circ$ remains
-in the scatter plot but does not contribute a bin median: a bin must
-contain at least five events.
-
-Offsets add $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
-north receive direction cosines, with the upward component recomputed to
-retain unit length. Measured range, Doppler and pulse masks are unchanged.
-The grid uses local trajectory sensitivities; the zero offset and latitude
-minimum are then evaluated with full nonlinear GCRS trajectory refits.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/pointing_elevation_objective.include.tex}
-\caption{Latitude-only steering objective for the $<0.5^\circ$ uncertainty
-subset. Colour shows the elevation-bin latitude RMS relative to the
-zero-offset value, using local trajectory sensitivities. White circle:
-current monthly calibration. White triangle: the grid minimum at
-$0.50^\circ$ east and $0.30^\circ$ south. The broad east--west valley
-indicates that the eastward component is less tightly constrained.}
-\label{fig:steering-elevation-scan}
-\end{figure}
-
-Resampling events within the fixed elevation bins 200 times gives conditional
-95\% intervals of $-0.05^\circ$ to $+0.90^\circ$ east and
-$-0.40^\circ$ to $-0.20^\circ$ north for the grid optimum. These intervals
-are conditional on the local trajectory response and the uncertainty-selected
-sample. We adopt the latitude-minimizing receiver calibration as the working
-calibration for this analysis. Meteor positions in this corrected coordinate
-system can then be used to infer the transmit-beam pointing. The physical
-transmit beam and the monthly phase-calibration files are unchanged.
-
-\clearpage
+\textbf{Summary.} The older catalogue speed is ground-relative, and its
+radiant longitude uses the solar reference at the orbit epoch rather than
+at detection. The new WMPL products use the detection-reference state and
+epoch. Meteor-based phase recalibration changes the radiant variation only
+slightly. A further angular-reference adjustment can reduce the latitude
+dependence on radiant elevation; its best-fitting value varies between years.
+The following tests investigate this effect without applying a steering
+correction to the delivered catalogue.
 
 \textbf{1. What does \texttt{vels} mean?}
-Yes, \texttt{vels} is ground-relative speed at the start of the recorded meteor
-voltage segment ($t_0$, the trajectory-fit reference epoch); the updated Zenodo
-catalogue file will label it \texttt{speed\_ground\_km\_s} and add
-\texttt{speed\_geocentric\_km\_s} ($V_g$).
+It is the fitted ground-relative speed at $t_0$, the start of the recorded
+meteor voltage segment and the trajectory-fit reference epoch, not the
+geocentric speed $V_g$. The new catalogue provides
+\texttt{wmpl\_v\_ground} and \texttt{wmpl\_vg}, in m\,s$^{-1}$.
+The older \texttt{vels} values are in km\,s$^{-1}$.
 
 \textbf{2. Which solar epoch is used?}
-Yes, the current \texttt{slon} uses the orbit-epoch solar reference; the updated
-catalogue will provide \texttt{slon\_detection\_deg}, referenced to detection time, and
-\texttt{kep\_t0\_unix} (the orbit epoch, in Unix UTC seconds).
+The older \texttt{slon} uses the orbit-epoch solar reference, typically about
+12 hours before detection for a Geminid.
+The new \texttt{wmpl\_sun\_centered\_ecliptic\_long} uses the solar reference at
+\texttt{wmpl\_detection\_time\_unix}. The new ECEF state and WMPL orbit share
+that epoch, with no backward propagation. The original Keplerian elements
+and their separate \texttt{kepler\_epoch\_unix\_second} remain available.
 
 \begin{figure}[h!]
 \centering
@@ -249,91 +130,15 @@ Curves show medians in $10^\circ$ elevation bins with 95\% event-bootstrap
 intervals.}
 \end{figure}
 
-\clearpage
-\textbf{Does fixing the speed reduce the daily variation?}
-
-For the same 980 events, we retain each fitted position and velocity direction
-and replace the ground-relative speed by 35.83 km\,s$^{-1}$, the highest
-original-phase hourly median among bins with at least ten meteors, before
-recomputing the rotation and zenithal-attraction corrections.
-There is no refitting or change in event selection.
-The daily variation is essentially unchanged: the recalibrated hourly-median
-span changes from $1.82^\circ$ to $1.85^\circ$ in longitude and from
-$1.39^\circ$ to $1.32^\circ$ in latitude.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/geminid_fixed_speed.include.tex}
-\caption{Direct hourly radiant medians with measured speeds (left) and a
-common fixed ground speed (right); each curve is centered on its overall
-median. The same events, fitted positions and velocity directions are used
-throughout. Intervals are 95\% event-bootstrap intervals.}
-\end{figure}
-
-\clearpage
-\textbf{Ionospheric propagation test}
-
-We traced 53.5 MHz rays between the radar and each meteor through the
-\href{https://doi.org/10.1002/2016SW001593}{IRI-2016} background ionosphere
-for December 5--16, retaining all 980 events and their original pulse masks.
-Only plasma below the meteor contributes to this path.
-The spherical, horizontally stratified model uses
-$n^2=1-80.616N_e/f^2$, with $N_e$ in m$^{-3}$ and $f$ in Hz;
-group delay determines range, while the phase path determines Doppler.
-We simulated the resulting observations and fitted them with the vacuum
-trajectory model, including the geocentric radiant conversion.
-
-Additional Gaussian layers have width $\sigma_h=8$ km and peak densities
-$10^{11}$ or $10^{12}$ m$^{-3}$ at 110 km; a lower layer with peak
-$10^{12}$ m$^{-3}$ at 95 km tests hard precipitation.
-Auroral E-region peaks near $10^{12}$ m$^{-3}$ are documented by
-\href{https://doi.org/10.1029/2004RS003042}{Semeter and Kamalabadi (2005)}.
-These are prescribed sensitivity cases, not measurements of the December
-2022 ionosphere. Magnetic splitting, horizontal gradients and changes during
-individual meteors are omitted.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/refraction_profiles.include.tex}
-\caption{Left: median IRI background and the two additional $10^{12}$ m$^{-3}$
-layers. Right: simulated hourly median bias in $\beta$, centered on its
-overall median. The IRI contribution is nearly zero at this scale.}
-\end{figure}
-
-\clearpage
-\textbf{Does ionospheric propagation explain the daily pattern?}
-
-The IRI background produces a modeled daily $\beta$-bias span of only
-$0.004^\circ$. Dense auroral layers can bias individual radiants by several
-tenths of a degree, mainly through range and Doppler: in the 95 km case,
-angular bending alone gives $0.01$--$0.06^\circ$ in $\beta$ for the central
-95\% of events. The persistent layers tested here do not remove the daily
-pattern. The table gives direct hourly-median spans; the plotted corrections
-subtract the simulated trajectory-parameter bias and are approximate.
-
-\begin{center}
-\begin{tabular}{lcc}
-\toprule
-Assumed ionosphere & Modeled $\beta$-bias span & Corrected $\beta$ span\\
- & $[{}^\circ]$ & $[{}^\circ]$\\
-\midrule
-None & --- & 1.39\\
-IRI & 0.004 & 1.39\\
-IRI + aurora, 110 km & 0.073 & 1.44\\
-IRI + aurora, 95 km & 0.253 & 1.62\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/refraction_radiants.include.tex}
-\caption{Measured hourly medians and estimated corrections under the assumed
-profiles, each centered on its overall median. Error bars show 95\%
-event-bootstrap intervals for the measured medians. The daily pattern remains;
-time-varying auroral structures require contemporaneous electron-density
-measurements to test.}
-\end{figure}
+\textbf{Other tested explanations.}
+Replacing the measured speeds by a common ground speed of
+35.83 km\,s$^{-1}$ leaves the daily radiant pattern essentially unchanged:
+the latitude span changes from $1.39^\circ$ to $1.32^\circ$.
+An \href{https://doi.org/10.1002/2016SW001593}{IRI-2016} background-ionosphere
+propagation test gives a modeled daily latitude-bias span of only
+$0.004^\circ$. Prescribed dense auroral layers can have larger effects,
+but the persistent layers tested do not remove the measured pattern.
+These tests do not constrain unmeasured, time-varying ionospheric structure.
 
 \clearpage
 \textbf{WMPL reference check}
@@ -384,6 +189,228 @@ print("RA, Dec [deg]:", np.degrees([orbit.ra_g, orbit.dec_g]))
 The flags apply Earth's rotation correction once to the ground-relative input.
 
 \clearpage
+\textbf{December 2022: flattening the radiant-elevation dependence}
+
+An additional steering offset nearly removes the dependence of Geminid
+ecliptic latitude on radiant elevation angle
+(Figure~\ref{fig:steering-elevation-latitude}). Starting from the December
+meteor phase calibration, the best grid offset is $0.50^\circ$ east and
+$0.30^\circ$ south. The full nonlinear trajectory refits reduce the RMS
+variation of the latitude-bin medians by 88\%, from $0.201^\circ$ to
+$0.023^\circ$; their maximum--minimum span falls from $0.531^\circ$ to
+$0.069^\circ$. These statistics describe variation between elevation bins,
+not the scatter or uncertainty of individual meteors.
+
+We use only the 442 members of the fixed 980-event Geminid sample whose
+reference longitude and latitude standard deviations are both below
+$0.5^\circ$. These are the uncertainties stored in the legacy catalogue,
+not estimates of the total calibration error. The predictor is the apparent
+radiant elevation from the original-phase GCRS fit and is held fixed while
+steering changes. Both phase comparisons retain the same events and pulse
+masks.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_elevation_latitude.include.tex}
+\caption{The key steering comparison: actual ecliptic latitude $\beta$
+against apparent radiant elevation angle for the 442 selected Geminids.
+Blue: monthly meteor phase calibration. Orange: the additional
+$0.50^\circ$ east, $0.30^\circ$ south steering offset. Dots show individual
+events; connected markers show medians in fixed $10^\circ$ elevation bins,
+with 95\% event-bootstrap intervals. The adjusted medians are nearly flat.
+All 884 nonlinear fits at zero and the preferred offset converged.
+The dashed black line is the GMN reference $\beta=10.497^\circ$ at solar
+longitude $\lambda_\odot=262^\circ$. This is a fixed-epoch reference, not
+an elevation-dependent prediction: the GMN latitude drifts by approximately
+$-0.054^\circ$ per degree of solar longitude.}
+\label{fig:steering-elevation-latitude}
+\end{figure}
+
+\clearpage
+\textbf{Latitude-only steering scan and uncertainty}
+
+We scanned 1,249 east--north offsets on a $0.05^\circ$ grid within
+$1^\circ$ of zenith (Figure~\ref{fig:steering-elevation-scan}). For each
+offset, we minimize the RMS of the elevation-bin latitude medians about
+their mean, giving each populated bin equal weight. Longitude is not part
+of the objective. The five bins from $10^\circ$ to $60^\circ$ contain
+123, 94, 79, 82 and 63 events. One selected event below $10^\circ$ remains
+in the scatter plot but does not contribute a bin median: a bin must
+contain at least five events.
+
+Offsets add $\sin\delta_E$ and $\sin\delta_N$ to the physical east and
+north receive direction cosines, with the upward component recomputed to
+retain unit length. Measured range, Doppler and pulse masks are unchanged.
+The grid uses local trajectory sensitivities; the zero offset and latitude
+minimum are then evaluated with full nonlinear GCRS trajectory refits.
+
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/pointing_elevation_objective.include.tex}
+\caption{Latitude-only steering objective for the $<0.5^\circ$ uncertainty
+subset. Colour shows the elevation-bin latitude RMS relative to the
+zero-offset value, using local trajectory sensitivities. White circle:
+current monthly calibration. White triangle: the grid minimum at
+$0.50^\circ$ east and $0.30^\circ$ south. The broad east--west valley
+indicates that the eastward component is less tightly constrained.}
+\label{fig:steering-elevation-scan}
+\end{figure}
+
+Resampling events within the fixed elevation bins 200 times gives conditional
+95\% intervals of $-0.05^\circ$ to $+0.90^\circ$ east and
+$-0.40^\circ$ to $-0.20^\circ$ north for the grid optimum. These intervals
+are conditional on the local trajectory response and the uncertainty-selected
+sample. Taking this latitude-minimizing receiver reference as the correct angular
+reference gives an estimate of the transmit-beam pointing. This is a
+working assumption for the present tests, not a steering adjustment to
+the delivered catalogue. The physical transmit beam and the monthly
+phase-calibration files are unchanged.
+
+\clearpage
+
+\clearpage
+\textbf{Year-to-year variation of the inferred transmit-beam pointing}
+
+The best-fit angular reference is not the same in every year
+(Table~\ref{tab:yearly-pointing}). Taking the receiver reference that
+minimizes the latitude trend as the correct reference gives the corresponding
+inferred transmit-beam pointing. Under this assumption the inferred
+eastward offset ranges from $-0.70^\circ$ to $+1.70^\circ$, and the
+northward offset from $-0.90^\circ$ to $0.00^\circ$.
+The 2024 sample gives the largest offset.
+
+Each year is fitted separately using archived states. The calibration
+subset requires positive, finite longitude and latitude standard deviations
+below $0.5^\circ$; only latitude-bin RMS is minimized.
+The same year-specific adjustment is then applied to all selected Geminids,
+including those outside the uncertainty cut.
+The position and velocity are transformed together, preserving range and
+radial speed, before recomputing the Earth-rotation and geocentric-radiant
+corrections. No raw-data processing or trajectory refitting is needed
+for this archived-state comparison.
+
+\begin{table}[h!]
+\centering
+\caption{Year-specific best-fit offsets and latitude-bin RMS on the
+calibration subset. $N$ is the full plotted sample and $N_{\rm cal}$ the
+uncertainty-selected subset. Positive offsets are east and north.}
+\label{tab:yearly-pointing}
+\begin{tabular}{lrrrrrr}
+\toprule
+Year & $N$ & $N_{\rm cal}$ & East & North & RMS before & RMS after\\
+ & & & $[{}^\circ]$ & $[{}^\circ]$ & $[{}^\circ]$ & $[{}^\circ]$\\
+\midrule
+2016 & 398 & 172 & $+0.60$ & $-0.35$ & 0.285 & 0.114\\
+2017 & 580 & 225 & $-0.70$ & $0.00$ & 0.188 & 0.110\\
+2018 & 607 & 223 & $+0.45$ & $0.00$ & 0.114 & 0.048\\
+2019 & 484 & 208 & $+0.05$ & $-0.15$ & 0.118 & 0.068\\
+2020 & 538 & 208 & $-0.25$ & $0.00$ & 0.173 & 0.138\\
+2022 & 957 & 438 & $+0.60$ & $-0.20$ & 0.176 & 0.039\\
+2023 & 1130 & 526 & $+0.55$ & $-0.30$ & 0.302 & 0.181\\
+2024 & 193 & 65 & $+1.70$ & $-0.90$ & 0.905 & 0.344\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The archived 2022 comparison contains 957 meteors and 438 calibration
+events; it is distinct from the reprocessed 980/442-event example above.
+There is no 2021 sample in this comparison.
+The 2024 search extends to $2^\circ$ because its initial $1^\circ$ minimum
+lay at the boundary. Grid spacing is not an uncertainty interval.
+These year-to-year offsets may reflect transmit-beam pointing changes
+or residual angular-reference errors; the fits alone do not separate them.
+
+\clearpage
+\textbf{Year-specific best fits: 2016 and 2017}
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/yearly/2016/pointing_elevation_latitude.include.tex}
+\par\vspace{2mm}
+\input{geminid_memo/yearly/2017/pointing_elevation_latitude.include.tex}
+\caption{Best-fit comparisons for 2016 (top) and 2017 (bottom).
+Blue: archived calibration; orange: the year-specific adjustment.
+All selected events are shown. Connected markers and 95\% event-bootstrap
+intervals summarize $10^\circ$ elevation bins.
+The dashed line marks the fixed-epoch GMN reference.}
+\end{figure}
+\clearpage
+\textbf{Year-specific best fits: 2018 and 2019}
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/yearly/2018/pointing_elevation_latitude.include.tex}
+\par\vspace{2mm}
+\input{geminid_memo/yearly/2019/pointing_elevation_latitude.include.tex}
+\caption{Best-fit comparisons for 2018 (top) and 2019 (bottom).
+Blue: archived calibration; orange: the year-specific adjustment.
+All selected events are shown. Connected markers and 95\% event-bootstrap
+intervals summarize $10^\circ$ elevation bins.
+The dashed line marks the fixed-epoch GMN reference.}
+\end{figure}
+\clearpage
+\textbf{Year-specific best fits: 2020 and 2022}
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/yearly/2020/pointing_elevation_latitude.include.tex}
+\par\vspace{2mm}
+\input{geminid_memo/yearly/2022/pointing_elevation_latitude.include.tex}
+\caption{Best-fit comparisons for 2020 (top) and 2022 (bottom).
+Blue: archived calibration; orange: the year-specific adjustment.
+All selected events are shown. Connected markers and 95\% event-bootstrap
+intervals summarize $10^\circ$ elevation bins.
+The dashed line marks the fixed-epoch GMN reference.}
+\end{figure}
+\clearpage
+\textbf{Year-specific best fits: 2023 and 2024}
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/yearly/2023/pointing_elevation_latitude.include.tex}
+\par\vspace{2mm}
+\input{geminid_memo/yearly/2024/pointing_elevation_latitude.include.tex}
+\caption{Best-fit comparisons for 2023 (top) and 2024 (bottom).
+Blue: archived calibration; orange: the year-specific adjustment.
+All selected events are shown. Connected markers and 95\% event-bootstrap
+intervals summarize $10^\circ$ elevation bins.
+The dashed line marks the fixed-epoch GMN reference.}
+\end{figure}
+\clearpage
+\textbf{All available years combined}
+
+Figure~\ref{fig:pooled-geminid-receiver-correction} combines 4,887 Geminids
+from 2016--2020 and 2022--2024. We determine one common receiver-coordinate
+offset from the 2,065 meteors with longitude and latitude standard deviations
+below $0.5^\circ$, minimizing the variation of ecliptic latitude with
+apparent radiant elevation angle. The best offset is $0.60^\circ$ east and
+$0.25^\circ$ south. For this well-constrained subset, the RMS variation of
+the elevation-bin latitude medians decreases from $0.186^\circ$ to
+$0.107^\circ$.
+
+For this pooled comparison, we apply the common adjustment to all 4,887 meteors,
+including those outside the uncertainty cut. The calculation uses the
+existing archived fitted states: the correction is applied to each fitted
+position and its velocity before recalculating Earth rotation and the
+geocentric radiant. No raw-data processing or trajectory refitting is needed.
+One shared offset is applied to the original states, not added to the
+separate yearly corrections. The physical transmit beam is unchanged.
+The remaining variation and the year-specific offsets below motivate
+examining each year separately. No steering adjustment from this test is
+applied to the delivered catalogue.
+
+% Pooled products: results/geminid_yearly_receiver_offsets_20261119/pooled/.
+\begin{figure}[h!]
+\centering
+\input{geminid_memo/figures/geminid_pooled_receiver_correction.include.tex}
+\caption{All available years combined. Actual ecliptic latitude $\beta$
+against apparent radiant elevation angle for 4,887 archived Geminids.
+Blue: archived calibration; orange: the common adopted receiver correction
+of $0.60^\circ$ east and $0.25^\circ$ south, used only for this comparison. All selected meteors are
+shown, regardless of uncertainty. Connected markers show medians in
+$10^\circ$ elevation bins with 95\% event-bootstrap intervals. The dashed
+black line marks the GMN reference $\beta=10.497^\circ$ at
+$\lambda_\odot=262^\circ$.}
+\label{fig:pooled-geminid-receiver-correction}
+\end{figure}
+
+\clearpage
 \textbf{Moving Geminid selection: December 5--16, 2022}
 
 All 14,609 catalogue-accepted detections were considered without an upfront
@@ -404,59 +431,4 @@ $28<V_g<42$ km\,s$^{-1}$ context. The solid green line joins available hourly
 median apparent radiant elevations above the horizon for the selected meteors,
 on the right-hand axes. The same membership is held across both fits.}
 \end{figure}
-\clearpage
-\textbf{The selection is a spherical cone, not a longitude interval}
-
-A point inside the projected longitude interval can still lie outside the
-cone in latitude. Among the December 5--11 comparison events, 55 rejected
-points lie within $5^\circ$ in longitude but outside the full radiant cone;
-22 other events inside the cone fail the speed condition.
-All dates use the same moving cone and speed condition, with 224 selected
-events on December 12.
-
-\begin{figure}[h!]
-\centering
-\input{geminid_memo/figures/moving_selection_cone.include.tex}
-\caption{Original-phase radiant offsets from the moving shower reference in
-an equidistant angular projection. The circle is the actual $5^\circ$ cone.
-Blue: selected; orange: inside the cone but outside $30<V_g<40$ km\,s$^{-1}$;
-grey: outside the cone. Both angular coordinates enter the selection.}
-\end{figure}
-
-\clearpage
-\textbf{Flagging suspected sidelobe and interferometer-alias detections}
-
-The current re-imaging uses the three hexagon baselines (10.58 m) to choose
-among near-equal anemone peaks (28--56 m baselines), followed by continuity
-tracking from the strongest pulse. This is not an independent hexagon veto.
-
-The useful test is whether the recorded cross-phases support a common meteor
-track, with enough signal to distinguish competing interferometer branches.
-A separation between two point estimates alone cannot distinguish an alias
-from a noisy hexagon measurement. High anemone coherence alone also cannot
-resolve a spatial alias.
-
-The proposed check fits the hexagon and anemone measurements independently
-and retains competing branches across a wider angular field. Per-baseline
-signal strength, background and scatter determine how informative each phase
-measurement is; the same original trajectory pulse mask is retained. A common
-track is then tested against both arrays over the event, rather than deciding
-from one strongest pulse.
-
-\begin{itemize}
-\item \textbf{Suspected alias:} a different anemone branch gives consistently
-better agreement with the hexagon phases over several informative pulses.
-Several comparably supported branches are retained as an ambiguity.
-\item \textbf{Suspected sidelobe:} a direction supported by both arrays lies
-outside the modeled transmit main lobe. Beam gain and phase consistency are
-reported with the flag.
-\item \textbf{Inconclusive:} insufficient SNR, poor phase consistency or
-unstable branch preference prevents a useful direction check.
-\end{itemize}
-
-Thresholds will be calibrated with noise resampling and injected tracks at
-the observed SNRs. Baselines sharing receivers are correlated and must not be
-counted as independent observations. The quality flags will not use distance
-from the expected Geminid radiant, so that the test does not reject the radiant
-variation it is intended to investigate. December 12 remains included.
 \end{document}
