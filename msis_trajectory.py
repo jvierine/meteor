@@ -268,11 +268,11 @@ class msis_trajectory:
         h=n.linspace(10,200,num=200)
         
         try:
-            data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
+            data=msis.run([date0], lons=mc.coords["lon"], lats=mc.coords["lat"], alts=h, geomagnetic_activity=1)
         except:
             # download indices if needed
             utils.download_f107_ap()
-            data=msis.run([date0], mc.coords["lat"],mc.coords["lon"],h, geomagnetic_activity=1)
+            data=msis.run([date0], lons=mc.coords["lon"], lats=mc.coords["lat"], alts=h, geomagnetic_activity=1)
 
         self.rho=data[0,0,0,:,0]
         self.rhof=interp.interp1d(h*1e3,self.rho)
