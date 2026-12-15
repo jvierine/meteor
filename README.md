@@ -38,12 +38,20 @@ gather_results.py -c config.ini
 filter_interesting.py -c config.ini
 </code>
 
-### Determine orbital elements using Rebound
-<code>
-orbit_det.py -c config.ini
-</code>
+### Determine orbital elements using WMPL
 
-### Propagate orbit and create orbit file (optional, not well though out yet!)
+```sh
+conda run -n base python orbit_det.py -c config.ini \
+    --wmpl-root /path/to/WesternMeteorPyLib \
+    --ephemeris /path/to/de430.bsp
+```
+
+This writes separate event HDF5 results and a combined WMPL catalogue. See
+[the Python WMPL pipeline](WMPL_PIPELINE.md) for parameters, uncertainties and
+the optional above-atmosphere calculation. The historical REBOUND program
+is retained as `orbit_det_rebound.py`.
+
+### Legacy REBOUND orbit propagation (optional)
 
 <code>
 orbit_propagate.py -c config.ini
